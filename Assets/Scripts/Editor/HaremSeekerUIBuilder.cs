@@ -285,46 +285,91 @@ namespace HaremSeeker.EditorTools
             var root = CreateScreenRoot("UI01_Title", parent, out var cg);
             var bg = CreateImg("SkyBG", root, S("bg_title_portrait") ?? S("bg_sky_portrait"), Color.white, false);
             Stretch(bg.rectTransform, 0, 0, 0, 0);
+            var bgFitter = bg.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            bgFitter.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.EnvelopeParent;
+            bgFitter.aspectRatio = 1080f / 1920f;
 
-            // Subtle atmospheric gradient tint so crest & CTA pop cleanly
-            var scrim = CreateImg("SoftTint", root, null, new Color(0.04f, 0.09f, 0.20f, 0.16f), false);
+            // Subtle atmospheric tint keeping the central Resonance Tower bright and clear
+            var scrim = CreateImg("SoftTint", root, null, new Color(0.03f, 0.08f, 0.18f, 0.07f), false);
             Stretch(scrim.rectTransform, 0, 0, 0, 0);
 
-            // Painterly winged hexagonal crest crowning title panel (matching 00-ui-title-portrait.jpg!)
-            var crest = CreateImg("TitleCrest", root, S("panel_glass_navy"), Color.white, false, true);
-            SetRect(crest.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 320), new Vector2(820, 260));
-            crest.pixelsPerUnitMultiplier = 1.4f;
-            var wingCrest = CreateImg("CrestEmblem", crest.transform, S("crest_victory") ?? S("ico_tower"), Color.white, false);
+            // Floating upper-sky title lockup (~top 6%-36% area, completely above the Resonance Tower spire)
+            var headerGo = new GameObject("TitleHeader", typeof(RectTransform));
+            headerGo.transform.SetParent(root, false);
+            var headerRt = (RectTransform)headerGo.transform;
+            SetAnchorBand(headerRt, 0.04f, 0.64f, 0.96f, 0.94f);
+
+            var wingCrest = CreateImg("CrestEmblem", headerRt, S("crest_victory") ?? S("ico_tower"), Color.white, false);
             wingCrest.preserveAspect = true;
-            SetRect(wingCrest.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, 72), new Vector2(420, 260));
-            var title = CreateTMP("TitleText", crest.transform, "HAREMSEEKER", 64, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            title.outlineWidth = 0.20f; title.outlineColor = new Color32(6, 14, 28, 255);
-            SetRect(title.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -18), new Vector2(-48, 86));
-            var sub = CreateTMP("SubTitle", crest.transform, "SHATTERED HEX SKIES  •  20-HEX TACTICS", 22, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(sub.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 34), new Vector2(-48, 38));
+            SetAnchorBand(wingCrest.rectTransform, 0.16f, 0.44f, 0.84f, 1.00f);
 
-            // Full CTA button ABOVE loading progress bar (matching 00-ui-title-portrait.jpg!)
-            var startBtn = CreateStyledButton("TapToStartButton", root, S("btn_gold_bevel"), "TAP TO START", 36, UIPalette.NavyDeep, true);
-            SetRect((RectTransform)startBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 232), new Vector2(580, 108));
+            var title = CreateTMP("TitleText", headerRt, "HAREMSEEKER", 84, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 44;
+            title.fontSizeMax = 84;
+            title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            title.characterSpacing = 2.5f;
+            title.outlineWidth = 0.25f;
+            title.outlineColor = new Color32(6, 14, 28, 255);
+            SetAnchorBand(title.rectTransform, 0.02f, 0.16f, 0.98f, 0.44f);
+
+            var sub = CreateTMP("SubTitle", headerRt, "SHATTERED HEX SKIES", 26, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            sub.enableAutoSizing = true;
+            sub.fontSizeMin = 16;
+            sub.fontSizeMax = 28;
+            sub.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            sub.characterSpacing = 7f;
+            sub.outlineWidth = 0.22f;
+            sub.outlineColor = new Color32(6, 14, 28, 255);
+            SetAnchorBand(sub.rectTransform, 0.06f, 0.02f, 0.94f, 0.17f);
+
+            // Dark-navy bevel CTA button with bright ivory-gold label above loading bar
+            var startBtn = CreateStyledButton("TapToStartButton", root, S("btn_navy_bevel"), "TAP TO START", 36, UIPalette.GoldLight, true);
+            startBtn.GetComponent<UnityEngine.UI.Image>().pixelsPerUnitMultiplier = 1.25f;
+            SetRect((RectTransform)startBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 168), new Vector2(560, 106));
             var prompt = startBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
-            prompt.color = UIPalette.NavyDeep;
+            prompt.color = UIPalette.GoldLight;
+            prompt.characterSpacing = 3f;
+            prompt.outlineWidth = 0.18f;
+            prompt.outlineColor = new Color32(4, 10, 22, 255);
+            prompt.fontSizeMin = 22;
+            prompt.fontSizeMax = 36;
 
-            // Loading bar + dark status pill cleanly below CTA
-            var barBg = CreateImg("LoadBarBg", root, S("bar_bg"), Color.white, false, true);
-            SetRect(barBg.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 156), new Vector2(680, 42));
-            var barFill = CreateImg("LoadBarFill", barBg.transform, S("bar_fill_energy"), Color.white, false);
+            // Thin glowing cyan progress bar + percentage readout cleanly below CTA
+            var barRowGo = new GameObject("LoadBarRow", typeof(RectTransform));
+            barRowGo.transform.SetParent(root, false);
+            var barRowRt = (RectTransform)barRowGo.transform;
+            SetRect(barRowRt, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 104), new Vector2(720, 32));
+
+            var barBg = CreateImg("LoadBarBg", barRowRt, S("bar_bg"), Color.white, false, true);
+            barBg.pixelsPerUnitMultiplier = 3.0f;
+            SetRect(barBg.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(620, 24));
+            var barFill = CreateImg("LoadBarFill", barBg.transform, S("bar_fill_block") ?? S("bar_fill_energy"), new Color(0.78f, 0.98f, 1f, 1f), false);
             barFill.type = UnityEngine.UI.Image.Type.Filled;
             barFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
             barFill.fillAmount = 1f;
-            Stretch(barFill.rectTransform, 14, 9, 14, 9);
+            Stretch(barFill.rectTransform, 8, 5, 8, 5);
 
-            var statusPill = CreateImg("StatusPill", root, null, new Color(0.04f, 0.08f, 0.16f, 0.78f), false);
-            SetRect(statusPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 96), new Vector2(460, 40));
-            var status = CreateTMP("LoadStatus", statusPill.transform, "READY  •  v0.1 DEMO SLICE", 20, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            Stretch(status.rectTransform, 8, 2, 8, 2);
+            var percent = CreateTMP("LoadPercent", barRowRt, "100%", 22, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            percent.enableAutoSizing = true;
+            percent.fontSizeMin = 14;
+            percent.fontSizeMax = 22;
+            percent.outlineWidth = 0.20f;
+            percent.outlineColor = new Color32(6, 14, 28, 255);
+            SetRect(percent.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(88, 32));
+
+            // Sleek bottom status pill anchored cleanly above bottom safe area
+            var statusPill = CreateImg("StatusPill", root, S("btn_navy_bevel"), new Color(0.88f, 0.92f, 1f, 0.92f), false, true);
+            statusPill.pixelsPerUnitMultiplier = 2.4f;
+            SetRect(statusPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 38), new Vector2(360, 44));
+            var status = CreateTMP("LoadStatus", statusPill.transform, "READY  •  v0.1 DEMO", 19, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            status.enableAutoSizing = true;
+            status.fontSizeMin = 13;
+            status.fontSizeMax = 19;
+            Stretch(status.rectTransform, 18, 4, 18, 4);
 
             var ctrl = root.gameObject.AddComponent<TitleScreenController>();
-            ctrl.WireRefs(cg, crest.rectTransform, barFill, status, startBtn, prompt);
+            ctrl.WireRefs(cg, wingCrest.rectTransform, barFill, status, startBtn, prompt, percent, title, sub);
             return ctrl;
         }
 
