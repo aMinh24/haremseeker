@@ -62,6 +62,20 @@ namespace HaremSeeker.EditorTools
             {
                 string path = AssetDatabase.GUIDToAssetPath(guids[i]);
                 if (!path.EndsWith(".png")) continue;
+                if (path.EndsWith("bg_battle_sky_v01.png"))
+                {
+                    var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                    if (ti != null && (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single || ti.wrapMode != TextureWrapMode.Clamp))
+                    {
+                        ti.textureType = TextureImporterType.Sprite;
+                        ti.spriteImportMode = SpriteImportMode.Single;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.maxTextureSize = 2048;
+                        ti.mipmapEnabled = false;
+                        ti.SaveAndReimport();
+                        continue;
+                    }
+                }
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
             }
             AssetDatabase.Refresh();
@@ -204,10 +218,29 @@ namespace HaremSeeker.EditorTools
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.36f, 0.66f, 0.92f);
             cam.nearClipPlane = 0.2f;
-            cam.farClipPlane = 80f;
+            cam.farClipPlane = 120f;
             cam.fieldOfView = 42f;
             camGo.transform.position = new Vector3(0f, 3.6f, -8.8f);
             camGo.transform.LookAt(new Vector3(0f, 1.3f, 0.6f));
+
+            // Dedicated camera-space backdrop canvas for UI-08 Battle sky (renders behind 3D arena, never covers 3D or affects other screens)
+            var battleSkyGo = new GameObject("UIRoot_BattleSkyCanvas", typeof(RectTransform), typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
+            var battleSkyCanvas = battleSkyGo.GetComponent<Canvas>();
+            battleSkyCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+            battleSkyCanvas.worldCamera = cam;
+            battleSkyCanvas.planeDistance = 95f;
+            battleSkyCanvas.sortingOrder = -100;
+            var bsScaler = battleSkyGo.GetComponent<UnityEngine.UI.CanvasScaler>();
+            bsScaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            bsScaler.referenceResolution = new Vector2(UIPalette.RefWidth, UIPalette.RefHeight);
+            bsScaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            bsScaler.matchWidthOrHeight = 0.5f;
+            var battleSkyImg = CreateImg("BattleSkyBG", battleSkyGo.transform, S("bg_battle_sky_v01"), Color.white, false);
+            Stretch(battleSkyImg.rectTransform, 0, 0, 0, 0);
+            var bsFitter = battleSkyImg.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            bsFitter.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.EnvelopeParent;
+            bsFitter.aspectRatio = 1080f / 1920f;
+            battleSkyGo.SetActive(false);
 
             // EventSystem (Input System ONLY!)
             var esGo = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -217,6 +250,7 @@ namespace HaremSeeker.EditorTools
             var rigGo = new GameObject("3D_BackdropRoot", typeof(GrayboxBackdropRig));
             var rig = rigGo.GetComponent<GrayboxBackdropRig>();
             rig.SetCamera(cam);
+            rig.SetBattleSkyBackdrop(battleSkyGo);
             rig.RebuildInEditor();
 
             // Main Canvas (1080x1920, Match 0.5)

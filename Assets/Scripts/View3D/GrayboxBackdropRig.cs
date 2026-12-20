@@ -11,6 +11,7 @@ namespace HaremSeeker.View3D
     public class GrayboxBackdropRig : MonoBehaviour
     {
         [SerializeField] private Camera targetCamera;
+        [SerializeField] private GameObject battleSkyBackdrop;
         [SerializeField] private Transform lobbyRoot;
         [SerializeField] private Transform battleRoot;
         [SerializeField] private Transform towerAnchor;
@@ -30,6 +31,11 @@ namespace HaremSeeker.View3D
         public void SetCamera(Camera cam)
         {
             targetCamera = cam;
+        }
+
+        public void SetBattleSkyBackdrop(GameObject backdrop)
+        {
+            battleSkyBackdrop = backdrop;
         }
 
         public void RebuildInEditor()
@@ -72,6 +78,7 @@ namespace HaremSeeker.View3D
 
         public void ShowLobby()
         {
+            if (battleSkyBackdrop != null) battleSkyBackdrop.SetActive(false);
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(true);
             if (battleRoot != null) battleRoot.gameObject.SetActive(false);
             ApplyCamera(new Vector3(0f, 4.15f, -10.8f), new Vector3(0f, 1.35f, 0.5f), 42f, new Color(0.36f, 0.66f, 0.92f));
@@ -80,14 +87,16 @@ namespace HaremSeeker.View3D
 
         public void ShowBattle()
         {
+            if (battleSkyBackdrop != null) battleSkyBackdrop.SetActive(true);
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(false);
             if (battleRoot != null) battleRoot.gameObject.SetActive(true);
-            ApplyCamera(new Vector3(0f, 16.8f, -14.0f), new Vector3(0f, 0.0f, -1.5f), 46f, new Color(0.24f, 0.37f, 0.58f));
+            ApplyCamera(new Vector3(0f, 16.8f, -14.0f), new Vector3(0f, 0.0f, -1.5f), 46f, new Color(0.54f, 0.56f, 0.67f));
             StartIdleBobs();
         }
 
         public void ShowBackdropSky()
         {
+            if (battleSkyBackdrop != null) battleSkyBackdrop.SetActive(false);
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(false);
             if (battleRoot != null) battleRoot.gameObject.SetActive(false);
             ApplyCamera(new Vector3(0f, 3.6f, -8.8f), new Vector3(0f, 1.3f, 0.6f), 42f, new Color(0.10f, 0.17f, 0.30f));
