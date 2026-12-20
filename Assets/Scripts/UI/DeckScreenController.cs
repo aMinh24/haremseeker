@@ -131,12 +131,12 @@ namespace HaremSeeker.UI
 
         private void RefreshFilterVisuals()
         {
+            if (filterButtons == null) return;
             UIAtlasRefs atlas = _nav != null ? _nav.Atlas : null;
-            if (atlas == null || filterButtons == null) return;
-            Sprite goldNorm = atlas.Get("btn_gold_cta_normal");
-            Sprite goldPress = atlas.Get("btn_gold_cta_pressed") ?? goldNorm;
-            Sprite navyNorm = atlas.Get("btn_navy_gold_normal");
-            Sprite navyPress = atlas.Get("btn_navy_gold_pressed") ?? navyNorm;
+            Sprite goldNorm = atlas != null ? atlas.Get("btn_gold_cta_normal") : null;
+            Sprite goldPress = atlas != null ? (atlas.Get("btn_gold_cta_pressed") ?? goldNorm) : null;
+            Sprite navyNorm = atlas != null ? atlas.Get("btn_navy_gold_normal") : null;
+            Sprite navyPress = atlas != null ? (atlas.Get("btn_navy_gold_pressed") ?? navyNorm) : null;
 
             for (int i = 0; i < filterButtons.Length; i++)
             {
@@ -145,11 +145,21 @@ namespace HaremSeeker.UI
                 bool active = i == _activeFilter;
                 Sprite norm = active ? goldNorm : navyNorm;
                 Sprite press = active ? goldPress : navyPress;
-                if (norm != null && b.image != null)
+                if (b.image != null)
                 {
-                    b.image.sprite = norm;
-                    b.transition = UnityEngine.UI.Selectable.Transition.SpriteSwap;
-                    b.spriteState = new UnityEngine.UI.SpriteState { highlightedSprite = norm, pressedSprite = press, selectedSprite = norm };
+                    if (norm != null)
+                    {
+                        b.image.sprite = norm;
+                        b.image.color = Color.white;
+                        b.transition = UnityEngine.UI.Selectable.Transition.SpriteSwap;
+                        b.spriteState = new UnityEngine.UI.SpriteState { highlightedSprite = norm, pressedSprite = press, selectedSprite = norm };
+                    }
+                    else
+                    {
+                        b.image.sprite = null;
+                        b.transition = UnityEngine.UI.Selectable.Transition.ColorTint;
+                        b.image.color = active ? UIPalette.Gold : UIPalette.Slate;
+                    }
                 }
                 var txt = b.GetComponentInChildren<TMPro.TextMeshProUGUI>();
                 if (txt != null)

@@ -34,10 +34,12 @@ namespace HaremSeeker.UI
         private readonly List<CardDef> _runDeck = new List<CardDef>();
         private readonly float[] _heroHpRatios = { 1f, 0.86f, 0.92f };
         private int _currentFloor = 2;
+        private bool _isRunBattleActive;
 
         public UIAtlasRefs Atlas => atlas;
         public int CurrentFloor => _currentFloor;
         public int DeckCount => _runDeck.Count;
+        public bool IsRunBattleActive => _isRunBattleActive;
         public UIScreenId ActiveScreen { get; private set; } = UIScreenId.UI01_Title;
 
         public void WireRefs(
@@ -59,6 +61,7 @@ namespace HaremSeeker.UI
 
         private void Awake()
         {
+            DG.Tweening.DOTween.SetTweensCapacity(1280, 256);
             _runDeck.Clear();
             _runDeck.AddRange(DemoUIDataCatalog.Cards);
 
@@ -95,8 +98,22 @@ namespace HaremSeeker.UI
             ShowScreen(UIScreenId.UI01_Title);
         }
 
+        public void StartQuickMatchBattle()
+        {
+            _isRunBattleActive = false;
+            ShowScreen(UIScreenId.UI08_Battle);
+        }
+
+        public void StartRunBattle()
+        {
+            _isRunBattleActive = true;
+            ShowScreen(UIScreenId.UI08_Battle);
+        }
+
         public void ShowScreen(UIScreenId screen)
         {
+            if (screen != UIScreenId.UI08_Battle)
+                _isRunBattleActive = false;
             ActiveScreen = screen;
             Time.timeScale = 1f;
 
@@ -141,8 +158,8 @@ namespace HaremSeeker.UI
         }
 
         public void OpenNodeModal(NodeModalMode mode) => nodeModal?.Open(mode);
-        public void ShowResultModal(bool victory, int turns, int rewards, int cardsPlayed) => resultModal?.Open(victory, turns, rewards, cardsPlayed);
-        public void ShowOutcomeModal(BattleOutcome outcome, int turns, int cardsPlayed, string summary) => resultModal?.OpenOutcome(outcome, turns, cardsPlayed, summary);
+        public void ShowResultModal(bool victory, int turns, int rewards, int cardsPlayed) => resultModal?.Open(victory, turns, rewards, cardsPlayed, _isRunBattleActive);
+        public void ShowOutcomeModal(BattleOutcome outcome, int turns, int cardsPlayed, string summary) => resultModal?.OpenOutcome(outcome, turns, cardsPlayed, summary, _isRunBattleActive);
         public void OpenSettingsModal() => overlays?.OpenSettings();
         public void TogglePerfHud() => overlays?.TogglePerfHud();
         public void SetPerfHudVisible(bool visible) => overlays?.SetPerfHudVisible(visible);

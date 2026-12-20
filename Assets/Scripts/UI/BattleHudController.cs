@@ -216,6 +216,7 @@ namespace HaremSeeker.UI
 
         public void Initialize(UINavigationController nav, GrayboxBackdropRig rig)
         {
+            DOTween.SetTweensCapacity(1280, 256);
             _nav = nav;
             _rig = rig;
             BindBtn(endTurnButton, OnEndTurn);
@@ -322,11 +323,11 @@ namespace HaremSeeker.UI
             Rect r = _screenRootRect.rect;
             float halfW = r.width * 0.5f;
             float halfH = r.height * 0.5f;
-            float minX = -halfW + 122f;
-            float maxX = halfW - 122f;
+            float minX = -halfW + 115f;
+            float maxX = halfW - 115f;
             float enemyMinY = 60f;
-            float enemyMaxY = halfH - 156f;
-            float allyMinY = r.width >= 980f ? -halfH + 370f : -halfH + 410f;
+            float enemyMaxY = halfH - 168f;
+            float allyMinY = -halfH + 435f;
             float allyMaxY = -40f;
 
             // Project Enemy badges cleanly above enemy heads
@@ -357,9 +358,10 @@ namespace HaremSeeker.UI
                     }
                 }
             }
-            ResolveBadgeOverlap(eTargets, eActive, 196f, 78f);
+            ResolveBadgeOverlap(eTargets, eActive, 210f, 92f);
             for (int i = 0; i < 3; i++)
-                if (eActive[i] && enemyBadgeRects[i] != null) enemyBadgeRects[i].anchoredPosition = eTargets[i];
+                if (eActive[i] && enemyBadgeRects[i] != null)
+                    enemyBadgeRects[i].anchoredPosition = new Vector2(eTargets[i].x, Mathf.Clamp(eTargets[i].y, enemyMinY, enemyMaxY));
 
             // Project Ally badges cleanly below hero feet
             var aTargets = new Vector2[3];
@@ -386,9 +388,10 @@ namespace HaremSeeker.UI
                     }
                 }
             }
-            ResolveBadgeOverlap(aTargets, aActive, 196f, 44f);
+            ResolveBadgeOverlap(aTargets, aActive, 210f, 58f);
             for (int i = 0; i < 3; i++)
-                if (aActive[i] && allyBadgeRects[i] != null) allyBadgeRects[i].anchoredPosition = aTargets[i];
+                if (aActive[i] && allyBadgeRects[i] != null)
+                    allyBadgeRects[i].anchoredPosition = new Vector2(aTargets[i].x, Mathf.Clamp(aTargets[i].y, allyMinY, allyMaxY));
         }
 
         private static void ResolveBadgeOverlap(Vector2[] pts, bool[] active, float minDx, float minDy)
@@ -630,8 +633,12 @@ namespace HaremSeeker.UI
                     if (enemyHpTexts[i] != null) enemyHpTexts[i].text = $"{e.MaxHp}/{e.MaxHp}";
                     if (enemyBlockRoots[i] != null) enemyBlockRoots[i].SetActive(false);
                     if (enemyIntentTexts[i] != null) enemyIntentTexts[i].text = $"ATK {e.Atk}";
-                    if (enemyIntentIcons[i] != null && _nav != null && _nav.Atlas != null)
-                        enemyIntentIcons[i].sprite = _nav.Atlas.Get("ico_intent_atk");
+                    if (enemyIntentIcons[i] != null)
+                    {
+                        Sprite icon = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get("ico_intent_atk") : null;
+                        enemyIntentIcons[i].sprite = icon;
+                        enemyIntentIcons[i].color = icon != null ? Color.white : UIPalette.DangerRed;
+                    }
                     if (enemyStatusTexts[i] != null) enemyStatusTexts[i].text = string.Empty;
                     if (enemyBadgeHighlights[i] != null) enemyBadgeHighlights[i].gameObject.SetActive(false);
                 }
@@ -1111,6 +1118,9 @@ namespace HaremSeeker.UI
 
             _isResultShown = true;
             if (endTurnButton != null) endTurnButton.interactable = false;
+            CloseCardDetail();
+            ClosePileViewer();
+            if (dragPreviewRoot != null) dragPreviewRoot.SetActive(false);
 
             BattleStateSnapshot snap = _session.GetSnapshot();
             int totalDmg = 0;
@@ -1257,10 +1267,14 @@ namespace HaremSeeker.UI
                         else if (intent.Block > 0) enemyIntentTexts[i].text = $"BLK +{intent.Block}";
                         else enemyIntentTexts[i].text = intent.Kind.ToString().ToUpperInvariant();
                     }
-                    if (enemyIntentIcons[i] != null && _nav != null && _nav.Atlas != null)
+                    if (enemyIntentIcons[i] != null)
                     {
                         string iconKey = intent.Damage > 0 ? "ico_intent_atk" : "ico_intent_blk";
-                        enemyIntentIcons[i].sprite = _nav.Atlas.Get(iconKey);
+                        Sprite icon = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(iconKey) : null;
+                        enemyIntentIcons[i].sprite = icon;
+                        enemyIntentIcons[i].color = icon != null
+                            ? Color.white
+                            : (intent.IsStunned ? UIPalette.ElemVoid : (intent.Damage > 0 ? UIPalette.DangerRed : UIPalette.BlockCyan));
                     }
                 }
             }
@@ -1299,11 +1313,11 @@ namespace HaremSeeker.UI
             _lastLayoutWidth = canvasW;
             bool wide = canvasW >= 980f;
 
-            // Responsive fan on enlarged 164x250 cards: hides long names until lifted/selected/tapped and keeps clear margins around Orb & EndTurn.
-            float pitch = wide ? 176f : 142f;
-            float scale = wide ? 1.12f : 0.96f;
-            float[] ys = wide ? new[] { 24f, 34f, 34f, 24f } : new[] { 48f, 58f, 58f, 48f };
-            float[] rots = { 2.2f, 0.7f, -0.7f, -2.2f };
+            // Responsive fan on 156x236 raw-clean cards: zero overlap with Energy/Draw on left or EndTurn/Disc on right at both 9:16 & 9:20.
+            float pitch = wide ? 166f : 148f;
+            float scale = wide ? 1.00f : 0.90f;
+            float[] ys = wide ? new[] { 20f, 28f, 28f, 20f } : new[] { 28f, 36f, 36f, 28f };
+            float[] rots = { 1.8f, 0.6f, -0.6f, -1.8f };
 
             for (int i = 0; i < handCards.Length; i++)
             {

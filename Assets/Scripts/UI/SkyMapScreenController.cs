@@ -93,9 +93,18 @@ namespace HaremSeeker.UI
                 if (nodeSubtitles[i] != null) nodeSubtitles[i].text = n.cleared ? "CLEARED" : (n.isCurrent ? "ACTIVE  •  TAP" : n.subtitle);
                 if (nodeRings[i] != null)
                 {
-                    nodeRings[i].color = n.cleared
-                        ? new Color(0.76f, 0.96f, 0.84f, 1f)
-                        : (n.isCurrent ? Color.white : new Color(0.68f, 0.74f, 0.86f, 0.92f));
+                    if (nodeRings[i].sprite != null)
+                    {
+                        nodeRings[i].color = n.cleared
+                            ? new Color(0.76f, 0.96f, 0.84f, 1f)
+                            : (n.isCurrent ? Color.white : new Color(0.68f, 0.74f, 0.86f, 0.92f));
+                    }
+                    else
+                    {
+                        nodeRings[i].color = n.cleared
+                            ? new Color(0.11f, 0.27f, 0.22f, 0.96f)
+                            : (n.isCurrent ? new Color(0.14f, 0.27f, 0.45f, 0.98f) : new Color(0.08f, 0.13f, 0.23f, 0.94f));
+                    }
                 }
                 if (nodeSelectionGlows != null && i < nodeSelectionGlows.Length && nodeSelectionGlows[i] != null)
                     nodeSelectionGlows[i].gameObject.SetActive(n.isCurrent);
@@ -126,10 +135,10 @@ namespace HaremSeeker.UI
             if (nodeButtons[idx] != null)
                 UITweenHelper.PunchButton(nodeButtons[idx].transform, 0.1f, 0.16f);
 
-            if (idx == 0) _nav?.ShowScreen(UIScreenId.UI08_Battle);
+            if (idx == 0) _nav?.StartRunBattle();
             else if (idx == 1) _nav?.OpenNodeModal(NodeModalMode.RewardSelect);
             else if (idx == 2) _nav?.OpenNodeModal(NodeModalMode.CampChoice);
-            else _nav?.ShowScreen(UIScreenId.UI08_Battle);
+            else _nav?.StartRunBattle();
         }
     }
 }

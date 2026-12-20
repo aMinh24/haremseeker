@@ -42,42 +42,46 @@ namespace HaremSeeker.UI
 
         public static Sequence PopInModal(CanvasGroup backdrop, RectTransform card, float duration = 0.28f)
         {
+            if (backdrop != null) DOTween.Kill(backdrop);
+            if (card != null) DOTween.Kill(card);
             Sequence seq = DOTween.Sequence().SetUpdate(true);
             if (backdrop != null)
             {
-                backdrop.DOKill();
                 backdrop.gameObject.SetActive(true);
                 backdrop.alpha = 0f;
                 backdrop.interactable = true;
                 backdrop.blocksRaycasts = true;
                 seq.Join(backdrop.DOFade(1f, duration * 0.7f).SetEase(Ease.OutQuad));
-                seq.SetLink(backdrop.gameObject);
+                seq.SetLink(backdrop.gameObject).SetId(backdrop);
             }
             if (card != null)
             {
-                card.DOKill();
                 card.localScale = Vector3.one * 0.86f;
                 seq.Join(card.DOScale(Vector3.one, duration).SetEase(Ease.OutBack));
-                if (backdrop == null) seq.SetLink(card.gameObject);
+                if (backdrop == null) seq.SetLink(card.gameObject).SetId(card);
             }
             return seq;
         }
 
         public static Sequence PopOutModal(CanvasGroup backdrop, RectTransform card, float duration = 0.18f, Action onComplete = null)
         {
+            if (backdrop != null) DOTween.Kill(backdrop);
+            if (card != null) DOTween.Kill(card);
             Sequence seq = DOTween.Sequence().SetUpdate(true);
             if (card != null)
             {
-                card.DOKill();
                 seq.Join(card.DOScale(Vector3.one * 0.90f, duration).SetEase(Ease.InBack));
             }
             if (backdrop != null)
             {
-                backdrop.DOKill();
                 backdrop.interactable = false;
                 backdrop.blocksRaycasts = false;
                 seq.Join(backdrop.DOFade(0f, duration).SetEase(Ease.InQuad));
-                seq.SetLink(backdrop.gameObject);
+                seq.SetLink(backdrop.gameObject).SetId(backdrop);
+            }
+            else if (card != null)
+            {
+                seq.SetLink(card.gameObject).SetId(card);
             }
             seq.OnComplete(() =>
             {

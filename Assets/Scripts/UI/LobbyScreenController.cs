@@ -27,7 +27,7 @@ namespace HaremSeeker.UI
                 ShowToast("Async PvP: Mock Ghost Squad queued!");
                 _nav?.OpenNodeModal(NodeModalMode.RunIntro);
             });
-            BindBtn(quick3v3Button, () => _nav?.ShowScreen(UIScreenId.UI08_Battle));
+            BindBtn(quick3v3Button, () => _nav?.StartQuickMatchBattle());
             BindBtn(perfButton, () => _nav?.TogglePerfHud());
             BindBtn(settingsButton, () => _nav?.OpenSettingsModal());
         }

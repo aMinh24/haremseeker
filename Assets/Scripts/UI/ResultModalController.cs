@@ -46,13 +46,14 @@ namespace HaremSeeker.UI
             }
         }
 
-        public void Open(bool victory, int turns, int rewards, int cardsPlayed)
+        public void Open(bool victory, int turns, int rewards, int cardsPlayed, bool isRunBattle = true)
         {
             OpenOutcome(victory ? BattleOutcome.Victory : BattleOutcome.Defeat, turns, cardsPlayed,
-                $"Turns Elapsed: {turns}\nDual-Cards Played: {cardsPlayed}\nRewards Earned: +{rewards} Sky Shards");
+                $"Turns Elapsed: {turns}\nDual-Cards Played: {cardsPlayed}\nRewards Earned: +{rewards} Sky Shards",
+                isRunBattle);
         }
 
-        public void OpenOutcome(BattleOutcome outcome, int turns, int cardsPlayed, string detailSummary)
+        public void OpenOutcome(BattleOutcome outcome, int turns, int cardsPlayed, string detailSummary, bool isRunBattle = false)
         {
             if (bannerText != null)
             {
@@ -72,7 +73,7 @@ namespace HaremSeeker.UI
                         break;
                 }
             }
-            if (continueButton != null) continueButton.gameObject.SetActive(outcome == BattleOutcome.Victory);
+            if (continueButton != null) continueButton.gameObject.SetActive(isRunBattle && outcome == BattleOutcome.Victory);
             if (statsText != null)
             {
                 statsText.text = string.IsNullOrEmpty(detailSummary)

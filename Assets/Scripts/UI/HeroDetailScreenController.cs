@@ -118,13 +118,21 @@ namespace HaremSeeker.UI
         private void RefreshHero()
         {
             HeroDef h = DemoUIDataCatalog.Heroes[_heroIdx];
-            if (showcasePortrait != null && _nav != null && _nav.Atlas != null)
+            if (showcasePortrait != null)
             {
-                showcasePortrait.sprite = _nav.Atlas.Get(h.portraitKey);
+                Sprite pSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(h.portraitKey) : null;
+                showcasePortrait.sprite = pSp;
+                showcasePortrait.color = pSp != null ? Color.white : Color.Lerp(UIPalette.Slate, UIPalette.ElementColor(h.element), 0.55f);
+                var pLbl = showcasePortrait.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+                if (pLbl != null) pLbl.text = pSp != null ? string.Empty : h.name.ToUpperInvariant();
                 UITweenHelper.PunchButton(showcasePortrait.transform, 0.05f, 0.2f);
             }
-            if (elementGem != null && _nav != null && _nav.Atlas != null)
-                elementGem.sprite = _nav.Atlas.Get(UIPalette.ElementIconKey(h.element));
+            if (elementGem != null)
+            {
+                Sprite eSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(UIPalette.ElementIconKey(h.element)) : null;
+                elementGem.sprite = eSp;
+                elementGem.color = eSp != null ? Color.white : UIPalette.ElementColor(h.element);
+            }
             if (nameTitleText != null)
                 nameTitleText.text = $"{h.name}  •  {h.role}";
             if (starsText != null)

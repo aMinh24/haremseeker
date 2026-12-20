@@ -167,8 +167,14 @@ namespace HaremSeeker.UI
         private void RefreshUI()
         {
             HeroDef sel = DemoUIDataCatalog.Heroes[_selectedHeroIdx];
-            if (previewPortrait != null && _nav != null && _nav.Atlas != null)
-                previewPortrait.sprite = _nav.Atlas.Get(sel.portraitKey);
+            if (previewPortrait != null)
+            {
+                Sprite pSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(sel.portraitKey) : null;
+                previewPortrait.sprite = pSp;
+                previewPortrait.color = pSp != null ? Color.white : Color.Lerp(UIPalette.Slate, UIPalette.ElementColor(sel.element), 0.55f);
+                var pLbl = previewPortrait.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+                if (pLbl != null) pLbl.text = pSp != null ? string.Empty : sel.name.Substring(0, Mathf.Min(3, sel.name.Length)).ToUpperInvariant();
+            }
             if (previewNameText != null)
                 previewNameText.text = $"{sel.name}  •  {sel.role}  ({sel.element})";
             if (previewStatsText != null)
@@ -180,8 +186,13 @@ namespace HaremSeeker.UI
                 if (hexSlotPortraits[i] != null)
                 {
                     hexSlotPortraits[i].gameObject.SetActive(occupied);
-                    if (occupied && _nav != null && _nav.Atlas != null)
-                        hexSlotPortraits[i].sprite = _nav.Atlas.Get(DemoUIDataCatalog.Heroes[hIdx].portraitKey);
+                    if (occupied)
+                    {
+                        HeroDef hd = DemoUIDataCatalog.Heroes[hIdx];
+                        Sprite hSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(hd.portraitKey) : null;
+                        hexSlotPortraits[i].sprite = hSp;
+                        hexSlotPortraits[i].color = hSp != null ? Color.white : UIPalette.ElementColor(hd.element);
+                    }
                 }
                 if (hexSlotLabels[i] != null)
                 {

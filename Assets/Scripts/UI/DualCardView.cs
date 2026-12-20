@@ -69,6 +69,12 @@ namespace HaremSeeker.UI
             }
         }
 
+        private void OnDestroy()
+        {
+            if (rootRect != null) rootRect.DOKill();
+            if (selectionGlow != null) selectionGlow.DOKill();
+        }
+
         public void WireRefs(
             RectTransform rt, CanvasGroup cg, UnityEngine.UI.Button btn,
             UnityEngine.UI.Image glow, UnityEngine.UI.Image frame,
@@ -193,34 +199,89 @@ namespace HaremSeeker.UI
             string thTitle, string thDescription,
             UIAtlasRefs atlas, bool compact)
         {
-            if (frameImage != null && atlas != null)
+            Color elemColor = UIPalette.ElementColor(element);
+            if (frameImage != null)
             {
-                Sprite f = atlas.Get(UIPalette.StarFrameKey(stars));
-                if (f != null) frameImage.sprite = f;
+                Sprite f = atlas != null ? atlas.Get(UIPalette.StarFrameKey(stars)) : null;
+                if (f != null)
+                {
+                    frameImage.sprite = f;
+                    frameImage.color = Color.white;
+                }
+                else
+                {
+                    frameImage.sprite = null;
+                    frameImage.color = Color.Lerp(UIPalette.SlateLight, elemColor, 0.50f);
+                }
             }
-            if (elementGem != null && atlas != null)
+            if (elementGem != null)
             {
-                Sprite e = atlas.Get(UIPalette.ElementIconKey(element));
-                if (e != null) elementGem.sprite = e;
+                Sprite e = atlas != null ? atlas.Get(UIPalette.ElementIconKey(element)) : null;
+                if (e != null)
+                {
+                    elementGem.sprite = e;
+                    elementGem.color = Color.white;
+                }
+                else
+                {
+                    elementGem.sprite = null;
+                    elementGem.color = elemColor;
+                    var elemCode = elementGem.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+                    if (elemCode != null) elemCode.text = ShortElementCode(element);
+                }
             }
-            if (uhIcon != null && atlas != null)
+            if (uhIcon != null)
             {
-                Sprite u = atlas.Get(uhSpriteKey) ?? atlas.Get("ico_uh_01");
-                if (u != null) uhIcon.sprite = u;
+                Sprite u = atlas != null ? (atlas.Get(uhSpriteKey) ?? atlas.Get("ico_uh_01")) : null;
+                if (u != null)
+                {
+                    uhIcon.sprite = u;
+                    uhIcon.color = Color.white;
+                }
+                else
+                {
+                    uhIcon.sprite = null;
+                    uhIcon.color = new Color(0.11f, 0.21f, 0.36f, 1f);
+                }
             }
-            if (thIcon != null && atlas != null)
+            if (thIcon != null)
             {
-                Sprite t = atlas.Get(thSpriteKey) ?? atlas.Get("ico_hex_earth");
-                if (t != null) thIcon.sprite = t;
+                Sprite t = atlas != null ? (atlas.Get(thSpriteKey) ?? atlas.Get("ico_hex_earth")) : null;
+                if (t != null)
+                {
+                    thIcon.sprite = t;
+                    thIcon.color = Color.white;
+                }
+                else
+                {
+                    thIcon.sprite = null;
+                    thIcon.color = Color.Lerp(new Color(0.12f, 0.16f, 0.26f, 1f), elemColor, 0.26f);
+                }
             }
 
             _compact = compact;
             _lifted = false;
             if (energyText != null) energyText.text = cost.ToString();
             if (titleText != null) titleText.text = title;
-            if (uhLabel != null) { uhLabel.text = uhTitle; uhLabel.gameObject.SetActive(!compact); }
+            if (uhLabel != null)
+            {
+                uhLabel.text = string.IsNullOrEmpty(uhTitle) ? "UNIT" : $"U: {uhTitle}";
+                uhLabel.gameObject.SetActive(true);
+                uhLabel.rectTransform.anchorMin = new Vector2(0.04f, compact ? 0.08f : 0.50f);
+                uhLabel.rectTransform.anchorMax = new Vector2(0.96f, compact ? 0.92f : 0.96f);
+                uhLabel.rectTransform.offsetMin = Vector2.zero;
+                uhLabel.rectTransform.offsetMax = Vector2.zero;
+            }
             if (uhDesc != null) { uhDesc.text = uhDescription; uhDesc.gameObject.SetActive(!compact); }
-            if (thLabel != null) { thLabel.text = thTitle; thLabel.gameObject.SetActive(!compact); }
+            if (thLabel != null)
+            {
+                thLabel.text = string.IsNullOrEmpty(thTitle) ? "TERRAIN" : $"T: {thTitle}";
+                thLabel.gameObject.SetActive(true);
+                thLabel.rectTransform.anchorMin = new Vector2(0.04f, compact ? 0.08f : 0.50f);
+                thLabel.rectTransform.anchorMax = new Vector2(0.96f, compact ? 0.92f : 0.96f);
+                thLabel.rectTransform.offsetMin = Vector2.zero;
+                thLabel.rectTransform.offsetMax = Vector2.zero;
+            }
             if (thDesc != null) { thDesc.text = thDescription; thDesc.gameObject.SetActive(!compact); }
 
             if (rootButton != null)
@@ -232,6 +293,19 @@ namespace HaremSeeker.UI
             SetSelected(false);
             RefreshTitleVisibility();
             SetInteractable(true);
+        }
+
+        private static string ShortElementCode(string element)
+        {
+            switch ((element ?? string.Empty).ToUpperInvariant())
+            {
+                case "EARTH": return "E";
+                case "FIRE":  return "F";
+                case "WATER": return "W";
+                case "WIND":  return "A";
+                case "VOID":  return "V";
+                default:      return "*";
+            }
         }
 
         private static string ResolveArtKey(string halfId, string fallbackKey, string prefix)
@@ -301,7 +375,11 @@ namespace HaremSeeker.UI
             _interactable = canPlay;
             if (rootButton != null) rootButton.interactable = canPlay;
             if (canvasGroup != null) canvasGroup.alpha = canPlay ? 1f : 0.48f;
-            if (energyOrb != null) energyOrb.color = canPlay ? Color.white : UIPalette.Muted;
+            if (energyOrb != null)
+            {
+                Color activeColor = energyOrb.sprite != null ? Color.white : UIPalette.EnergyGold;
+                energyOrb.color = canPlay ? activeColor : UIPalette.Muted;
+            }
         }
 
         public void SetFanPose(Vector2 pos, float rotZ, float scale, bool animate = true)
@@ -342,8 +420,8 @@ namespace HaremSeeker.UI
 
         private void RefreshTitleVisibility()
         {
-            // Hide long card names on resting compact hand cards so ART-04 art shines and CostOrb never overlaps letters.
-            bool showTitle = _forceShowTitle || !_compact || _selected || _lifted || _isDragging;
+            bool rawCleanMode = uhIcon == null || uhIcon.sprite == null;
+            bool showTitle = rawCleanMode || _forceShowTitle || !_compact || _selected || _lifted || _isDragging;
             if (titleText != null) titleText.gameObject.SetActive(showTitle);
             if (titleScrim == null && transform != null)
             {

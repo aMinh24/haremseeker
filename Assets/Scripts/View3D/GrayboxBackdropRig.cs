@@ -39,8 +39,9 @@ namespace HaremSeeker.View3D
 
         public const float HexColStep = 2.08f;
         public const float HexRowStep = 1.24f;
-        public const float HexFrontZOffset = 0.84f;
-        private const float BattleRefVerticalFov = 35.5f;
+        public const float HexFrontZOffset = HexRowStep * 0.5f; // 0.62f: seamless 20-hex grid with zero center gap
+        public static readonly Vector3 TowerHexLocalPos = new Vector3(-1.5f * HexColStep, 0f, 0.5f * HexRowStep);
+        private const float BattleRefVerticalFov = 38.5f;
         private const float BattleRefAspect = 9f / 16f;
 
         [SerializeField] private Camera targetCamera;
@@ -121,12 +122,35 @@ namespace HaremSeeker.View3D
 
         private void Awake()
         {
+            DG.Tweening.DOTween.SetTweensCapacity(1280, 256);
             BuildLookupTables();
         }
 
         private void OnDestroy()
         {
+            if (targetCamera != null)
+            {
+                targetCamera.DOKill();
+                targetCamera.transform.DOKill();
+            }
+            KillTransformTweens(lobbyHeroTransforms);
+            KillTransformTweens(battleAllyTransforms);
+            KillTransformTweens(battleEnemyTransforms);
+            if (towerAnchor != null)
+            {
+                Transform gem = towerAnchor.Find("TowerCrystal");
+                if (gem != null) gem.DOKill();
+            }
             CleanupMaterials();
+        }
+
+        private static void KillTransformTweens(Transform[] list)
+        {
+            if (list == null) return;
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (list[i] != null) list[i].DOKill();
+            }
         }
 
         private void LateUpdate()
@@ -219,7 +243,7 @@ namespace HaremSeeker.View3D
             if (battleRoot != null) battleRoot.gameObject.SetActive(true);
             Camera cam = targetCamera != null ? targetCamera : Camera.main;
             float aspect = cam != null ? cam.aspect : BattleRefAspect;
-            ApplyCamera(new Vector3(0f, 15.8f, -14.8f), new Vector3(0f, 0f, -0.45f), ComputeBattleVerticalFov(aspect), new Color(0.54f, 0.56f, 0.67f));
+            ApplyCamera(new Vector3(-0.35f, 16.4f, -15.4f), new Vector3(-0.35f, 0f, -0.55f), ComputeBattleVerticalFov(aspect), new Color(0.14f, 0.21f, 0.34f));
             StartIdleBobs();
         }
 
@@ -316,12 +340,23 @@ namespace HaremSeeker.View3D
         {
             Vector3 tileTop = GetHexWorldPos(coord);
             Vector3 feet = TryGetUnitWorldAnchors(unitId, out Vector3 f, out _) ? f : tileTop;
+            bool isFlying = string.Equals(unitId, "ENM_WISP", StringComparison.Ordinal);
+#if UNITY_EDITOR
+            if (_unitTransformById.TryGetValue(unitId, out Transform ut) && ut != null)
+                feet = ComputeActualFeetWorldPos(ut);
+            if (_hexIndexByCoord.TryGetValue(coord, out int hIdx) && hexSlots[hIdx].topRenderer != null)
+            {
+                Vector3 bc = hexSlots[hIdx].topRenderer.bounds.center;
+                tileTop = new Vector3(bc.x, tileTop.y, bc.z);
+            }
+#endif
             float dx = feet.x - tileTop.x;
             float dz = feet.z - tileTop.z;
             float distXz = Mathf.Sqrt(dx * dx + dz * dz);
             float pct = (distXz / Mathf.Max(0.1f, hexWidth)) * 100f;
             if (pct > maxRatio) maxRatio = pct;
-            sb.AppendLine($"{unitId} | ({coord.X},{coord.Y}) | ({tileTop.x:F3},{tileTop.y:F3},{tileTop.z:F3}) | ({feet.x:F3},{feet.y:F3},{feet.z:F3}) | {distXz:F4} | {pct:F2}%");
+            string tag = isFlying ? "Flying" : "Grounded";
+            sb.AppendLine($"{unitId} ({tag}) | ({coord.X},{coord.Y}) | ({tileTop.x:F3},{tileTop.y:F3},{tileTop.z:F3}) | ({feet.x:F3},{feet.y:F3},{feet.z:F3}) | {distXz:F4} | {pct:F2}%");
         }
 
         public void SetDebugAlignmentMarkers(bool visible, BattleStateSnapshot snapshot = null, IReadOnlyList<DeploymentSlot> deploySlots = null)
@@ -755,12 +790,12 @@ namespace HaremSeeker.View3D
 
         private void BuildBattleArena20Hex(Transform parent)
         {
-            CreateBox("ArenaRiftGlow", parent, new Vector3(0f, -0.02f, 0f), new Vector3(6.8f, 0.04f, 0.14f), new Color(0.30f, 0.88f, 1.0f), true);
-
             Color enemyRim = new Color(0.92f, 0.28f, 0.34f);
             Color enemyStone = new Color(0.28f, 0.26f, 0.35f);
             Color allyRim = new Color(0.30f, 0.88f, 1.0f);
             Color allyStone = new Color(0.26f, 0.33f, 0.44f);
+            Color towerRim = new Color(0.95f, 0.78f, 0.34f);
+            Color towerStone = new Color(0.20f, 0.26f, 0.38f);
 
             var slots = new List<HexTileSlot>(20);
             HexCoord[] enemyCoords =
@@ -793,10 +828,20 @@ namespace HaremSeeker.View3D
 
             hexSlots = slots.ToArray();
 
-            // ENV_TOWER spire top-center
+            // Dedicated non-playable hex tile for ENV_TOWER at left-center (-1.5 * HexColStep, 0, +0.5 * HexRowStep),
+            // adjacent to (-1,-1), (1,-1), and (2,-1).
+            HexTileSlot towerHex = CreateHexTile("TowerHex_LeftMid", parent, new HexCoord(0, -2), TowerHexLocalPos, towerStone, towerRim, attachCollider: false);
+            Vector3 towerBaseLocal = TowerHexLocalPos;
+            if (towerHex.tileTransform != null)
+            {
+                Vector3 worldTop = towerHex.tileTransform.TransformPoint(towerHex.topCenterLocalOffset);
+                towerBaseLocal = parent.InverseTransformPoint(worldTop);
+            }
+
+            // ENV_TOWER spire seated on its dedicated left-center hex
             GameObject tower = new GameObject("ENV_TOWER");
             tower.transform.SetParent(parent, false);
-            tower.transform.localPosition = new Vector3(0f, 0f, 6.20f);
+            tower.transform.localPosition = towerBaseLocal;
 #if UNITY_EDITOR
             GameObject towerPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_EnvTower_Spire.fbx");
             if (towerPrefab != null)
@@ -804,13 +849,13 @@ namespace HaremSeeker.View3D
                 GameObject tw = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(towerPrefab, tower.transform);
                 tw.name = "TowerCrystal";
                 tw.transform.localPosition = Vector3.zero;
-                tw.transform.localScale = Vector3.one * 0.96f;
+                tw.transform.localScale = Vector3.one * 0.88f;
                 EnsureUrpMaterials(tw);
             }
             else
 #endif
             {
-                CreateCylinder("TowerBase", tower.transform, new Vector3(0f, 0.4f, 0f), new Vector3(1.4f, 0.4f, 1.4f), new Color(0.26f, 0.34f, 0.50f), 6);
+                CreateCylinder("TowerBase", tower.transform, new Vector3(0f, 0.4f, 0f), new Vector3(1.3f, 0.4f, 1.3f), new Color(0.26f, 0.34f, 0.50f), 6);
                 CreateCrystal("TowerCrystal", tower.transform, new Vector3(0f, 1.45f, 0f), new Vector3(0.45f, 0.85f, 0.45f), new Color(0.30f, 0.88f, 1.0f));
             }
             towerAnchor = tower.transform;
@@ -882,7 +927,7 @@ namespace HaremSeeker.View3D
             col.height = 1.95f;
         }
 
-        private HexTileSlot CreateHexTile(string name, Transform parent, HexCoord coord, Vector3 pos, Color topColor, Color rimColor)
+        private HexTileSlot CreateHexTile(string name, Transform parent, HexCoord coord, Vector3 pos, Color topColor, Color rimColor, bool attachCollider = true)
         {
             HexTileSlot slot = new HexTileSlot
             {
@@ -900,9 +945,12 @@ namespace HaremSeeker.View3D
                 tile.name = name;
                 tile.transform.localPosition = pos;
                 tile.transform.localScale = new Vector3(1.78f, 1.15f, 1.32f);
-                BoxCollider box = tile.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, 0.06f, 0f);
-                box.size = new Vector3(1.06f, 0.28f, 0.88f);
+                if (attachCollider)
+                {
+                    BoxCollider box = tile.AddComponent<BoxCollider>();
+                    box.center = new Vector3(0f, 0.06f, 0f);
+                    box.size = new Vector3(1.06f, 0.28f, 0.88f);
+                }
 
                 MeshRenderer[] rends = tile.GetComponentsInChildren<MeshRenderer>(true);
                 foreach (var r in rends)
@@ -932,16 +980,19 @@ namespace HaremSeeker.View3D
                     r.sharedMaterials = next;
                 }
                 slot.tileTransform = tile.transform;
-                ComputeHexTopMetrics(tile.transform, out slot.topCenterLocalOffset, out slot.worldWidth);
+                ComputeHexTopMetrics(tile.transform, slot.topRenderer, out slot.topCenterLocalOffset, out slot.worldWidth);
                 return slot;
             }
 #endif
             GameObject ftile = new GameObject(name);
             ftile.transform.SetParent(parent, false);
             ftile.transform.localPosition = pos;
-            BoxCollider fb = ftile.AddComponent<BoxCollider>();
-            fb.center = new Vector3(0f, 0.06f, 0f);
-            fb.size = new Vector3(1.85f, 0.28f, 1.15f);
+            if (attachCollider)
+            {
+                BoxCollider fb = ftile.AddComponent<BoxCollider>();
+                fb.center = new Vector3(0f, 0.06f, 0f);
+                fb.size = new Vector3(1.85f, 0.28f, 1.15f);
+            }
 
             GameObject rim = new GameObject("Rim");
             rim.transform.SetParent(ftile.transform, false);
@@ -959,7 +1010,7 @@ namespace HaremSeeker.View3D
             slot.topRenderer.sharedMaterial = MakeMaterial(topColor, false);
 
             slot.tileTransform = ftile.transform;
-            ComputeHexTopMetrics(ftile.transform, out slot.topCenterLocalOffset, out slot.worldWidth);
+            ComputeHexTopMetrics(ftile.transform, slot.topRenderer, out slot.topCenterLocalOffset, out slot.worldWidth);
             return slot;
         }
 
@@ -1019,7 +1070,38 @@ namespace HaremSeeker.View3D
             headLocal = unitHolder.InverseTransformPoint(headW);
         }
 
-        private static void ComputeHexTopMetrics(Transform tileRoot, out Vector3 topCenterLocal, out float worldWidth)
+        private static bool TryExtractMeshVertices(Mesh mesh, out Vector3[] vertices)
+        {
+            vertices = null;
+            if (mesh == null) return false;
+            if (mesh.isReadable)
+            {
+                vertices = mesh.vertices;
+                return vertices != null && vertices.Length > 0;
+            }
+#if UNITY_EDITOR
+            using (var meshDataArray = UnityEditor.MeshUtility.AcquireReadOnlyMeshData(mesh))
+            {
+                if (meshDataArray.Length > 0)
+                {
+                    var data = meshDataArray[0];
+                    int count = data.vertexCount;
+                    if (count > 0)
+                    {
+                        using (var native = new Unity.Collections.NativeArray<Vector3>(count, Unity.Collections.Allocator.Temp))
+                        {
+                            data.GetVertices(native);
+                            vertices = native.ToArray();
+                            return true;
+                        }
+                    }
+                }
+            }
+#endif
+            return false;
+        }
+
+        private static void ComputeHexTopMetrics(Transform tileRoot, MeshRenderer topRenderer, out Vector3 topCenterLocal, out float worldWidth)
         {
             topCenterLocal = Vector3.zero;
             worldWidth = HexColStep;
@@ -1030,8 +1112,7 @@ namespace HaremSeeker.View3D
 
             for (int i = 0; i < mfs.Length; i++)
             {
-                if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
-                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                if (!TryExtractMeshVertices(mfs[i].sharedMesh, out Vector3[] verts)) continue;
                 Transform mt = mfs[i].transform;
                 for (int v = 0; v < verts.Length; v++)
                 {
@@ -1044,6 +1125,13 @@ namespace HaremSeeker.View3D
             }
             if (allWorldVerts.Count == 0) return;
             worldWidth = Mathf.Max(0.5f, maxX - minX);
+
+            if (topRenderer != null)
+            {
+                Vector3 bc = topRenderer.bounds.center;
+                topCenterLocal = tileRoot.InverseTransformPoint(new Vector3(bc.x, maxY, bc.z));
+                return;
+            }
 
             Vector3 sum = Vector3.zero;
             int cnt = 0;
@@ -1066,19 +1154,17 @@ namespace HaremSeeker.View3D
         private static Vector3 ComputeActualFeetWorldPos(Transform unitHolder)
         {
             MeshFilter[] mfs = unitHolder.GetComponentsInChildren<MeshFilter>(true);
-            float minY = float.MaxValue, maxY = float.MinValue;
+            float minY = float.MaxValue;
             var worldVerts = new List<Vector3>();
             for (int i = 0; i < mfs.Length; i++)
             {
-                if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
-                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                if (!TryExtractMeshVertices(mfs[i].sharedMesh, out Vector3[] verts)) continue;
                 Transform mt = mfs[i].transform;
                 for (int v = 0; v < verts.Length; v++)
                 {
                     Vector3 wp = mt.TransformPoint(verts[v]);
                     worldVerts.Add(wp);
                     if (wp.y < minY) minY = wp.y;
-                    if (wp.y > maxY) maxY = wp.y;
                 }
             }
             if (worldVerts.Count == 0)
@@ -1089,20 +1175,25 @@ namespace HaremSeeker.View3D
                 for (int r = 1; r < rends.Length; r++) b.Encapsulate(rends[r].bounds);
                 return new Vector3(unitHolder.position.x, b.min.y, unitHolder.position.z);
             }
-            float band = Mathf.Max(0.08f, (maxY - minY) * 0.10f);
-            float sumX = 0f, sumZ = 0f;
+
+            const float footBandThickness = 0.035f;
+            float bMinX = float.MaxValue, bMaxX = float.MinValue;
+            float bMinZ = float.MaxValue, bMaxZ = float.MinValue;
             int cnt = 0;
             for (int i = 0; i < worldVerts.Count; i++)
             {
-                if (worldVerts[i].y <= minY + band)
+                Vector3 wp = worldVerts[i];
+                if (wp.y <= minY + footBandThickness)
                 {
-                    sumX += worldVerts[i].x;
-                    sumZ += worldVerts[i].z;
+                    if (wp.x < bMinX) bMinX = wp.x;
+                    if (wp.x > bMaxX) bMaxX = wp.x;
+                    if (wp.z < bMinZ) bMinZ = wp.z;
+                    if (wp.z > bMaxZ) bMaxZ = wp.z;
                     cnt++;
                 }
             }
             if (cnt == 0) return unitHolder.position;
-            return new Vector3(sumX / cnt, minY, sumZ / cnt);
+            return new Vector3((bMinX + bMaxX) * 0.5f, minY, (bMinZ + bMaxZ) * 0.5f);
         }
 
         private static Vector3 ComputeActualHeadWorldPos(Transform unitHolder, Vector3 feetPos)
@@ -1112,8 +1203,7 @@ namespace HaremSeeker.View3D
             bool found = false;
             for (int i = 0; i < mfs.Length; i++)
             {
-                if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
-                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                if (!TryExtractMeshVertices(mfs[i].sharedMesh, out Vector3[] verts)) continue;
                 Transform mt = mfs[i].transform;
                 for (int v = 0; v < verts.Length; v++)
                 {
@@ -1139,39 +1229,42 @@ namespace HaremSeeker.View3D
             MeshFilter[] mfs = child.GetComponentsInChildren<MeshFilter>(true);
             if (mfs != null && mfs.Length > 0)
             {
-                float minY = float.MaxValue, maxY = float.MinValue;
+                float minY = float.MaxValue;
                 var localVerts = new List<Vector3>();
                 for (int i = 0; i < mfs.Length; i++)
                 {
-                    if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
-                    Vector3[] verts = mfs[i].sharedMesh.vertices;
+                    if (!TryExtractMeshVertices(mfs[i].sharedMesh, out Vector3[] verts)) continue;
                     Transform mt = mfs[i].transform;
                     for (int v = 0; v < verts.Length; v++)
                     {
                         Vector3 lpMesh = holder.InverseTransformPoint(mt.TransformPoint(verts[v]));
                         localVerts.Add(lpMesh);
                         if (lpMesh.y < minY) minY = lpMesh.y;
-                        if (lpMesh.y > maxY) maxY = lpMesh.y;
                     }
                 }
                 if (localVerts.Count > 0)
                 {
-                    float band = Mathf.Max(0.08f, (maxY - minY) * 0.10f);
-                    float sumX = 0f, sumZ = 0f;
+                    const float footBandThickness = 0.035f;
+                    float bMinX = float.MaxValue, bMaxX = float.MinValue;
+                    float bMinZ = float.MaxValue, bMaxZ = float.MinValue;
                     int cnt = 0;
                     for (int i = 0; i < localVerts.Count; i++)
                     {
-                        if (localVerts[i].y <= minY + band)
+                        Vector3 lpMesh = localVerts[i];
+                        if (lpMesh.y <= minY + footBandThickness)
                         {
-                            sumX += localVerts[i].x;
-                            sumZ += localVerts[i].z;
+                            if (lpMesh.x < bMinX) bMinX = lpMesh.x;
+                            if (lpMesh.x > bMaxX) bMaxX = lpMesh.x;
+                            if (lpMesh.z < bMinZ) bMinZ = lpMesh.z;
+                            if (lpMesh.z > bMaxZ) bMaxZ = lpMesh.z;
                             cnt++;
                         }
                     }
                     if (cnt > 0)
                     {
                         Vector3 cp = child.localPosition;
-                        child.localPosition = new Vector3(cp.x - (sumX / cnt), cp.y - minY, cp.z - (sumZ / cnt));
+                        // Keep Y untouched (do not lift models / preserve Wisp hover height); center strictly by bottom-band XZ bounds.
+                        child.localPosition = new Vector3(cp.x - (bMinX + bMaxX) * 0.5f, cp.y, cp.z - (bMinZ + bMaxZ) * 0.5f);
                         return;
                     }
                 }
