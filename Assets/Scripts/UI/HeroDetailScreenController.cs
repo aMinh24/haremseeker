@@ -1,13 +1,21 @@
+using System.Collections.Generic;
+using Game.Core;
 using UnityEngine;
 
 namespace HaremSeeker.UI
 {
     /// <summary>
-    /// UI-04 Hero Detail screen: showcase portrait, element gem, 3 star pips, 4 DOTween stat bars,
-    /// 3 clickable skill cards (Passive / Star / Sun), lore, Test Pulse, and 6-Hero switcher strip.
+    /// UI-04 Hero Detail screen: showcase portrait, element gem, stars & EQL, 4 DOTween stat bars,
+    /// 3 clickable skill cards (Passive / Star / Sun), lore, Test Pulse, and 6-Hero switcher strip
+    /// backed by Game.Core.HeroCatalog.All.
     /// </summary>
     public class HeroDetailScreenController : MonoBehaviour
     {
+        private static readonly Color SkillCardNormalBg = new Color(0.11f, 0.18f, 0.31f, 0.95f);
+        private static readonly Color SkillCardActiveBg = new Color(0.19f, 0.31f, 0.50f, 1f);
+        private static readonly Color SkillCardNormalBorder = new Color(0.24f, 0.36f, 0.58f, 1f);
+        private static readonly Color SkillCardActiveBorder = new Color(0.91f, 0.77f, 0.42f, 1f);
+
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private UnityEngine.UI.Image showcasePortrait;
         [SerializeField] private UnityEngine.UI.Image elementGem;
@@ -81,13 +89,22 @@ namespace HaremSeeker.UI
             BindSkill(passiveButton, 0);
             BindSkill(starSkillButton, 1);
             BindSkill(sunSkillButton, 2);
-            for (int i = 0; i < switcherButtons.Length; i++)
+
+            IReadOnlyList<HeroDefinition> allHeroes = HeroCatalog.All;
+            if (switcherButtons != null)
             {
-                int idx = i;
-                if (switcherButtons[i] != null)
+                for (int i = 0; i < switcherButtons.Length && i < allHeroes.Count; i++)
                 {
-                    switcherButtons[i].onClick.RemoveAllListeners();
-                    switcherButtons[i].onClick.AddListener(() => { _heroIdx = idx; RefreshHero(); });
+                    int idx = i;
+                    if (switcherButtons[i] != null)
+                    {
+                        switcherButtons[i].onClick.RemoveAllListeners();
+                        switcherButtons[i].onClick.AddListener(() =>
+                        {
+                            _heroIdx = idx;
+                            RefreshHero();
+                        });
+                    }
                 }
             }
         }
@@ -115,64 +132,119 @@ namespace HaremSeeker.UI
             UITweenHelper.FadeOutPanel(canvasGroup, 0.15f);
         }
 
+        private HeroDefinition GetCurrentHero()
+        {
+            IReadOnlyList<HeroDefinition> all = HeroCatalog.All;
+            if (all == null || all.Count == 0) return HeroCatalog.Aurelia;
+            _heroIdx = Mathf.Clamp(_heroIdx, 0, all.Count - 1);
+            return all[_heroIdx];
+        }
+
         private void RefreshHero()
         {
-            HeroDef h = DemoUIDataCatalog.Heroes[_heroIdx];
+            HeroDefinition h = GetCurrentHero();
+            string elemName = h.Element.ToString().ToUpperInvariant();
+            Color elemColor = UIPalette.ElementColor(elemName);
+
             if (showcasePortrait != null)
             {
-                Sprite pSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(h.portraitKey) : null;
+                Sprite pSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(h.Id.ToLowerInvariant()) : null;
                 showcasePortrait.sprite = pSp;
-                showcasePortrait.color = pSp != null ? Color.white : Color.Lerp(UIPalette.Slate, UIPalette.ElementColor(h.element), 0.55f);
+                showcasePortrait.color = pSp != null ? Color.white : Color.Lerp(UIPalette.Slate, elemColor, 0.55f);
                 var pLbl = showcasePortrait.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
-                if (pLbl != null) pLbl.text = pSp != null ? string.Empty : h.name.ToUpperInvariant();
+                if (pLbl != null) pLbl.text = pSp != null ? string.Empty : h.Name.ToUpperInvariant();
                 UITweenHelper.PunchButton(showcasePortrait.transform, 0.05f, 0.2f);
             }
             if (elementGem != null)
             {
-                Sprite eSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(UIPalette.ElementIconKey(h.element)) : null;
+                Sprite eSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(UIPalette.ElementIconKey(elemName)) : null;
                 elementGem.sprite = eSp;
-                elementGem.color = eSp != null ? Color.white : UIPalette.ElementColor(h.element);
+                elementGem.color = eSp != null ? Color.white : elemColor;
             }
             if (nameTitleText != null)
-                nameTitleText.text = $"{h.name}  •  {h.role}";
+                nameTitleText.text = $"{h.Name}  •  {h.Role}";
             if (starsText != null)
-                starsText.text = $"{h.element}  •  {h.stars}-STAR  {h.role.ToUpperInvariant()}";
+                starsText.text = $"{elemName}  •  {h.Stars}-STAR  •  EQL {h.Eql}";
             if (loreText != null)
-                loreText.text = h.lore;
+                loreText.text = h.Lore;
 
-            if (hpValText != null) hpValText.text = h.hp.ToString();
-            if (atkValText != null) atkValText.text = h.atk.ToString();
-            if (spdValText != null) spdValText.text = h.spd.ToString();
-            if (blkValText != null) blkValText.text = h.blk.ToString();
+            if (hpValText != null) hpValText.text = h.MaxHp.ToString();
+            if (atkValText != null) atkValText.text = h.Atk.ToString();
+            if (spdValText != null) spdValText.text = h.Spd.ToString();
+            if (blkValText != null) blkValText.text = h.StartingBlock.ToString();
 
-            UITweenHelper.AnimateFill(hpFill, h.hp / 160f, 0.35f);
-            UITweenHelper.AnimateFill(atkFill, h.atk / 48f, 0.35f);
-            UITweenHelper.AnimateFill(spdFill, h.spd / 40f, 0.35f);
-            UITweenHelper.AnimateFill(blkFill, h.blk / 40f, 0.35f);
+            UITweenHelper.AnimateFill(hpFill, h.MaxHp / 160f, 0.35f);
+            UITweenHelper.AnimateFill(atkFill, h.Atk / 48f, 0.35f);
+            UITweenHelper.AnimateFill(spdFill, h.Spd / 40f, 0.35f);
+            UITweenHelper.AnimateFill(blkFill, h.StartingBlock / 40f, 0.35f);
 
-            for (int i = 0; i < switcherHighlights.Length; i++)
-                if (switcherHighlights[i] != null) switcherHighlights[i].gameObject.SetActive(i == _heroIdx);
+            UpdateSkillCardLabel(passiveButton, h.PassiveSkill?.Name ?? "Passive");
+            UpdateSkillCardLabel(starSkillButton, h.StarSkill?.Name ?? "Star Skill");
+            UpdateSkillCardLabel(sunSkillButton, h.SunSkill?.Name ?? "Sun Skill");
+
+            if (switcherHighlights != null)
+            {
+                for (int i = 0; i < switcherHighlights.Length; i++)
+                    if (switcherHighlights[i] != null) switcherHighlights[i].gameObject.SetActive(i == _heroIdx);
+            }
 
             RefreshSkillDetail();
         }
 
         private void RefreshSkillDetail()
         {
-            HeroDef h = DemoUIDataCatalog.Heroes[_heroIdx];
+            HeroDefinition h = GetCurrentHero();
+            HeroSkillDefinition skill;
+            string prefix;
             if (_selectedSkill == 0)
             {
-                if (skillDetailHeader != null) skillDetailHeader.text = $"PASSIVE  •  {h.passiveName}";
-                if (skillDetailDesc != null) skillDetailDesc.text = h.passiveDesc;
+                skill = h.PassiveSkill;
+                prefix = "PASSIVE";
             }
             else if (_selectedSkill == 1)
             {
-                if (skillDetailHeader != null) skillDetailHeader.text = $"STAR DIAL  •  {h.starSkillName}";
-                if (skillDetailDesc != null) skillDetailDesc.text = h.starSkillDesc;
+                skill = h.StarSkill;
+                prefix = "STAR DIAL";
             }
             else
             {
-                if (skillDetailHeader != null) skillDetailHeader.text = $"SUN DIAL  •  {h.sunSkillName}";
-                if (skillDetailDesc != null) skillDetailDesc.text = h.sunSkillDesc;
+                skill = h.SunSkill;
+                prefix = "SUN DIAL";
+            }
+
+            string skillName = skill != null ? skill.Name : "-";
+            string skillDesc = skill != null ? skill.Description : string.Empty;
+            if (skillDetailHeader != null) skillDetailHeader.text = $"{prefix}  •  {skillName}";
+            if (skillDetailDesc != null) skillDetailDesc.text = skillDesc;
+
+            SetSkillCardHighlight(passiveButton, _selectedSkill == 0);
+            SetSkillCardHighlight(starSkillButton, _selectedSkill == 1);
+            SetSkillCardHighlight(sunSkillButton, _selectedSkill == 2);
+        }
+
+        private static void UpdateSkillCardLabel(UnityEngine.UI.Button btn, string label)
+        {
+            if (btn == null) return;
+            Transform labelTf = btn.transform.Find("Label");
+            var tmp = labelTf != null
+                ? labelTf.GetComponent<TMPro.TextMeshProUGUI>()
+                : null;
+            if (tmp != null)
+                tmp.text = label;
+        }
+
+        private static void SetSkillCardHighlight(UnityEngine.UI.Button btn, bool active)
+        {
+            if (btn == null) return;
+            var bg = btn.GetComponent<UnityEngine.UI.Image>();
+            if (bg != null)
+                bg.color = active ? SkillCardActiveBg : SkillCardNormalBg;
+
+            var outline = btn.GetComponent<UnityEngine.UI.Outline>();
+            if (outline != null)
+            {
+                outline.effectColor = active ? SkillCardActiveBorder : SkillCardNormalBorder;
+                outline.effectDistance = active ? new Vector2(3f, -3f) : new Vector2(2f, -2f);
             }
         }
     }

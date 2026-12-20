@@ -89,18 +89,24 @@ namespace HaremSeeker.EditorTools
             return CreateCleanButton(name, parent, bgColor, borderColor, shortText, fontSize, textColor, 2f);
         }
 
-        private static void BuildSubHeader(Transform root, string titleText, out UnityEngine.UI.Button backBtn)
+        private static void BuildSubHeader(
+            Transform root,
+            string titleText,
+            out UnityEngine.UI.Button backBtn,
+            float titleFontMax = 38f,
+            float titleFontMin = 26f)
         {
             var bar = CreatePanelBlock("HeaderBar", root, RawPanelBg, RawBorderSubtle, 2f, false);
             SetRect(bar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(-24, 124));
 
             backBtn = CreateCleanButton("BackButton", bar.transform, RawBtnSecondary, RawBorderCyan, "< BACK", 28, UIPalette.CyanLight);
-            SetRect((RectTransform)backBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(168, 94));
+            backBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22f;
+            SetRect((RectTransform)backBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(168, 96));
 
-            var t = CreateTMP("HeaderTitle", bar.transform, titleText, 38, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            var t = CreateTMP("HeaderTitle", bar.transform, titleText, titleFontMax, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             t.enableAutoSizing = true;
-            t.fontSizeMin = 26;
-            t.fontSizeMax = 38;
+            t.fontSizeMin = titleFontMin;
+            t.fontSizeMax = titleFontMax;
             t.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
             Stretch(t.rectTransform, 194, 6, 20, 6);
         }

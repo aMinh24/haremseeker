@@ -775,7 +775,9 @@ namespace HaremSeeker.UI
             }
             else
             {
-                _deploySlots = BattleConfig.CreateDefaultAllySlots();
+                _deploySlots = _nav != null ? _nav.GetActiveSquadDeployments() : BattleConfig.CreateDefaultAllySlots();
+                if (_deploySlots == null || _deploySlots.Length == 0)
+                    _deploySlots = BattleConfig.CreateDefaultAllySlots();
                 _selectedDeployHeroId = _deploySlots[0].HeroId;
             }
 
@@ -879,7 +881,9 @@ namespace HaremSeeker.UI
             }
             else
             {
-                _deploySlots = BattleConfig.CreateDefaultAllySlots();
+                _deploySlots = _nav != null ? _nav.GetActiveSquadDeployments() : BattleConfig.CreateDefaultAllySlots();
+                if (_deploySlots == null || _deploySlots.Length == 0)
+                    _deploySlots = BattleConfig.CreateDefaultAllySlots();
             }
             _selectedDeployHeroId = _deploySlots[0].HeroId;
             ApplyDeployVisuals();

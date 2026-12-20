@@ -1,17 +1,23 @@
+using System;
 using System.Collections.Generic;
+using Game.Core;
 using UnityEngine;
 
 namespace HaremSeeker.UI
 {
     /// <summary>
-    /// UI-03 Squad Formation screen: interactive 10-Hex (3-2-3-2) formation grid, Team A/B presets, 6 Hero strip.
+    /// UI-03 Squad Formation screen: interactive 10-Hex (3-2-3-2) formation grid, Team A/B presets,
+    /// 6 Hero strip backed by Game.Core.HeroCatalog and Game.Core.SquadFormation + LocalSquadStorage.
     /// </summary>
     public class SquadScreenController : MonoBehaviour
     {
+        private static readonly Color EmptySlotRimColor = new Color(0.11f, 0.18f, 0.31f, 0.95f);
+
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private UnityEngine.UI.Image previewPortrait;
         [SerializeField] private TMPro.TextMeshProUGUI previewNameText;
         [SerializeField] private TMPro.TextMeshProUGUI previewStatsText;
+        [SerializeField] private TMPro.TextMeshProUGUI previewSkillsText;
         [SerializeField] private UnityEngine.UI.Button presetAButton;
         [SerializeField] private UnityEngine.UI.Button presetBButton;
         [SerializeField] private UnityEngine.UI.Button backButton;
@@ -22,21 +28,27 @@ namespace HaremSeeker.UI
         [SerializeField] private TMPro.TextMeshProUGUI[] hexSlotLabels = new TMPro.TextMeshProUGUI[10];
         [SerializeField] private UnityEngine.UI.Button[] heroStripButtons = new UnityEngine.UI.Button[6];
         [SerializeField] private UnityEngine.UI.Image[] heroStripHighlights = new UnityEngine.UI.Image[6];
+        [SerializeField] private TMPro.TextMeshProUGUI[] heroStripDeployedTags = new TMPro.TextMeshProUGUI[6];
+        [SerializeField] private UnityEngine.UI.Image[] heroStripDeployedBorders = new UnityEngine.UI.Image[6];
 
         private UINavigationController _nav;
-        private readonly Dictionary<int, int> _slotToHeroIdx = new Dictionary<int, int>(); // hexSlot -> hero index
-        private int _selectedHeroIdx = 0;
+        private DeploymentSlot[] _currentSlots = new DeploymentSlot[SquadFormation.RequiredHeroCount];
+        private string _selectedHeroId = HeroCatalog.Aurelia.Id;
 
         public void WireRefs(
             CanvasGroup cg, UnityEngine.UI.Image portrait, TMPro.TextMeshProUGUI nameTxt, TMPro.TextMeshProUGUI statsTxt,
             UnityEngine.UI.Button presetA, UnityEngine.UI.Button presetB, UnityEngine.UI.Button back, UnityEngine.UI.Button confirm,
             UnityEngine.UI.Button[] hexBtns, UnityEngine.UI.Image[] hexPorts, UnityEngine.UI.Image[] hexRims, TMPro.TextMeshProUGUI[] hexLabels,
-            UnityEngine.UI.Button[] stripBtns, UnityEngine.UI.Image[] stripHighlights)
+            UnityEngine.UI.Button[] stripBtns, UnityEngine.UI.Image[] stripHighlights,
+            TMPro.TextMeshProUGUI skillsTxt = null,
+            TMPro.TextMeshProUGUI[] stripDeployedTags = null,
+            UnityEngine.UI.Image[] stripDeployedBorders = null)
         {
             canvasGroup = cg;
             previewPortrait = portrait;
             previewNameText = nameTxt;
             previewStatsText = statsTxt;
+            previewSkillsText = skillsTxt;
             presetAButton = presetA;
             presetBButton = presetB;
             backButton = back;
@@ -47,22 +59,32 @@ namespace HaremSeeker.UI
             hexSlotLabels = hexLabels;
             heroStripButtons = stripBtns;
             heroStripHighlights = stripHighlights;
+            heroStripDeployedTags = stripDeployedTags;
+            heroStripDeployedBorders = stripDeployedBorders;
         }
 
         public void Initialize(UINavigationController nav)
         {
             _nav = nav;
-            ApplyPresetA();
+            LoadSavedSquad();
 
             if (presetAButton != null)
             {
                 presetAButton.onClick.RemoveAllListeners();
-                presetAButton.onClick.AddListener(() => { UITweenHelper.PunchButton(presetAButton.transform); ApplyPresetA(); RefreshUI(); });
+                presetAButton.onClick.AddListener(() =>
+                {
+                    UITweenHelper.PunchButton(presetAButton.transform);
+                    ApplyPresetA();
+                });
             }
             if (presetBButton != null)
             {
                 presetBButton.onClick.RemoveAllListeners();
-                presetBButton.onClick.AddListener(() => { UITweenHelper.PunchButton(presetBButton.transform); ApplyPresetB(); RefreshUI(); });
+                presetBButton.onClick.AddListener(() =>
+                {
+                    UITweenHelper.PunchButton(presetBButton.transform);
+                    ApplyPresetB();
+                });
             }
             if (backButton != null)
             {
@@ -75,38 +97,48 @@ namespace HaremSeeker.UI
                 confirmButton.onClick.AddListener(() =>
                 {
                     UITweenHelper.PunchButton(confirmButton.transform, 0.08f, 0.16f);
+                    SaveSquad();
                     _nav?.ShowScreen(UIScreenId.UI02_Lobby);
                 });
             }
 
-            for (int i = 0; i < hexSlotButtons.Length; i++)
+            if (hexSlotButtons != null)
             {
-                int slotIdx = i;
-                if (hexSlotButtons[i] != null)
+                for (int i = 0; i < hexSlotButtons.Length; i++)
                 {
-                    hexSlotButtons[i].onClick.RemoveAllListeners();
-                    hexSlotButtons[i].onClick.AddListener(() => OnHexClicked(slotIdx));
+                    int slotIdx = i;
+                    if (hexSlotButtons[i] != null)
+                    {
+                        hexSlotButtons[i].onClick.RemoveAllListeners();
+                        hexSlotButtons[i].onClick.AddListener(() => OnHexClicked(slotIdx));
+                    }
                 }
             }
 
-            for (int i = 0; i < heroStripButtons.Length; i++)
+            IReadOnlyList<HeroDefinition> allHeroes = HeroCatalog.All;
+            if (heroStripButtons != null)
             {
-                int heroIdx = i;
-                if (heroStripButtons[i] != null)
+                for (int i = 0; i < heroStripButtons.Length && i < allHeroes.Count; i++)
                 {
-                    heroStripButtons[i].onClick.RemoveAllListeners();
-                    heroStripButtons[i].onClick.AddListener(() =>
+                    int heroIdx = i;
+                    string heroId = allHeroes[i].Id;
+                    if (heroStripButtons[i] != null)
                     {
-                        _selectedHeroIdx = heroIdx;
-                        UITweenHelper.PunchButton(heroStripButtons[heroIdx].transform, 0.07f, 0.14f);
-                        RefreshUI();
-                    });
+                        heroStripButtons[i].onClick.RemoveAllListeners();
+                        heroStripButtons[i].onClick.AddListener(() =>
+                        {
+                            _selectedHeroId = heroId;
+                            UITweenHelper.PunchButton(heroStripButtons[heroIdx].transform, 0.07f, 0.14f);
+                            RefreshUI();
+                        });
+                    }
                 }
             }
         }
 
         public void Show()
         {
+            LoadSavedSquad();
             UITweenHelper.FadeInPanel(canvasGroup, 0.22f);
             RefreshUI();
         }
@@ -116,99 +148,165 @@ namespace HaremSeeker.UI
             UITweenHelper.FadeOutPanel(canvasGroup, 0.15f);
         }
 
+        private void LoadSavedSquad()
+        {
+            DeploymentSlot[] loaded = _nav != null ? _nav.GetActiveSquadDeployments() : LocalSquadStorage.LoadSavedSlots();
+            _currentSlots = SquadFormation.NormalizeOrDefault(loaded);
+            if (!HeroCatalog.TryGetById(_selectedHeroId, out _))
+            {
+                _selectedHeroId = (_currentSlots != null && _currentSlots.Length > 0)
+                    ? _currentSlots[0].HeroId
+                    : HeroCatalog.Aurelia.Id;
+            }
+        }
+
+        private void SaveSquad()
+        {
+            _currentSlots = SquadFormation.NormalizeOrDefault(_currentSlots);
+            if (_nav != null)
+                _nav.SaveSquadDeployments(_currentSlots);
+            else
+                LocalSquadStorage.SaveSlots(_currentSlots);
+        }
+
         private void ApplyPresetA()
         {
-            _slotToHeroIdx.Clear();
-            // Front row (0, 2) + mid row (3)
-            _slotToHeroIdx[0] = 0; // Aurelia
-            _slotToHeroIdx[3] = 2; // Ignis
-            _slotToHeroIdx[2] = 4; // Sylpha
+            _currentSlots = SquadFormation.CreatePresetA();
+            SaveSquad();
+            RefreshUI();
         }
 
         private void ApplyPresetB()
         {
-            _slotToHeroIdx.Clear();
-            _slotToHeroIdx[1] = 1; // Kaira
-            _slotToHeroIdx[4] = 3; // Nereia
-            _slotToHeroIdx[6] = 5; // Vespera
+            _currentSlots = SquadFormation.CreatePresetB();
+            SaveSquad();
+            RefreshUI();
         }
 
         private void OnHexClicked(int slotIdx)
         {
+            if (hexSlotButtons == null || slotIdx < 0 || slotIdx >= hexSlotButtons.Length) return;
             if (hexSlotButtons[slotIdx] != null)
                 UITweenHelper.PunchButton(hexSlotButtons[slotIdx].transform, 0.10f, 0.16f);
 
-            // If this hero is already on another hex, move them here!
-            int existingSlot = -1;
-            foreach (var kv in _slotToHeroIdx)
-            {
-                if (kv.Value == _selectedHeroIdx) { existingSlot = kv.Key; break; }
-            }
-            if (existingSlot == slotIdx)
-                return;
-
-            int displacedHero = _slotToHeroIdx.TryGetValue(slotIdx, out int h) ? h : -1;
-            if (existingSlot >= 0) _slotToHeroIdx.Remove(existingSlot);
-
-            if (_slotToHeroIdx.Count >= 3 && displacedHero < 0)
-            {
-                // Replace first slot so squad always holds up to 3 heroes
-                int firstKey = -1;
-                foreach (var k in _slotToHeroIdx.Keys) { firstKey = k; break; }
-                if (firstKey >= 0) _slotToHeroIdx.Remove(firstKey);
-            }
-            _slotToHeroIdx[slotIdx] = _selectedHeroIdx;
-            if (displacedHero >= 0 && existingSlot >= 0)
-                _slotToHeroIdx[existingSlot] = displacedHero;
-
+            _currentSlots = SquadFormation.AssignHeroToSlot(_currentSlots, _selectedHeroId, slotIdx);
+            SaveSquad();
             RefreshUI();
         }
 
         private void RefreshUI()
         {
-            HeroDef sel = DemoUIDataCatalog.Heroes[_selectedHeroIdx];
+            if (!HeroCatalog.TryGetById(_selectedHeroId, out HeroDefinition sel))
+            {
+                sel = HeroCatalog.All[0];
+                _selectedHeroId = sel.Id;
+            }
+
+            string elemName = sel.Element.ToString().ToUpperInvariant();
+            Color selElemColor = UIPalette.ElementColor(elemName);
+
             if (previewPortrait != null)
             {
-                Sprite pSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(sel.portraitKey) : null;
+                Sprite pSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(sel.Id.ToLowerInvariant()) : null;
                 previewPortrait.sprite = pSp;
-                previewPortrait.color = pSp != null ? Color.white : Color.Lerp(UIPalette.Slate, UIPalette.ElementColor(sel.element), 0.55f);
+                previewPortrait.color = pSp != null ? Color.white : Color.Lerp(UIPalette.Slate, selElemColor, 0.55f);
                 var pLbl = previewPortrait.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
-                if (pLbl != null) pLbl.text = pSp != null ? string.Empty : sel.name.Substring(0, Mathf.Min(3, sel.name.Length)).ToUpperInvariant();
+                if (pLbl != null)
+                    pLbl.text = pSp != null ? string.Empty : sel.Name.Substring(0, Mathf.Min(3, sel.Name.Length)).ToUpperInvariant();
             }
-            if (previewNameText != null)
-                previewNameText.text = $"{sel.name}  •  {sel.role}  ({sel.element})";
-            if (previewStatsText != null)
-                previewStatsText.text = $"HP {sel.hp}   ATK {sel.atk}   SPD {sel.spd}   BLK {sel.blk}   •   Tap any hex to deploy";
 
-            for (int i = 0; i < hexSlotButtons.Length; i++)
+            if (previewNameText != null)
+                previewNameText.text = $"{sel.Name}  •  {sel.Role}  •  {sel.Stars}-STAR {elemName}";
+
+            if (previewStatsText != null)
+                previewStatsText.text = $"HP {sel.MaxHp}   ATK {sel.Atk}   SPD {sel.Spd}   BLK {sel.StartingBlock}";
+
+            if (previewSkillsText != null)
             {
-                bool occupied = _slotToHeroIdx.TryGetValue(i, out int hIdx);
-                if (hexSlotPortraits[i] != null)
+                string pName = sel.PassiveSkill != null ? sel.PassiveSkill.Name : "-";
+                string stName = sel.StarSkill != null ? sel.StarSkill.Name : "-";
+                string suName = sel.SunSkill != null ? sel.SunSkill.Name : "-";
+                previewSkillsText.text = $"PASS: {pName}  •  STAR: {stName}  •  SUN: {suName}";
+            }
+
+            var slotToHero = new Dictionary<int, HeroDefinition>(SquadFormation.RequiredHeroCount);
+            var deployedHeroIds = new HashSet<string>(StringComparer.Ordinal);
+            if (_currentSlots != null)
+            {
+                for (int i = 0; i < _currentSlots.Length; i++)
                 {
-                    hexSlotPortraits[i].gameObject.SetActive(occupied);
-                    if (occupied)
+                    DeploymentSlot slot = _currentSlots[i];
+                    if (!HeroCatalog.TryGetById(slot.HeroId, out HeroDefinition hero)) continue;
+                    deployedHeroIds.Add(hero.Id);
+                    int slotIdx = SquadFormation.GetSlotIndex(slot.Coord);
+                    if (slotIdx >= 0 && slotIdx < SquadFormation.AllySlotCount)
+                        slotToHero[slotIdx] = hero;
+                }
+            }
+
+            if (hexSlotButtons != null)
+            {
+                for (int i = 0; i < hexSlotButtons.Length; i++)
+                {
+                    bool occupied = slotToHero.TryGetValue(i, out HeroDefinition hd);
+                    Color elemColor = occupied ? UIPalette.ElementColor(hd.Element.ToString()) : UIPalette.Cyan;
+
+                    if (hexSlotPortraits != null && i < hexSlotPortraits.Length && hexSlotPortraits[i] != null)
                     {
-                        HeroDef hd = DemoUIDataCatalog.Heroes[hIdx];
-                        Sprite hSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(hd.portraitKey) : null;
-                        hexSlotPortraits[i].sprite = hSp;
-                        hexSlotPortraits[i].color = hSp != null ? Color.white : UIPalette.ElementColor(hd.element);
+                        hexSlotPortraits[i].gameObject.SetActive(occupied);
+                        if (occupied)
+                        {
+                            Sprite hSp = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get(hd.Id.ToLowerInvariant()) : null;
+                            hexSlotPortraits[i].sprite = hSp;
+                            hexSlotPortraits[i].color = hSp != null ? Color.white : elemColor;
+                            var tokCode = hexSlotPortraits[i].GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+                            if (tokCode != null)
+                                tokCode.text = hSp != null ? string.Empty : hd.Name.Substring(0, Mathf.Min(3, hd.Name.Length)).ToUpperInvariant();
+                        }
+                    }
+
+                    if (hexSlotLabels != null && i < hexSlotLabels.Length && hexSlotLabels[i] != null)
+                    {
+                        if (occupied)
+                        {
+                            hexSlotLabels[i].text = hd.Name.ToUpperInvariant();
+                            hexSlotLabels[i].color = UIPalette.GoldLight;
+                        }
+                        else
+                        {
+                            HexCoord coord = SquadFormation.GetCoordForSlot(i);
+                            hexSlotLabels[i].text = $"({coord.X},{coord.Y})";
+                            hexSlotLabels[i].color = UIPalette.Muted;
+                        }
+                    }
+
+                    if (hexSlotRims != null && i < hexSlotRims.Length && hexSlotRims[i] != null)
+                    {
+                        hexSlotRims[i].color = occupied
+                            ? Color.Lerp(EmptySlotRimColor, elemColor, 0.32f)
+                            : EmptySlotRimColor;
                     }
                 }
-                if (hexSlotLabels[i] != null)
-                {
-                    hexSlotLabels[i].text = occupied ? DemoUIDataCatalog.Heroes[hIdx].name.ToUpperInvariant() : $"H{i + 1}";
-                    hexSlotLabels[i].color = occupied ? UIPalette.GoldLight : UIPalette.Muted;
-                }
-                if (hexSlotRims[i] != null)
-                {
-                    hexSlotRims[i].color = occupied ? Color.white : new Color(0.78f, 0.86f, 0.96f, 0.82f);
-                }
             }
 
-            for (int i = 0; i < heroStripHighlights.Length; i++)
+            IReadOnlyList<HeroDefinition> allHeroes = HeroCatalog.All;
+            for (int i = 0; i < allHeroes.Count; i++)
             {
-                if (heroStripHighlights[i] != null)
-                    heroStripHighlights[i].gameObject.SetActive(i == _selectedHeroIdx);
+                HeroDefinition hero = allHeroes[i];
+                bool isSelected = string.Equals(hero.Id, _selectedHeroId, StringComparison.Ordinal);
+                bool isDeployed = deployedHeroIds.Contains(hero.Id);
+
+                if (heroStripHighlights != null && i < heroStripHighlights.Length && heroStripHighlights[i] != null)
+                    heroStripHighlights[i].gameObject.SetActive(isSelected);
+
+                if (heroStripDeployedBorders != null && i < heroStripDeployedBorders.Length && heroStripDeployedBorders[i] != null)
+                    heroStripDeployedBorders[i].gameObject.SetActive(isDeployed);
+
+                if (heroStripDeployedTags != null && i < heroStripDeployedTags.Length && heroStripDeployedTags[i] != null)
+                {
+                    heroStripDeployedTags[i].text = isDeployed ? "ON" : string.Empty;
+                    heroStripDeployedTags[i].color = UIPalette.HpGreen;
+                }
             }
         }
     }

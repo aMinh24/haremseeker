@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Game.Core;
 using Game.Core.Run;
 using UnityEngine;
 
@@ -15,6 +17,7 @@ namespace HaremSeeker.UI
         [SerializeField] private UnityEngine.UI.Button perfButton;
         [SerializeField] private UnityEngine.UI.Button settingsButton;
         [SerializeField] private TMPro.TextMeshProUGUI progressText;
+        [SerializeField] private TMPro.TextMeshProUGUI squadSummaryText;
         [SerializeField] private TMPro.TextMeshProUGUI toastText;
 
         private UINavigationController _nav;
@@ -23,11 +26,11 @@ namespace HaremSeeker.UI
         {
             _nav = nav;
             BindBtn(playButton, () => _nav?.OpenSkyRunScreen());
-            BindBtn(asyncPvpButton, () =>
+            if (asyncPvpButton != null)
             {
-                ShowToast("Async PvP: Mock Ghost Squad queued!");
-                _nav?.OpenNodeModal(NodeModalMode.RunIntro);
-            });
+                asyncPvpButton.onClick.RemoveAllListeners();
+                asyncPvpButton.gameObject.SetActive(false);
+            }
             BindBtn(quick3v3Button, () => _nav?.StartQuickMatchBattle());
             BindBtn(perfButton, () => _nav?.TogglePerfHud());
             BindBtn(settingsButton, () => _nav?.OpenSettingsModal());
@@ -36,7 +39,8 @@ namespace HaremSeeker.UI
         public void WireRefs(
             CanvasGroup cg, UnityEngine.UI.Button play, UnityEngine.UI.Button pvp,
             UnityEngine.UI.Button quick, UnityEngine.UI.Button perf, UnityEngine.UI.Button settings,
-            TMPro.TextMeshProUGUI progress, TMPro.TextMeshProUGUI toast)
+            TMPro.TextMeshProUGUI progress, TMPro.TextMeshProUGUI toast,
+            TMPro.TextMeshProUGUI squadSummary = null)
         {
             canvasGroup = cg;
             playButton = play;
@@ -46,6 +50,7 @@ namespace HaremSeeker.UI
             settingsButton = settings;
             progressText = progress;
             toastText = toast;
+            squadSummaryText = squadSummary;
         }
 
         public void Show()
@@ -68,19 +73,47 @@ namespace HaremSeeker.UI
 
         public void RefreshProgress()
         {
-            if (progressText == null || _nav == null) return;
-            IRunController run = _nav.RunController;
-            if (run != null)
+            if (_nav == null) return;
+
+            DeploymentSlot[] slots = _nav.GetActiveSquadDeployments();
+            string squadLabel = BuildSquadSummary(slots);
+            if (squadSummaryText != null)
             {
-                string statusTag = run.Status == RunStatus.InProgress
-                    ? $"Node {_nav.CurrentFloor}/5"
-                    : run.Status.ToString();
-                progressText.text = $"{statusTag}  •  Deck {run.Deck.Count} Cards";
+                squadSummaryText.text = $"SQUAD  •  {squadLabel}";
             }
-            else
+
+            if (progressText != null)
             {
-                progressText.text = $"Node {_nav.CurrentFloor}/5  •  Deck {_nav.DeckCount} Cards";
+                IRunController run = _nav.RunController;
+                string baseText;
+                if (run != null)
+                {
+                    string statusTag = run.Status == RunStatus.InProgress
+                        ? $"Node {_nav.CurrentFloor}/5"
+                        : run.Status.ToString();
+                    baseText = $"{statusTag}  •  Deck {run.Deck.Count} Cards";
+                }
+                else
+                {
+                    baseText = $"Node {_nav.CurrentFloor}/5  •  Deck {_nav.DeckCount} Cards";
+                }
+
+                progressText.text = squadSummaryText != null ? baseText : $"{baseText}  •  {squadLabel}";
             }
+        }
+
+        private static string BuildSquadSummary(DeploymentSlot[] slots)
+        {
+            if (slots == null || slots.Length == 0) return "None";
+            var names = new List<string>(slots.Length);
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (HeroCatalog.TryGetById(slots[i].HeroId, out HeroDefinition hero))
+                    names.Add(hero.Name);
+                else if (!string.IsNullOrEmpty(slots[i].HeroId))
+                    names.Add(slots[i].HeroId);
+            }
+            return names.Count > 0 ? string.Join(" • ", names) : "None";
         }
 
         private void ShowToast(string msg)

@@ -94,7 +94,7 @@ namespace HaremSeeker.UI
         private void Awake()
         {
             DG.Tweening.DOTween.SetTweensCapacity(1280, 256);
-            _runController = new RunController(_runSeedCounter);
+            _runController = new RunController(CreateRunConfig(_runSeedCounter));
 
             titleScreen?.Initialize(this);
             lobbyScreen?.Initialize(this);
@@ -129,28 +129,73 @@ namespace HaremSeeker.UI
             ShowScreen(UIScreenId.UI01_Title);
         }
 
+        public DeploymentSlot[] GetActiveSquadDeployments()
+        {
+            return LocalSquadStorage.LoadSavedSlots();
+        }
+
+        public bool SaveSquadDeployments(IReadOnlyList<DeploymentSlot> slots)
+        {
+            bool saved = LocalSquadStorage.SaveSlots(slots);
+            if (!saved) return false;
+
+            if (_runController != null && IsCurrentRunUnstarted())
+            {
+                _runController = new RunController(CreateRunConfig(_runSeedCounter));
+            }
+            RefreshRunViews();
+            return true;
+        }
+
+        private RunConfig CreateRunConfig(ulong seed)
+        {
+            return new RunConfig
+            {
+                Seed = seed,
+                SquadSlots = GetActiveSquadDeployments(),
+                InitialDeckCards = CardCatalog.DefaultCards
+            };
+        }
+
+        private bool IsCurrentRunUnstarted()
+        {
+            if (_runController == null) return false;
+            RunStateSnapshot snap = _runController.GetSnapshot();
+            if (snap == null) return false;
+            return snap.NodesCleared == 0
+                && _runController.ActiveNodeIndex < 0
+                && _runController.PendingChoice == null
+                && snap.BattlesWon == 0;
+        }
+
         public void OpenSkyRunScreen()
         {
             if (_runController == null)
             {
-                _runController = new RunController(_runSeedCounter);
+                _runController = new RunController(CreateRunConfig(_runSeedCounter));
+                RefreshRunViews();
             }
             else if (_runController.Status != RunStatus.InProgress)
             {
                 StartNewRun();
+            }
+            else if (IsCurrentRunUnstarted())
+            {
+                _runController = new RunController(CreateRunConfig(_runSeedCounter));
+                RefreshRunViews();
             }
             ShowScreen(UIScreenId.UI06_SkyMap);
         }
 
         public RunActionResult StartNewRun(ulong? customSeed = null)
         {
-            if (_runController == null)
-                _runController = new RunController(_runSeedCounter);
-
             ulong nextSeed = customSeed ?? (++_runSeedCounter);
             _runSeedCounter = nextSeed;
             _isRunBattleActive = false;
-            RunActionResult res = _runController.StartNewRun(RunConfig.CreateDefault(nextSeed));
+            if (_runController == null)
+                _runController = new RunController(CreateRunConfig(nextSeed));
+
+            RunActionResult res = _runController.StartNewRun(CreateRunConfig(nextSeed));
             RefreshRunViews();
             return res;
         }
