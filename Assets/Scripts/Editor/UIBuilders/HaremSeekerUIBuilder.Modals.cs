@@ -66,28 +66,35 @@ namespace HaremSeeker.EditorTools
             Stretch(scrim.rectTransform, 0, 0, 0, 0);
 
             var box = CreatePanelBlock("ResultBox", root, RawPanelBg, RawBorderGold, 3f, true);
-            SetRect(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860, 760));
+            SetRect(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 820));
 
             var banner = CreateTMP("BannerText", box.transform, "VICTORY", 76, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            banner.enableAutoSizing = true; banner.fontSizeMin = 56; banner.fontSizeMax = 76;
+            banner.enableAutoSizing = true; banner.fontSizeMin = 52; banner.fontSizeMax = 76;
             SetRect(banner.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -34), new Vector2(-48, 96));
 
-            var stats = CreateTMP("StatsText", box.transform, "Turns: 9  •  Cards: 27\nDamage: 225  •  Heal: 3\nAurelia 140/140  •  Ignis 98/98  •  Sylpha 104/104", 32, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            var stats = CreateTMP("StatsText", box.transform, "Turns: 9  •  Cards: 27  •  KO: 3/3\nDamage: 225  •  Heal: 3\nAurelia 140/140  •  Ignis 98/98  •  Sylpha 104/104", 30, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
             stats.enableAutoSizing = true; stats.fontSizeMin = 24; stats.fontSizeMax = 32;
             stats.lineSpacing = 14f;
-            SetRect(stats.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 38), new Vector2(-56, 250));
+            SetRect(stats.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 72), new Vector2(-56, 320));
 
-            var contBtn = CreateCleanButton("ContinueButton", box.transform, RawBtnPrimary, UIPalette.GoldLight, "CONTINUE MAP", 38, UIPalette.NavyDeep);
-            SetRect((RectTransform)contBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 178), new Vector2(520, 108));
+            var contBtn = CreateCleanButton("ContinueButton", box.transform, RawBtnPrimary, UIPalette.GoldLight, "CONTINUE MAP", 36, UIPalette.NavyDeep);
+            contBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)contBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-202, 166), new Vector2(380, 104));
 
-            var remBtn = CreateCleanButton("RematchButton", box.transform, RawBtnSecondary, RawBorderCyan, "REMATCH", 34, UIPalette.CyanLight);
-            SetRect((RectTransform)remBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-176, 42), new Vector2(316, 104));
+            var replayBtn = CreateCleanButton("ReplayButton", box.transform, RawBtnSecondary, RawBorderCyan, "REPLAY MATCH", 36, UIPalette.CyanLight);
+            replayBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)replayBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(202, 166), new Vector2(380, 104));
 
-            var lobBtn = CreateCleanButton("LobbyButton", box.transform, RawBtnSecondary, RawBorderSubtle, "LOBBY", 34, UIPalette.Ivory);
-            SetRect((RectTransform)lobBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(176, 42), new Vector2(316, 104));
+            var remBtn = CreateCleanButton("RematchButton", box.transform, RawBtnSecondary, RawBorderGold, "REMATCH", 36, UIPalette.GoldLight);
+            remBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)remBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-202, 42), new Vector2(380, 104));
+
+            var lobBtn = CreateCleanButton("LobbyButton", box.transform, RawBtnSecondary, RawBorderSubtle, "LOBBY", 36, UIPalette.Ivory);
+            lobBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)lobBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(202, 42), new Vector2(380, 104));
 
             var ctrl = root.gameObject.AddComponent<ResultModalController>();
-            ctrl.WireRefs(cg, box.rectTransform, banner, stats, contBtn, remBtn, lobBtn);
+            ctrl.WireRefs(cg, box.rectTransform, banner, stats, contBtn, remBtn, lobBtn, replayBtn);
             return ctrl;
         }
 
@@ -99,40 +106,54 @@ namespace HaremSeeker.EditorTools
 
             // Live Perf HUD
             var perfRoot = CreatePanelBlock("PerfHudPill", host.transform, RawBgDeep, RawBorderCyan, 1.5f, false);
-            SetRect(perfRoot.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -142), new Vector2(-28, 56));
-            var fpsTxt = CreateTMP("FpsText", perfRoot.transform, "60 FPS  (16.6 ms)", 26, UIPalette.HpGreen, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(fpsTxt.rectTransform, new Vector2(0, 0), new Vector2(0.36f, 1), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(0, 0));
-            var metTxt = CreateTMP("MetricsText", perfRoot.transform, "Main: 0.0ms | DC: 0 SP: 0 | GC: 0.0 KB/f | Tweens: 0", 22, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Right);
-            SetRect(metTxt.rectTransform, new Vector2(0.34f, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-18, 0), new Vector2(0, 0));
+            SetRect(perfRoot.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -142), new Vector2(-28, 62));
+            var fpsTxt = CreateTMP("FpsText", perfRoot.transform, "60 FPS (16.6ms)", 26, UIPalette.HpGreen, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            fpsTxt.enableAutoSizing = true; fpsTxt.fontSizeMin = 22; fpsTxt.fontSizeMax = 26;
+            fpsTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            SetRect(fpsTxt.rectTransform, new Vector2(0, 0), new Vector2(0.35f, 1), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(-16, 0));
+            var metTxt = CreateTMP("MetricsText", perfRoot.transform, "Main 0.0ms | DC 0 SP 0 | GC 0.0KB | Tw 0", 23, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Right);
+            metTxt.enableAutoSizing = true; metTxt.fontSizeMin = 22; metTxt.fontSizeMax = 23;
+            metTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            SetRect(metTxt.rectTransform, new Vector2(0.34f, 0), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-16, 0), new Vector2(-16, 0));
             var tel = perfRoot.gameObject.AddComponent<PerfHudTelemetry>();
             tel.BindLabels(fpsTxt, metTxt);
             perfRoot.gameObject.SetActive(false);
 
-            // Settings Modal
+            // Settings & Pause Modal
             var sRoot = CreateScreenRoot("SettingsModal", host.transform, out var sCg);
             var sScrim = CreateImg("Scrim", sRoot, null, UIPalette.ModalScrim, true);
             Stretch(sScrim.rectTransform, 0, 0, 0, 0);
             var sBox = CreatePanelBlock("SettingsBox", sRoot, RawPanelBg, RawBorderGold, 2.5f, true);
-            SetRect(sBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 920));
+            SetRect(sBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 980));
 
-            var sTitle = CreateTMP("Title", sBox.transform, "SETTINGS & PAUSE", 40, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            var sTitle = CreateTMP("Title", sBox.transform, "SETTINGS", 42, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            sTitle.enableAutoSizing = true; sTitle.fontSizeMin = 30; sTitle.fontSizeMax = 44;
             SetRect(sTitle.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(-40, 56));
 
-            var bgm = CreateSliderRow(sBox.transform, "BGM VOLUME", -130f);
-            var sfx = CreateSliderRow(sBox.transform, "SFX VOLUME", -220f);
-            var fpsTgl = CreateToggleRow(sBox.transform, "60 FPS TARGET", -320f, true);
-            var csTgl = CreateToggleRow(sBox.transform, "CUTSCENE FX", -410f, true);
+            var bgm = CreateSliderRow(sBox.transform, "BGM VOLUME", -126f);
+            var sfx = CreateSliderRow(sBox.transform, "SFX VOLUME", -212f);
+            var fpsTgl = CreateToggleRow(sBox.transform, "60 FPS TARGET", -308f, true);
+            var csTgl = CreateToggleRow(sBox.transform, "CUTSCENE FX", -396f, true);
 
             var qBtn = CreateCleanButton("QualityBtn", sBox.transform, RawBtnSecondary, RawBorderCyan, "QUALITY: MEDIUM", 30, UIPalette.CyanLight);
-            SetRect((RectTransform)qBtn.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -490), new Vector2(540, 98));
+            qBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)qBtn.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -478), new Vector2(560, 96));
             var qLbl = qBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
 
+            var forfeitBtn = CreateCleanButton("ForfeitButton", sBox.transform, new Color(0.28f, 0.08f, 0.12f, 1f), UIPalette.DangerRed, "FORFEIT MATCH", 32, UIPalette.DangerSoft);
+            forfeitBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)forfeitBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 264), new Vector2(560, 96));
+            forfeitBtn.gameObject.SetActive(false);
+
             var tutBtn = CreateCleanButton("TutorialBtn", sBox.transform, RawBtnSecondary, RawBorderGold, "QUICK GUIDE", 30, UIPalette.GoldLight);
-            SetRect((RectTransform)tutBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-180, 152), new Vector2(332, 98));
+            tutBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)tutBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-182, 148), new Vector2(340, 96));
             var lobBtn = CreateCleanButton("LobbyBtn", sBox.transform, RawBtnSecondary, RawBorderSubtle, "MAIN LOBBY", 30, UIPalette.Ivory);
-            SetRect((RectTransform)lobBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(180, 152), new Vector2(332, 98));
+            lobBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)lobBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(182, 148), new Vector2(340, 96));
             var sClose = CreateCleanButton("CloseBtn", sBox.transform, RawBtnPrimary, UIPalette.GoldLight, "RESUME", 38, UIPalette.NavyDeep);
-            SetRect((RectTransform)sClose.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 28), new Vector2(440, 106));
+            sClose.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 28;
+            SetRect((RectTransform)sClose.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 28), new Vector2(480, 104));
             sRoot.gameObject.SetActive(false);
 
             // Quick Tutorial Modal
@@ -155,7 +176,7 @@ namespace HaremSeeker.EditorTools
 
             var ctrl = host.GetComponent<OverlayController>();
             ctrl.WireRefs(sCg, sBox.rectTransform, bgm, sfx, fpsTgl, csTgl, qBtn, qLbl, sClose, tutBtn, lobBtn,
-                perfRoot.gameObject, tel, tCg, tBox.rectTransform, tClose);
+                perfRoot.gameObject, tel, tCg, tBox.rectTransform, tClose, forfeitBtn, sTitle);
             return ctrl;
         }
     }

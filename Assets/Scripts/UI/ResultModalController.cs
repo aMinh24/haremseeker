@@ -14,16 +14,22 @@ namespace HaremSeeker.UI
         [SerializeField] private TMPro.TextMeshProUGUI statsText;
         [SerializeField] private UnityEngine.UI.Button continueButton;
         [SerializeField] private UnityEngine.UI.Button rematchButton;
+        [SerializeField] private UnityEngine.UI.Button replayButton;
         [SerializeField] private UnityEngine.UI.Button lobbyButton;
 
         private UINavigationController _nav;
+        private bool _isOpen;
+
+        public bool IsOpen => _isOpen && canvasGroup != null && canvasGroup.gameObject.activeSelf;
 
         public void WireRefs(
             CanvasGroup cg, RectTransform box, TMPro.TextMeshProUGUI banner, TMPro.TextMeshProUGUI stats,
-            UnityEngine.UI.Button cont, UnityEngine.UI.Button rematch, UnityEngine.UI.Button lobby)
+            UnityEngine.UI.Button cont, UnityEngine.UI.Button rematch, UnityEngine.UI.Button lobby,
+            UnityEngine.UI.Button replay = null)
         {
             canvasGroup = cg; cardBox = box; bannerText = banner; statsText = stats;
             continueButton = cont; rematchButton = rematch; lobbyButton = lobby;
+            replayButton = replay;
         }
 
         public void Initialize(UINavigationController nav)
@@ -37,7 +43,12 @@ namespace HaremSeeker.UI
             if (rematchButton != null)
             {
                 rematchButton.onClick.RemoveAllListeners();
-                rematchButton.onClick.AddListener(() => { Close(); _nav?.ShowScreen(UIScreenId.UI08_Battle); });
+                rematchButton.onClick.AddListener(() => { Close(); _nav?.StartRematchBattle(); });
+            }
+            if (replayButton != null)
+            {
+                replayButton.onClick.RemoveAllListeners();
+                replayButton.onClick.AddListener(() => { Close(); _nav?.StartLastMatchReplay(); });
             }
             if (lobbyButton != null)
             {
@@ -55,6 +66,7 @@ namespace HaremSeeker.UI
 
         public void OpenOutcome(BattleOutcome outcome, int turns, int cardsPlayed, string detailSummary, bool isRunBattle = false)
         {
+            _isOpen = true;
             if (bannerText != null)
             {
                 switch (outcome)
@@ -73,7 +85,20 @@ namespace HaremSeeker.UI
                         break;
                 }
             }
-            if (continueButton != null) continueButton.gameObject.SetActive(isRunBattle && outcome == BattleOutcome.Victory);
+            bool showContinue = isRunBattle && outcome == BattleOutcome.Victory;
+            if (continueButton != null) continueButton.gameObject.SetActive(showContinue);
+            if (replayButton != null)
+            {
+                bool hasReplay = _nav != null && _nav.HasLastMatchReplay;
+                replayButton.gameObject.SetActive(hasReplay);
+                replayButton.interactable = hasReplay;
+                var rt = replayButton.transform as RectTransform;
+                if (rt != null)
+                {
+                    rt.anchoredPosition = new Vector2(showContinue ? 202f : 0f, 166f);
+                    rt.sizeDelta = new Vector2(showContinue ? 380f : 480f, 104f);
+                }
+            }
             if (statsText != null)
             {
                 statsText.text = string.IsNullOrEmpty(detailSummary)
@@ -85,6 +110,7 @@ namespace HaremSeeker.UI
 
         public void Close()
         {
+            _isOpen = false;
             UITweenHelper.PopOutModal(canvasGroup, cardBox, 0.16f);
         }
     }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using DG.Tweening;
 using Game.Core;
+using Game.Core.Replay;
 using HaremSeeker.View3D;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -25,6 +26,7 @@ namespace HaremSeeker.UI
         [SerializeField] private TMPro.TextMeshProUGUI combatLogText;
         [SerializeField] private UnityEngine.UI.Button speedButton;
         [SerializeField] private TMPro.TextMeshProUGUI speedLabel;
+        [SerializeField] private UnityEngine.UI.Button skipButton;
         [SerializeField] private UnityEngine.UI.Button cutsceneButton;
         [SerializeField] private TMPro.TextMeshProUGUI cutsceneLabel;
         [SerializeField] private UnityEngine.UI.Button perfButton;
@@ -33,12 +35,20 @@ namespace HaremSeeker.UI
         [SerializeField] private CanvasGroup skillBannerGroup;
         [SerializeField] private TMPro.TextMeshProUGUI skillBannerText;
 
-        [Header("Deploy Bar")]
+        [Header("Deploy & Replay Bars")]
         [SerializeField] private GameObject deployBarRoot;
         [SerializeField] private TMPro.TextMeshProUGUI deployHintText;
         [SerializeField] private UnityEngine.UI.Button readyButton;
         [SerializeField] private UnityEngine.UI.Button resetDeployButton;
         [SerializeField] private UnityEngine.UI.Button swapHeroButton;
+        [SerializeField] private GameObject replayBarRoot;
+        [SerializeField] private TMPro.TextMeshProUGUI replayStatusText;
+        [SerializeField] private UnityEngine.UI.Button replayStepButton;
+        [SerializeField] private UnityEngine.UI.Button replayAutoButton;
+        [SerializeField] private TMPro.TextMeshProUGUI replayAutoLabel;
+        [SerializeField] private UnityEngine.UI.Button replayToEndButton;
+        [SerializeField] private UnityEngine.UI.Button replayRestartButton;
+        [SerializeField] private UnityEngine.UI.Button replayExitButton;
 
         [Header("Deck & Energy")]
         [SerializeField] private TMPro.TextMeshProUGUI energyText;
@@ -100,7 +110,13 @@ namespace HaremSeeker.UI
 
         private UINavigationController _nav;
         private GrayboxBackdropRig _rig;
-        private BattleSession _session;
+        private IBattleSession _session;
+        private RecordedBattleSession _recordedSession;
+        private BattleReplayPlayer _replayPlayer;
+        private BattleReplayPlayer _pendingReplayPlayer;
+        private bool _isReplayMode;
+        private bool _replayAutoPlay;
+        private float _replayAutoTimer;
         private BattleStateSnapshot _lastSnapshot;
         private DeploymentSlot[] _deploySlots = new DeploymentSlot[3];
         private string _selectedDeployHeroId;
@@ -135,7 +151,17 @@ namespace HaremSeeker.UI
         private HexCoord? _hoveredCoord;
         private bool _hoveredValid;
 
-        public BattleSession Session => _session;
+        public BattleSession Session => _recordedSession != null
+            ? _recordedSession.InnerSession as BattleSession
+            : _session as BattleSession;
+        public IBattleSession ActiveSession => _session;
+        public RecordedBattleSession RecordedSession => _recordedSession;
+        public BattleReplayPlayer ReplayPlayer => _replayPlayer;
+        public bool IsReplayMode => _isReplayMode;
+        public bool IsReplayAutoPlaying => _replayAutoPlay;
+        public int SpeedMultiplier => _speedIdx == 0 ? 1 : 2;
+        public float CurrentSpeedScale => _speedIdx == 0 ? 1f : 2f;
+        public bool IsCutsceneEnabled => _cutsceneOn;
         public bool IsDeployPhase => _isDeployPhase;
         public bool IsResultShown => _isResultShown;
         public IReadOnlyList<DeploymentSlot> PendingDeployments => _deploySlots;
@@ -164,6 +190,28 @@ namespace HaremSeeker.UI
             allyHudRoots = aRoots;
             allyStatusRoots = aStatRoots;
             inspectTooltip = tooltip;
+        }
+
+        public void WireHs06Refs(
+            UnityEngine.UI.Button skpBtn,
+            GameObject repBarRoot,
+            TMPro.TextMeshProUGUI repStatusTxt,
+            UnityEngine.UI.Button repStepBtn,
+            UnityEngine.UI.Button repAutoBtn,
+            TMPro.TextMeshProUGUI repAutoLbl,
+            UnityEngine.UI.Button repEndBtn,
+            UnityEngine.UI.Button repRestartBtn,
+            UnityEngine.UI.Button repExitBtn)
+        {
+            skipButton = skpBtn;
+            replayBarRoot = repBarRoot;
+            replayStatusText = repStatusTxt;
+            replayStepButton = repStepBtn;
+            replayAutoButton = repAutoBtn;
+            replayAutoLabel = repAutoLbl;
+            replayToEndButton = repEndBtn;
+            replayRestartButton = repRestartBtn;
+            replayExitButton = repExitBtn;
         }
 
         public void WireRefs(
@@ -269,9 +317,15 @@ namespace HaremSeeker.UI
             BindBtn(pileCloseButton, ClosePileViewer);
             BindBtn(cardDetailCloseButton, CloseCardDetail);
             BindBtn(speedButton, OnToggleSpeed);
+            BindBtn(skipButton, OnSkip);
             BindBtn(cutsceneButton, OnToggleCutscene);
             BindBtn(perfButton, () => _nav?.TogglePerfHud());
             BindBtn(settingsButton, () => _nav?.OpenSettingsModal());
+            BindBtn(replayStepButton, () => StepReplayForward());
+            BindBtn(replayAutoButton, ToggleReplayAutoPlay);
+            BindBtn(replayToEndButton, () => PlayReplayToEnd());
+            BindBtn(replayRestartButton, RestartReplay);
+            BindBtn(replayExitButton, ExitReplay);
 
             if (allyBadgeButtons != null)
             {
@@ -304,6 +358,7 @@ namespace HaremSeeker.UI
             }
 
             inspectTooltip?.Initialize();
+            if (replayBarRoot != null) replayBarRoot.SetActive(false);
             if (pileModalRoot != null) pileModalRoot.SetActive(false);
             if (cardDetailRoot != null) cardDetailRoot.SetActive(false);
             if (dragPreviewRoot != null) dragPreviewRoot.SetActive(false);
@@ -312,14 +367,34 @@ namespace HaremSeeker.UI
             _screenRootRect = transform as RectTransform;
         }
 
+        public void PrepareReplay(BattleReplayPlayer player)
+        {
+            _pendingReplayPlayer = player;
+        }
+
+        public void ClearPendingReplay()
+        {
+            _pendingReplayPlayer = null;
+        }
+
         public void Show()
         {
             UITweenHelper.FadeInPanel(canvasGroup, 0.25f);
-            EnterDeployPhase();
+            if (_pendingReplayPlayer != null)
+            {
+                BattleReplayPlayer player = _pendingReplayPlayer;
+                _pendingReplayPlayer = null;
+                EnterReplayMode(player);
+            }
+            else
+            {
+                EnterDeployPhase();
+            }
         }
 
         public void Hide()
         {
+            _replayAutoPlay = false;
             CancelActiveDrag();
             ClosePileViewer();
             CloseCardDetail();
@@ -357,6 +432,20 @@ namespace HaremSeeker.UI
 
             if (IsPileModalOpen || IsInspectTooltipOpen || (cardDetailRoot != null && cardDetailRoot.activeSelf))
                 return;
+
+            if (_isReplayMode && _replayAutoPlay && !_isResultShown)
+            {
+                bool settingsPaused = _nav != null && _nav.Overlays != null && _nav.Overlays.IsSettingsOpen;
+                if (!settingsPaused)
+                {
+                    _replayAutoTimer += Time.unscaledDeltaTime * CurrentSpeedScale;
+                    if (_replayAutoTimer >= 0.7f)
+                    {
+                        _replayAutoTimer = 0f;
+                        StepReplayForward();
+                    }
+                }
+            }
 
             if (_draggingCard != null) return;
 
@@ -590,9 +679,41 @@ namespace HaremSeeker.UI
             }
         }
 
+        private void DetachActiveSessionLogs()
+        {
+            if (_session != null)
+            {
+                _session.LogsAppended -= OnSessionLogsAppended;
+            }
+        }
+
+        private void InitializeTrackedDeckPiles(IReadOnlyList<DualPurposeCardDefinition> deckDefs)
+        {
+            _allDeckInstances.Clear();
+            _trackedDrawPile.Clear();
+            _trackedDiscardPile.Clear();
+            if (deckDefs == null) return;
+
+            for (int i = 0; i < deckDefs.Count; i++)
+            {
+                DualPurposeCardDefinition def = deckDefs[i];
+                if (def == null) continue;
+                string instId = $"CI_{i + 1:D3}_{def.CardId}";
+                var snap = new CardInstanceSnapshot(new CardInstance(instId, def));
+                _allDeckInstances[instId] = snap;
+                _trackedDrawPile.Add(snap);
+            }
+        }
+
         public void EnterDeployPhase()
         {
+            DetachActiveSessionLogs();
             _session = null;
+            _recordedSession = null;
+            _replayPlayer = null;
+            _isReplayMode = false;
+            _replayAutoPlay = false;
+            _replayAutoTimer = 0f;
             _lastSnapshot = null;
             _isDeployPhase = true;
             _isResultShown = false;
@@ -604,6 +725,7 @@ namespace HaremSeeker.UI
             ClosePileViewer();
             CloseInspectTooltip();
             if (dragPreviewRoot != null) dragPreviewRoot.SetActive(false);
+            if (replayBarRoot != null) replayBarRoot.SetActive(false);
             if (skillBannerGroup != null) { skillBannerGroup.alpha = 0f; skillBannerGroup.gameObject.SetActive(false); }
 
             _deploySlots = BattleConfig.CreateDefaultAllySlots();
@@ -615,6 +737,7 @@ namespace HaremSeeker.UI
                 endTurnButton.interactable = false;
                 endTurnButton.gameObject.SetActive(false);
             }
+            Time.timeScale = CurrentSpeedScale;
 
             ApplyDeployVisuals();
             SetLog("DEPLOY: Tap Hero, Swap (6), or Hex -> READY!");
@@ -699,9 +822,10 @@ namespace HaremSeeker.UI
 
         public void ConfirmDeployAndStart()
         {
-            if (!_isDeployPhase) return;
+            if (!_isDeployPhase || _isReplayMode) return;
             _isDeployPhase = false;
             if (deployBarRoot != null) deployBarRoot.SetActive(false);
+            if (replayBarRoot != null) replayBarRoot.SetActive(false);
             if (endTurnButton != null)
             {
                 endTurnButton.gameObject.SetActive(true);
@@ -716,25 +840,20 @@ namespace HaremSeeker.UI
                 customEnemyDeployments: EnemyCatalog.CreateQuickMatchSlots(),
                 customDeck: deckDefs);
 
-            _session = new BattleSession(config);
+            DetachActiveSessionLogs();
+            ReplayBattleMode mode = _nav != null && _nav.IsRunBattleActive
+                ? ReplayBattleMode.RunCombat
+                : ReplayBattleMode.QuickMatch;
+            _recordedSession = RecordedBattleSession.Create(config, mode, null, $"MATCH_{_seedCounter}", true);
+            _session = _recordedSession;
             _session.LogsAppended += OnSessionLogsAppended;
 
-            // Index initial card instances matching BattleSession deterministic ID format CI_{i+1:D3}_{CardId}
-            _allDeckInstances.Clear();
-            _trackedDrawPile.Clear();
-            _trackedDiscardPile.Clear();
-            for (int i = 0; i < deckDefs.Count; i++)
-            {
-                DualPurposeCardDefinition def = deckDefs[i];
-                string instId = $"CI_{i + 1:D3}_{def.CardId}";
-                var snap = new CardInstanceSnapshot(new CardInstance(instId, def));
-                _allDeckInstances[instId] = snap;
-                _trackedDrawPile.Add(snap);
-            }
+            InitializeTrackedDeckPiles(deckDefs);
 
             _processedLogCount = 0;
             ProcessNewLogs(_session.LogEntries);
             _lastSnapshot = _session.GetSnapshot();
+            Time.timeScale = CurrentSpeedScale;
 
             _rig?.SetHexHighlights(null, null, false, null, _lastSnapshot);
             _rig?.SyncBattleState(_lastSnapshot);
@@ -1130,7 +1249,7 @@ namespace HaremSeeker.UI
         // ------------------------------------------------------------------
         public void BeginCardDragPreview(int handSlotIndex)
         {
-            if (_session == null || _isDeployPhase || _isResultShown) return;
+            if (_session == null || _isDeployPhase || _isReplayMode || _isResultShown) return;
             if (handCards == null || handSlotIndex < 0 || handSlotIndex >= handCards.Length) return;
             DualCardView view = handCards[handSlotIndex];
             if (view == null || view.Snapshot == null) return;
@@ -1146,7 +1265,7 @@ namespace HaremSeeker.UI
         public bool TryPlayCardDirect(int handSlotIndex, HexCoord targetCoord, out CardPlayResult result)
         {
             result = null;
-            if (_session == null || _isDeployPhase || _isResultShown) return false;
+            if (_session == null || _isDeployPhase || _isReplayMode || _isResultShown) return false;
             if (handCards == null || handSlotIndex < 0 || handSlotIndex >= handCards.Length) return false;
             DualCardView view = handCards[handSlotIndex];
             if (view == null || view.Snapshot == null) return false;
@@ -1159,7 +1278,7 @@ namespace HaremSeeker.UI
 
         private void OnCardBeginDrag(DualCardView view, PointerEventData eventData)
         {
-            if (_isDeployPhase || _session == null || _isResultShown || view == null || view.Snapshot == null) return;
+            if (_isDeployPhase || _isReplayMode || _session == null || _isResultShown || view == null || view.Snapshot == null) return;
             if (_session.Energy < view.Snapshot.EnergyCost)
             {
                 SetLog($"Not enough Energy for {view.Snapshot.Title} (need {view.Snapshot.EnergyCost}, have {_session.Energy}).");
@@ -1491,7 +1610,7 @@ namespace HaremSeeker.UI
         // ------------------------------------------------------------------
         public void OnEndTurn()
         {
-            if (_isDeployPhase || _session == null || _isResultShown) return;
+            if (_isDeployPhase || _isReplayMode || _session == null || _isResultShown) return;
 
             // Capture hand cards before EndTurn discards un-retained ones
             BattleStateSnapshot beforeEnd = _session.GetSnapshot();
@@ -1565,6 +1684,263 @@ namespace HaremSeeker.UI
             }
         }
 
+        public void ForfeitBattle()
+        {
+            if (_isDeployPhase || _isReplayMode || _session == null || _isResultShown) return;
+            CancelActiveDrag();
+            ClosePileViewer();
+            CloseCardDetail();
+            CloseInspectTooltip();
+
+            EndTurnResult res = _session.Forfeit();
+            if (!res.Success)
+            {
+                SetLog(res.Message);
+                return;
+            }
+
+            _lastSnapshot = _session.GetSnapshot();
+            _rig?.SyncBattleState(_lastSnapshot);
+            RefreshBattleHud(_lastSnapshot, false);
+            SetLog("Match forfeited.");
+            CheckMatchOutcome();
+        }
+
+        public void OnSkip()
+        {
+            if (_isReplayMode)
+            {
+                PlayReplayToEnd();
+                return;
+            }
+
+            SkipActiveAnimations();
+        }
+
+        public void SkipActiveAnimations()
+        {
+            DOTween.Kill(transform, true);
+            if (_rig != null)
+            {
+                DOTween.Kill(_rig.transform, true);
+            }
+            if (skillBannerGroup != null)
+            {
+                skillBannerGroup.DOKill();
+                skillBannerGroup.alpha = 0f;
+                skillBannerGroup.gameObject.SetActive(false);
+                _skillBannerTimer = 0f;
+            }
+
+            if (_lastSnapshot != null)
+            {
+                _rig?.SyncBattleState(_lastSnapshot);
+                RefreshBattleHud(_lastSnapshot, false);
+            }
+            SetLog("Animations skipped.");
+        }
+
+        public void EnterReplayMode(BattleReplayPlayer player)
+        {
+            if (player == null || !player.IsValidLog || player.Session == null) return;
+
+            DetachActiveSessionLogs();
+            CancelActiveDrag();
+            ClosePileViewer();
+            CloseCardDetail();
+            CloseInspectTooltip();
+
+            _isReplayMode = true;
+            _isDeployPhase = false;
+            _isResultShown = false;
+            _replayAutoPlay = false;
+            _replayAutoTimer = 0f;
+            _replayPlayer = player;
+            _recordedSession = null;
+            _session = player.Session;
+            _session.LogsAppended += OnSessionLogsAppended;
+
+            if (deployBarRoot != null) deployBarRoot.SetActive(false);
+            if (dragPreviewRoot != null) dragPreviewRoot.SetActive(false);
+            if (endTurnButton != null)
+            {
+                endTurnButton.interactable = false;
+                endTurnButton.gameObject.SetActive(false);
+            }
+            if (replayBarRoot != null) replayBarRoot.SetActive(true);
+
+            InitializeTrackedDeckPiles(player.Log?.InitialConfig?.DeckCards);
+            _cardsPlayedCount = 0;
+            _processedLogCount = 0;
+            ProcessNewLogs(_session.LogEntries);
+            _lastSnapshot = _session.GetSnapshot();
+            Time.timeScale = CurrentSpeedScale;
+
+            _rig?.SetHexHighlights(null, null, false, null, _lastSnapshot);
+            _rig?.SyncBattleState(_lastSnapshot);
+            RefreshBattleHud(_lastSnapshot, false);
+            RefreshReplayUi($"STEP 0/{player.TotalActionCount}  •  TURN {_lastSnapshot.Turn}  •  READY");
+            SetLog($"Replay loaded ({player.TotalActionCount} steps).");
+        }
+
+        public bool StepReplayForward()
+        {
+            if (!_isReplayMode || _replayPlayer == null) return false;
+            if (!_replayPlayer.HasMoreSteps)
+            {
+                _replayAutoPlay = false;
+                CompleteReplayPlayback();
+                return false;
+            }
+
+            int nextIdx = _replayPlayer.CurrentActionIndex;
+            ReplayActionRecord nextAction = _replayPlayer.Log != null && _replayPlayer.Log.Actions != null && nextIdx < _replayPlayer.Log.Actions.Count
+                ? _replayPlayer.Log.Actions[nextIdx]
+                : null;
+
+            ReplayStepResult step = _replayPlayer.StepForward();
+            if (!step.Success)
+            {
+                _replayAutoPlay = false;
+                RefreshReplayUi($"REPLAY ERROR: {step.FailureReason}");
+                SetLog(step.Message);
+                return false;
+            }
+
+            if (nextAction != null && nextAction.CommandType == ReplayCommandType.PlayCard)
+            {
+                _cardsPlayedCount++;
+            }
+
+            ReconcilePilesWithSnapshot(_session.GetSnapshot());
+            _lastSnapshot = _session.GetSnapshot();
+            _rig?.SyncBattleState(_lastSnapshot);
+            RefreshBattleHud(_lastSnapshot, true);
+
+            string cmdLabel = nextAction != null ? FormatReplayCommand(nextAction) : step.ExecutedCommand?.ToString();
+            RefreshReplayUi($"STEP {_replayPlayer.CurrentActionIndex}/{_replayPlayer.TotalActionCount}  •  TURN {_lastSnapshot.Turn}  •  {cmdLabel}");
+            SetLog($"Replay step {_replayPlayer.CurrentActionIndex}/{_replayPlayer.TotalActionCount}: {cmdLabel}");
+
+            if (!_replayPlayer.HasMoreSteps || _session.Outcome != BattleOutcome.Ongoing)
+            {
+                _replayAutoPlay = false;
+                CompleteReplayPlayback();
+            }
+            return true;
+        }
+
+        public void ToggleReplayAutoPlay()
+        {
+            if (!_isReplayMode || _replayPlayer == null) return;
+            if (!_replayPlayer.HasMoreSteps)
+            {
+                _replayAutoPlay = false;
+                RefreshReplayUi($"COMPLETE  •  {_replayPlayer.TotalActionCount}/{_replayPlayer.TotalActionCount}");
+                return;
+            }
+
+            _replayAutoPlay = !_replayAutoPlay;
+            _replayAutoTimer = 0f;
+            RefreshReplayUi(_replayAutoPlay
+                ? $"AUTOPLAY {_replayPlayer.CurrentActionIndex}/{_replayPlayer.TotalActionCount}  •  TURN {_replayPlayer.CurrentTurn}"
+                : $"PAUSED {_replayPlayer.CurrentActionIndex}/{_replayPlayer.TotalActionCount}  •  TURN {_replayPlayer.CurrentTurn}");
+        }
+
+        public ReplayVerificationResult PlayReplayToEnd()
+        {
+            if (!_isReplayMode || _replayPlayer == null) return null;
+            _replayAutoPlay = false;
+
+            ReplayVerificationResult result = _replayPlayer.PlayAll();
+            _cardsPlayedCount = CountRecordedCardPlays(_replayPlayer.Log);
+            ReconcilePilesWithSnapshot(_session.GetSnapshot());
+            _lastSnapshot = _session.GetSnapshot();
+            _rig?.SyncBattleState(_lastSnapshot);
+            RefreshBattleHud(_lastSnapshot, false);
+
+            if (!result.Success)
+            {
+                RefreshReplayUi($"REPLAY FAILED: {result.FailureReason}");
+                SetLog(result.Message);
+                return result;
+            }
+
+            RefreshReplayUi($"VERIFIED {result.StepsExecuted}/{result.TotalSteps}  •  {result.ActualOutcome.ToString().ToUpperInvariant()}");
+            CompleteReplayPlayback();
+            return result;
+        }
+
+        public void RestartReplay()
+        {
+            if (!_isReplayMode || _replayPlayer == null) return;
+            _replayAutoPlay = false;
+            _nav?.ResultModal?.Close();
+            DetachActiveSessionLogs();
+            _replayPlayer.Reset();
+            EnterReplayMode(_replayPlayer);
+        }
+
+        public void ExitReplay()
+        {
+            _replayAutoPlay = false;
+            _isReplayMode = false;
+            _replayPlayer = null;
+            DetachActiveSessionLogs();
+            _session = null;
+            if (replayBarRoot != null) replayBarRoot.SetActive(false);
+            _nav?.ShowScreen(UIScreenId.UI02_Lobby);
+        }
+
+        private void CompleteReplayPlayback()
+        {
+            RefreshReplayUi($"COMPLETE {_replayPlayer.CurrentActionIndex}/{_replayPlayer.TotalActionCount}  •  {_session.Outcome.ToString().ToUpperInvariant()}");
+            CheckMatchOutcome();
+        }
+
+        private void RefreshReplayUi(string statusText)
+        {
+            if (replayStatusText != null && !string.IsNullOrEmpty(statusText))
+            {
+                replayStatusText.text = statusText;
+            }
+            if (replayAutoLabel != null)
+            {
+                replayAutoLabel.text = _replayAutoPlay ? "PAUSE" : "AUTO";
+            }
+            bool canStep = _replayPlayer != null && _replayPlayer.HasMoreSteps;
+            if (replayStepButton != null) replayStepButton.interactable = canStep;
+            if (replayToEndButton != null) replayToEndButton.interactable = canStep;
+        }
+
+        private static string FormatReplayCommand(ReplayActionRecord action)
+        {
+            if (action == null) return string.Empty;
+            switch (action.CommandType)
+            {
+                case ReplayCommandType.PlayCard:
+                    string half = action.PlayedHalf == CardHalfType.Terrain ? "TH" : "UH";
+                    string card = string.IsNullOrEmpty(action.CardId) ? action.CardInstanceId : action.CardId;
+                    return $"{card} ({half})";
+                case ReplayCommandType.EndTurn:
+                    return "END TURN";
+                case ReplayCommandType.Forfeit:
+                    return "FORFEIT";
+                default:
+                    return action.CommandType.ToString().ToUpperInvariant();
+            }
+        }
+
+        private static int CountRecordedCardPlays(BattleReplayLog log)
+        {
+            if (log == null || log.Actions == null) return 0;
+            int count = 0;
+            for (int i = 0; i < log.Actions.Count; i++)
+            {
+                if (log.Actions[i] != null && log.Actions[i].CommandType == ReplayCommandType.PlayCard) count++;
+            }
+            return count;
+        }
+
         private void CheckMatchOutcome()
         {
             if (_session == null || _isResultShown) return;
@@ -1579,15 +1955,41 @@ namespace HaremSeeker.UI
             BattleStateSnapshot snap = _session.GetSnapshot();
             int totalDmg = 0;
             int totalHeal = 0;
+            bool forfeited = false;
             IReadOnlyList<BattleLogEntry> logs = _session.LogEntries;
             for (int i = 0; i < logs.Count; i++)
             {
                 if (logs[i].Action == BattleLogAction.DamageDealt) totalDmg += logs[i].Value;
                 else if (logs[i].Action == BattleLogAction.UnitHealed) totalHeal += logs[i].Value;
+                else if (logs[i].Action == BattleLogAction.BattleEnded &&
+                         string.Equals(logs[i].Detail, "Defeat:Forfeit", StringComparison.Ordinal))
+                {
+                    forfeited = true;
+                }
             }
 
+            int enemiesKo = 0;
+            int enemiesTotal = snap.Enemies != null ? snap.Enemies.Count : 0;
+            if (snap.Enemies != null)
+            {
+                for (int i = 0; i < snap.Enemies.Count; i++)
+                {
+                    if (!snap.Enemies[i].IsAlive) enemiesKo++;
+                }
+            }
+
+            if (!_isReplayMode && _recordedSession != null)
+            {
+                _nav?.SaveLastMatchReplay(_recordedSession.BuildReplayLog());
+            }
+
+            int cardsCount = _isReplayMode && _replayPlayer != null
+                ? CountRecordedCardPlays(_replayPlayer.Log)
+                : _cardsPlayedCount;
+
             var sb = new StringBuilder();
-            sb.AppendLine($"Turns: {snap.Turn}  •  Cards: {_cardsPlayedCount}");
+            string modePrefix = _isReplayMode ? "[REPLAY] " : (forfeited ? "[FORFEIT] " : string.Empty);
+            sb.AppendLine($"{modePrefix}Turns: {snap.Turn}  •  Cards: {cardsCount}  •  KO: {enemiesKo}/{enemiesTotal}");
             sb.AppendLine($"Damage: {totalDmg}  •  Heal: {totalHeal}");
             for (int i = 0; i < snap.Allies.Count; i++)
             {
@@ -1596,7 +1998,7 @@ namespace HaremSeeker.UI
                 sb.Append($"{a.Name} {a.LiveHp}/{a.MaxHp}");
             }
 
-            _nav?.ShowOutcomeModal(_session.Outcome, snap.Turn, _cardsPlayedCount, sb.ToString().TrimEnd());
+            _nav?.ShowOutcomeModal(_session.Outcome, snap.Turn, cardsCount, sb.ToString().TrimEnd());
         }
 
         // ------------------------------------------------------------------
@@ -1780,7 +2182,7 @@ namespace HaremSeeker.UI
             {
                 DualCardView view = handCards[i];
                 if (view == null) continue;
-                bool hasCard = snap != null && snap.Hand != null && i < snap.Hand.Count;
+                bool hasCard = !_isReplayMode && snap != null && snap.Hand != null && i < snap.Hand.Count;
                 view.gameObject.SetActive(hasCard);
                 if (!hasCard) continue;
 
@@ -1885,9 +2287,13 @@ namespace HaremSeeker.UI
         private void OnToggleSpeed()
         {
             _speedIdx = (_speedIdx + 1) % 2;
-            Time.timeScale = _speedIdx == 0 ? 1f : 2f;
+            bool paused = _nav != null && _nav.Overlays != null && _nav.Overlays.IsSettingsOpen;
+            if (!paused)
+            {
+                Time.timeScale = CurrentSpeedScale;
+            }
             if (speedLabel != null) speedLabel.text = _speedIdx == 0 ? "x1" : "x2";
-            SetLog($"Battle Speed {(int)Time.timeScale}x");
+            SetLog($"Battle Speed {SpeedMultiplier}x");
         }
 
         private void OnToggleCutscene()
@@ -1906,6 +2312,12 @@ namespace HaremSeeker.UI
                 logPillGroup.alpha = 1f;
                 _logHideTimer = 2.0f;
             }
+        }
+
+        private void OnDestroy()
+        {
+            DetachActiveSessionLogs();
+            Time.timeScale = 1f;
         }
 
         private static void BindBtn(UnityEngine.UI.Button btn, UnityEngine.Events.UnityAction action)

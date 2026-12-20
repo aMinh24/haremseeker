@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Core;
+using Game.Core.Replay;
 using HaremSeeker.View3D;
 using UnityEngine;
 
@@ -33,6 +34,7 @@ namespace HaremSeeker.UI
 
         private readonly List<CardDef> _runDeck = new List<CardDef>();
         private readonly float[] _heroHpRatios = { 1f, 0.86f, 0.92f };
+        private readonly LastMatchReplayStore _replayStore = new LastMatchReplayStore();
         private int _currentFloor = 2;
         private bool _isRunBattleActive;
 
@@ -41,6 +43,19 @@ namespace HaremSeeker.UI
         public int DeckCount => _runDeck.Count;
         public bool IsRunBattleActive => _isRunBattleActive;
         public UIScreenId ActiveScreen { get; private set; } = UIScreenId.UI01_Title;
+        public LastMatchReplayStore ReplayStore => _replayStore;
+        public bool HasLastMatchReplay => _replayStore.HasLastMatch &&
+            _replayStore.LastMatch.Actions != null &&
+            _replayStore.LastMatch.Actions.Count > 0;
+        public bool IsInLiveBattle => ActiveScreen == UIScreenId.UI08_Battle &&
+            battleHud != null && !battleHud.IsDeployPhase && !battleHud.IsResultShown && !battleHud.IsReplayMode;
+        public bool CanForfeitActiveBattle => IsInLiveBattle &&
+            battleHud.ActiveSession != null && battleHud.ActiveSession.Outcome == BattleOutcome.Ongoing;
+        public BattleHudController BattleHud => battleHud;
+        public ResultModalController ResultModal => resultModal;
+        public OverlayController Overlays => overlays;
+
+        public float GetActiveBattleTimeScale() => battleHud != null ? battleHud.CurrentSpeedScale : 1f;
 
         public void WireRefs(
             UIAtlasRefs atlasRefs, GrayboxBackdropRig rig,
@@ -100,14 +115,48 @@ namespace HaremSeeker.UI
 
         public void StartQuickMatchBattle()
         {
+            battleHud?.ClearPendingReplay();
             _isRunBattleActive = false;
             ShowScreen(UIScreenId.UI08_Battle);
         }
 
         public void StartRunBattle()
         {
+            battleHud?.ClearPendingReplay();
             _isRunBattleActive = true;
             ShowScreen(UIScreenId.UI08_Battle);
+        }
+
+        public void StartRematchBattle()
+        {
+            battleHud?.ClearPendingReplay();
+            ShowScreen(UIScreenId.UI08_Battle);
+        }
+
+        public void SaveLastMatchReplay(BattleReplayLog replayLog)
+        {
+            if (replayLog != null && replayLog.Actions != null && replayLog.Actions.Count > 0)
+            {
+                _replayStore.SetLastMatch(replayLog);
+            }
+        }
+
+        public bool StartLastMatchReplay()
+        {
+            if (!HasLastMatchReplay) return false;
+            if (!_replayStore.TryCreatePlayer(out BattleReplayPlayer player, out ReplayVerificationResult error) || player == null)
+            {
+                Debug.LogWarning($"[UINavigationController] Failed to create replay player: {error?.Message}");
+                return false;
+            }
+            battleHud?.PrepareReplay(player);
+            ShowScreen(UIScreenId.UI08_Battle);
+            return true;
+        }
+
+        public void ForfeitActiveBattle()
+        {
+            battleHud?.ForfeitBattle();
         }
 
         public void ShowScreen(UIScreenId screen)
