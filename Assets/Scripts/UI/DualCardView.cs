@@ -1,14 +1,17 @@
 using System;
 using DG.Tweening;
+using Game.Core;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace HaremSeeker.UI
 {
     /// <summary>
-    /// Reusable Dual-Purpose Card widget (UnitHalf top + TerrainHalf bottom) for Library, Rewards, and Battle Hand.
+    /// Reusable Dual-Purpose Card widget (UnitHalf top + TerrainHalf bottom) for Library, Rewards, Pile Viewer, and Battle Hand.
+    /// Supports both CardDef (meta screens) and real Game.Core.CardInstanceSnapshot (battle) with drag-drop targeting.
     /// </summary>
     [DisallowMultipleComponent]
-    public class DualCardView : MonoBehaviour
+    public class DualCardView : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerEnterHandler, IPointerExitHandler
     {
         [SerializeField] private RectTransform rootRect;
         [SerializeField] private CanvasGroup canvasGroup;
@@ -18,6 +21,7 @@ namespace HaremSeeker.UI
         [SerializeField] private UnityEngine.UI.Image energyOrb;
         [SerializeField] private TMPro.TextMeshProUGUI energyText;
         [SerializeField] private UnityEngine.UI.Image elementGem;
+        [SerializeField] private UnityEngine.UI.Image titleScrim;
         [SerializeField] private TMPro.TextMeshProUGUI titleText;
 
         [Header("Unit Half (Top)")]
@@ -31,13 +35,27 @@ namespace HaremSeeker.UI
         [SerializeField] private TMPro.TextMeshProUGUI thDesc;
 
         private CardDef _card;
+        private CardInstanceSnapshot _snapshot;
         private Action<CardDef> _onClick;
+        private Action<CardInstanceSnapshot> _onSnapshotClick;
+        private Action<DualCardView, PointerEventData> _onBeginDrag;
+        private Action<DualCardView, PointerEventData> _onDrag;
+        private Action<DualCardView, PointerEventData> _onEndDrag;
+        private Action<DualCardView, bool> _onHover;
+
         private float _baseY;
         private float _baseRotZ;
         private float _baseScale = 1f;
         private bool _selected;
+        private bool _lifted;
+        private bool _compact;
+        private bool _forceShowTitle;
+        private bool _interactable = true;
+        private bool _dragEnabled;
+        private bool _isDragging;
 
         public CardDef Card => _card;
+        public CardInstanceSnapshot Snapshot => _snapshot;
         public RectTransform RootRect => rootRect != null ? rootRect : (RectTransform)transform;
 
         private void Awake()
@@ -57,7 +75,8 @@ namespace HaremSeeker.UI
             UnityEngine.UI.Image orb, TMPro.TextMeshProUGUI energy,
             UnityEngine.UI.Image elem, TMPro.TextMeshProUGUI title,
             UnityEngine.UI.Image topIcon, TMPro.TextMeshProUGUI topLabel, TMPro.TextMeshProUGUI topDesc,
-            UnityEngine.UI.Image botIcon, TMPro.TextMeshProUGUI botLabel, TMPro.TextMeshProUGUI botDesc)
+            UnityEngine.UI.Image botIcon, TMPro.TextMeshProUGUI botLabel, TMPro.TextMeshProUGUI botDesc,
+            UnityEngine.UI.Image titleBackdrop = null)
         {
             rootRect = rt;
             canvasGroup = cg;
@@ -68,6 +87,7 @@ namespace HaremSeeker.UI
             energyText = energy;
             elementGem = elem;
             titleText = title;
+            titleScrim = titleBackdrop;
             uhIcon = topIcon;
             uhLabel = topLabel;
             uhDesc = topDesc;
@@ -79,36 +99,129 @@ namespace HaremSeeker.UI
         public void Bind(CardDef card, UIAtlasRefs atlas, Action<CardDef> onClick, bool compact = false)
         {
             _card = card;
+            _snapshot = null;
             _onClick = onClick;
+            _onSnapshotClick = null;
+            _forceShowTitle = false;
+            ClearDragHandlers();
 
             if (card == null) return;
 
+            string uhArtKey = card.uhIconKey;
+            string thArtKey = card.thIconKey;
+            if (!string.IsNullOrEmpty(card.id) && card.id.StartsWith("CARD_", StringComparison.OrdinalIgnoreCase))
+            {
+                string suffix = card.id.Substring("CARD_".Length);
+                if (int.TryParse(suffix, out int idx) && idx >= 1 && idx <= 12)
+                {
+                    uhArtKey = $"uh_{idx:D2}";
+                    thArtKey = $"th_{idx:D2}";
+                }
+            }
+
+            ApplyVisuals(
+                card.title,
+                card.stars,
+                card.cost,
+                card.element,
+                uhArtKey,
+                thArtKey,
+                card.uhName,
+                card.uhDesc,
+                card.thName,
+                card.thDesc,
+                atlas,
+                compact);
+        }
+
+        public void BindSnapshot(
+            CardInstanceSnapshot snapshot,
+            UIAtlasRefs atlas,
+            Action<DualCardView, PointerEventData> onBeginDrag = null,
+            Action<DualCardView, PointerEventData> onDrag = null,
+            Action<DualCardView, PointerEventData> onEndDrag = null,
+            Action<DualCardView, bool> onHover = null,
+            bool compact = true,
+            Action<CardInstanceSnapshot> onSnapshotClick = null)
+        {
+            _snapshot = snapshot;
+            _card = null;
+            _onClick = null;
+            _onSnapshotClick = onSnapshotClick;
+            _forceShowTitle = false;
+            _onBeginDrag = onBeginDrag;
+            _onDrag = onDrag;
+            _onEndDrag = onEndDrag;
+            _onHover = onHover;
+            _dragEnabled = onBeginDrag != null;
+
+            if (snapshot == null || snapshot.Definition == null) return;
+            DualPurposeCardDefinition def = snapshot.Definition;
+            string uhKey = ResolveArtKey(def.UnitHalf?.HalfId, def.UnitHalf?.IconKey, "uh_");
+            string thKey = ResolveArtKey(def.TerrainHalf?.HalfId, def.TerrainHalf?.IconKey, "th_");
+            string elementStr = ResolveCardElement(def);
+
+            ApplyVisuals(
+                def.Title,
+                def.Stars,
+                def.EnergyCost,
+                elementStr,
+                uhKey,
+                thKey,
+                def.UnitHalf != null ? def.UnitHalf.Name : "",
+                def.UnitHalf != null ? def.UnitHalf.Description : "",
+                def.TerrainHalf != null ? def.TerrainHalf.Name : "",
+                def.TerrainHalf != null ? def.TerrainHalf.Description : "",
+                atlas,
+                compact);
+        }
+
+        public void ClearDragHandlers()
+        {
+            _onBeginDrag = null;
+            _onDrag = null;
+            _onEndDrag = null;
+            _onHover = null;
+            _dragEnabled = false;
+            _isDragging = false;
+        }
+
+        private void ApplyVisuals(
+            string title, int stars, int cost, string element,
+            string uhSpriteKey, string thSpriteKey,
+            string uhTitle, string uhDescription,
+            string thTitle, string thDescription,
+            UIAtlasRefs atlas, bool compact)
+        {
             if (frameImage != null && atlas != null)
             {
-                Sprite f = atlas.Get(UIPalette.StarFrameKey(card.stars));
+                Sprite f = atlas.Get(UIPalette.StarFrameKey(stars));
                 if (f != null) frameImage.sprite = f;
             }
             if (elementGem != null && atlas != null)
             {
-                Sprite e = atlas.Get(UIPalette.ElementIconKey(card.element));
+                Sprite e = atlas.Get(UIPalette.ElementIconKey(element));
                 if (e != null) elementGem.sprite = e;
             }
             if (uhIcon != null && atlas != null)
             {
-                Sprite u = atlas.Get(card.uhIconKey);
+                Sprite u = atlas.Get(uhSpriteKey) ?? atlas.Get("ico_uh_01");
                 if (u != null) uhIcon.sprite = u;
             }
             if (thIcon != null && atlas != null)
             {
-                Sprite t = atlas.Get(card.thIconKey);
+                Sprite t = atlas.Get(thSpriteKey) ?? atlas.Get("ico_hex_earth");
                 if (t != null) thIcon.sprite = t;
             }
-            if (energyText != null) energyText.text = card.cost.ToString();
-            if (titleText != null) titleText.text = card.title;
-            if (uhLabel != null) uhLabel.text = card.uhName;
-            if (uhDesc != null) uhDesc.text = card.uhDesc;
-            if (thLabel != null) thLabel.text = card.thName;
-            if (thDesc != null) thDesc.text = card.thDesc;
+
+            _compact = compact;
+            _lifted = false;
+            if (energyText != null) energyText.text = cost.ToString();
+            if (titleText != null) titleText.text = title;
+            if (uhLabel != null) { uhLabel.text = uhTitle; uhLabel.gameObject.SetActive(!compact); }
+            if (uhDesc != null) { uhDesc.text = uhDescription; uhDesc.gameObject.SetActive(!compact); }
+            if (thLabel != null) { thLabel.text = thTitle; thLabel.gameObject.SetActive(!compact); }
+            if (thDesc != null) { thDesc.text = thDescription; thDesc.gameObject.SetActive(!compact); }
 
             if (rootButton != null)
             {
@@ -117,12 +230,58 @@ namespace HaremSeeker.UI
             }
 
             SetSelected(false);
+            RefreshTitleVisibility();
             SetInteractable(true);
+        }
+
+        private static string ResolveArtKey(string halfId, string fallbackKey, string prefix)
+        {
+            if (!string.IsNullOrEmpty(halfId))
+            {
+                int underscore = halfId.IndexOf('_');
+                if (underscore >= 0 && int.TryParse(halfId.Substring(underscore + 1), out int n) && n >= 1 && n <= 12)
+                {
+                    return $"{prefix}{n:D2}";
+                }
+            }
+            return fallbackKey ?? string.Empty;
+        }
+
+        private static string ResolveCardElement(DualPurposeCardDefinition def)
+        {
+            if (def.TerrainHalf != null && def.TerrainHalf.TransformElement != ElementType.None)
+            {
+                return def.TerrainHalf.TransformElement.ToString().ToUpperInvariant();
+            }
+            string id = def.CardId ?? "";
+            for (int i = 0; i < DemoUIDataCatalog.Cards.Count; i++)
+            {
+                if (string.Equals(DemoUIDataCatalog.Cards[i].id, id, StringComparison.OrdinalIgnoreCase))
+                    return DemoUIDataCatalog.Cards[i].element;
+            }
+            if (def.UnitHalf != null)
+            {
+                switch (def.UnitHalf.HalfId)
+                {
+                    case "UH_02":
+                    case "UH_10":
+                    case "UH_11": return "FIRE";
+                    case "UH_03":
+                    case "UH_05":
+                    case "UH_07": return "WATER";
+                    case "UH_04":
+                    case "UH_08":
+                    case "UH_09": return "WIND";
+                    default:      return "EARTH";
+                }
+            }
+            return "EARTH";
         }
 
         public void SetSelected(bool selected)
         {
             _selected = selected;
+            RefreshTitleVisibility();
             if (selectionGlow != null)
             {
                 selectionGlow.gameObject.SetActive(selected);
@@ -139,6 +298,7 @@ namespace HaremSeeker.UI
 
         public void SetInteractable(bool canPlay)
         {
+            _interactable = canPlay;
             if (rootButton != null) rootButton.interactable = canPlay;
             if (canvasGroup != null) canvasGroup.alpha = canPlay ? 1f : 0.48f;
             if (energyOrb != null) energyOrb.color = canPlay ? Color.white : UIPalette.Muted;
@@ -166,16 +326,78 @@ namespace HaremSeeker.UI
 
         public void SetLift(bool lifted)
         {
+            _lifted = lifted;
+            RefreshTitleVisibility();
             if (lifted)
-                UITweenHelper.LiftCard(RootRect, _baseY + 26f, 0f, _baseScale * 1.12f, 0.16f);
+                UITweenHelper.LiftCard(RootRect, _baseY + 26f, 0f, _baseScale * 1.08f, 0.14f);
             else
-                UITweenHelper.LiftCard(RootRect, _baseY, _baseRotZ, _baseScale, 0.16f);
+                UITweenHelper.LiftCard(RootRect, _baseY, _baseRotZ, _baseScale, 0.14f);
+        }
+
+        public void SetForceShowTitle(bool force)
+        {
+            _forceShowTitle = force;
+            RefreshTitleVisibility();
+        }
+
+        private void RefreshTitleVisibility()
+        {
+            // Hide long card names on resting compact hand cards so ART-04 art shines and CostOrb never overlaps letters.
+            bool showTitle = _forceShowTitle || !_compact || _selected || _lifted || _isDragging;
+            if (titleText != null) titleText.gameObject.SetActive(showTitle);
+            if (titleScrim == null && transform != null)
+            {
+                Transform found = transform.Find("UhArtMask/TitleScrim");
+                if (found != null) titleScrim = found.GetComponent<UnityEngine.UI.Image>();
+            }
+            if (titleScrim != null) titleScrim.gameObject.SetActive(showTitle);
+        }
+
+        public void SetDragRaycast(bool allowRaycast)
+        {
+            if (canvasGroup != null) canvasGroup.blocksRaycasts = allowRaycast;
+        }
+
+        public void OnBeginDrag(PointerEventData eventData)
+        {
+            if (!_dragEnabled) return;
+            _isDragging = true;
+            RefreshTitleVisibility();
+            _onBeginDrag?.Invoke(this, eventData);
+        }
+
+        public void OnDrag(PointerEventData eventData)
+        {
+            if (!_dragEnabled || !_isDragging) return;
+            _onDrag?.Invoke(this, eventData);
+        }
+
+        public void OnEndDrag(PointerEventData eventData)
+        {
+            if (!_dragEnabled || !_isDragging) return;
+            _isDragging = false;
+            RefreshTitleVisibility();
+            _onEndDrag?.Invoke(this, eventData);
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (_dragEnabled && _interactable && !_isDragging)
+                _onHover?.Invoke(this, true);
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_dragEnabled && !_isDragging)
+                _onHover?.Invoke(this, false);
         }
 
         private void HandleClick()
         {
+            if (_isDragging) return;
             UITweenHelper.PunchButton(RootRect, 0.08f, 0.16f);
             _onClick?.Invoke(_card);
+            _onSnapshotClick?.Invoke(_snapshot);
         }
     }
 }

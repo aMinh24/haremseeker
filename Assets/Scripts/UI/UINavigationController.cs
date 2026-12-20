@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Core;
 using HaremSeeker.View3D;
 using UnityEngine;
 
@@ -141,6 +142,7 @@ namespace HaremSeeker.UI
 
         public void OpenNodeModal(NodeModalMode mode) => nodeModal?.Open(mode);
         public void ShowResultModal(bool victory, int turns, int rewards, int cardsPlayed) => resultModal?.Open(victory, turns, rewards, cardsPlayed);
+        public void ShowOutcomeModal(BattleOutcome outcome, int turns, int cardsPlayed, string summary) => resultModal?.OpenOutcome(outcome, turns, cardsPlayed, summary);
         public void OpenSettingsModal() => overlays?.OpenSettings();
         public void TogglePerfHud() => overlays?.TogglePerfHud();
         public void SetPerfHudVisible(bool visible) => overlays?.SetPerfHudVisible(visible);

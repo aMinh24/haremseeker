@@ -1,15 +1,48 @@
+using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using Game.Core;
 using UnityEngine;
 
 namespace HaremSeeker.View3D
 {
     /// <summary>
-    /// Procedural colored URP 3D Graybox Lobby Diorama and live 20-Hex (10+10) Battle Arena.
-    /// Zero external 3D asset dependencies.
+    /// Procedural & FBX 3D Lobby Diorama and interactive 20-Hex (10+10) Battle Arena
+    /// synced to Game.Core coordinates and BattleStateSnapshot.
     /// </summary>
     public class GrayboxBackdropRig : MonoBehaviour
     {
+        [Serializable]
+        public struct HexTileSlot
+        {
+            public int x;
+            public int y;
+            public Transform tileTransform;
+            public Vector3 topCenterLocalOffset;
+            public float worldWidth;
+            public MeshRenderer topRenderer;
+            public int topMatIndex;
+            public MeshRenderer rimRenderer;
+            public int rimMatIndex;
+            public Color defaultTopColor;
+            public Color defaultRimColor;
+        }
+
+        [Serializable]
+        public struct UnitRigSlot
+        {
+            public string unitId;
+            public Transform rootTransform;
+            public Vector3 feetLocalOffset;
+            public Vector3 headLocalOffset;
+        }
+
+        public const float HexColStep = 2.08f;
+        public const float HexRowStep = 1.24f;
+        public const float HexFrontZOffset = 0.84f;
+        private const float BattleRefVerticalFov = 35.5f;
+        private const float BattleRefAspect = 9f / 16f;
+
         [SerializeField] private Camera targetCamera;
         [SerializeField] private GameObject battleSkyBackdrop;
         [SerializeField] private Transform lobbyRoot;
@@ -18,11 +51,20 @@ namespace HaremSeeker.View3D
         [SerializeField] private Transform[] lobbyHeroTransforms = new Transform[3];
         [SerializeField] private Transform[] battleAllyTransforms = new Transform[3];
         [SerializeField] private Transform[] battleEnemyTransforms = new Transform[3];
+        [SerializeField] private HexTileSlot[] hexSlots = new HexTileSlot[20];
+        [SerializeField] private UnitRigSlot[] allyUnitSlots = new UnitRigSlot[3];
+        [SerializeField] private UnitRigSlot[] enemyUnitSlots = new UnitRigSlot[3];
 
-        private readonly List<Renderer> _enemyRenderers = new List<Renderer>();
-        private readonly List<Renderer> _allyRenderers = new List<Renderer>();
         private readonly List<Material> _runtimeMaterials = new List<Material>();
+        private readonly Dictionary<HexCoord, int> _hexIndexByCoord = new Dictionary<HexCoord, int>();
+        private readonly Dictionary<Collider, HexCoord> _coordByCollider = new Dictionary<Collider, HexCoord>();
+        private readonly Dictionary<Collider, string> _unitIdByCollider = new Dictionary<Collider, string>();
+        private readonly Dictionary<string, int> _unitSlotIndexById = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Transform> _unitTransformById = new Dictionary<string, Transform>(StringComparer.Ordinal);
         private Mesh _hexMesh;
+        private bool _inBattleView;
+        private MaterialPropertyBlock _mpb;
+        private Transform _debugMarkersRoot;
 
         public Transform TowerAnchor => towerAnchor;
         public Transform[] BattleAllyTransforms => battleAllyTransforms;
@@ -36,6 +78,24 @@ namespace HaremSeeker.View3D
         public void SetBattleSkyBackdrop(GameObject backdrop)
         {
             battleSkyBackdrop = backdrop;
+        }
+
+        public static Vector3 HexCoordToLocalPos(HexCoord coord)
+        {
+            if (coord.X < 0)
+            {
+                int r = (-coord.X) - 1;
+                float x = (r % 2 == 0) ? (coord.Y * HexColStep) : ((coord.Y + 0.5f) * HexColStep);
+                float z = -HexFrontZOffset - (r * HexRowStep);
+                return new Vector3(x, 0f, z);
+            }
+            else
+            {
+                int r = coord.X - 1;
+                float x = (r % 2 == 0) ? ((coord.Y + 0.5f) * HexColStep) : (coord.Y * HexColStep);
+                float z = HexFrontZOffset + (r * HexRowStep);
+                return new Vector3(x, 0f, z);
+            }
         }
 
         public void RebuildInEditor()
@@ -55,12 +115,36 @@ namespace HaremSeeker.View3D
             battleRoot = battleObj.transform;
             BuildBattleArena20Hex(battleRoot);
 
+            BuildLookupTables();
             ShowLobby();
+        }
+
+        private void Awake()
+        {
+            BuildLookupTables();
         }
 
         private void OnDestroy()
         {
             CleanupMaterials();
+        }
+
+        private void LateUpdate()
+        {
+            if (!_inBattleView || !Application.isPlaying) return;
+            Camera cam = targetCamera != null ? targetCamera : Camera.main;
+            if (cam == null) return;
+            float desiredFov = ComputeBattleVerticalFov(cam.aspect);
+            if (Mathf.Abs(cam.fieldOfView - desiredFov) > 0.05f)
+            {
+                cam.fieldOfView = desiredFov;
+            }
+        }
+
+        private static float ComputeBattleVerticalFov(float aspect)
+        {
+            float refHalfTan = Mathf.Tan(BattleRefVerticalFov * 0.5f * Mathf.Deg2Rad) * BattleRefAspect;
+            return 2f * Mathf.Atan(refHalfTan / Mathf.Max(0.35f, aspect)) * Mathf.Rad2Deg;
         }
 
         private void CleanupMaterials()
@@ -76,8 +160,49 @@ namespace HaremSeeker.View3D
             _runtimeMaterials.Clear();
         }
 
+        private void BuildLookupTables()
+        {
+            _hexIndexByCoord.Clear();
+            _coordByCollider.Clear();
+            _unitIdByCollider.Clear();
+            _unitTransformById.Clear();
+            _unitSlotIndexById.Clear();
+
+            if (hexSlots != null)
+            {
+                for (int i = 0; i < hexSlots.Length; i++)
+                {
+                    var slot = hexSlots[i];
+                    if (slot.tileTransform == null) continue;
+                    var coord = new HexCoord(slot.x, slot.y);
+                    _hexIndexByCoord[coord] = i;
+                    Collider col = slot.tileTransform.GetComponent<Collider>();
+                    if (col == null) col = slot.tileTransform.GetComponentInChildren<Collider>(true);
+                    if (col != null) _coordByCollider[col] = coord;
+                }
+            }
+
+            RegisterUnitSlots(allyUnitSlots, 0);
+            RegisterUnitSlots(enemyUnitSlots, 100);
+        }
+
+        private void RegisterUnitSlots(UnitRigSlot[] slots, int indexOffset)
+        {
+            if (slots == null) return;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].rootTransform == null || string.IsNullOrEmpty(slots[i].unitId)) continue;
+                _unitTransformById[slots[i].unitId] = slots[i].rootTransform;
+                _unitSlotIndexById[slots[i].unitId] = indexOffset + i;
+                Collider col = slots[i].rootTransform.GetComponent<Collider>();
+                if (col == null) col = slots[i].rootTransform.GetComponentInChildren<Collider>(true);
+                if (col != null) _unitIdByCollider[col] = slots[i].unitId;
+            }
+        }
+
         public void ShowLobby()
         {
+            _inBattleView = false;
             if (battleSkyBackdrop != null) battleSkyBackdrop.SetActive(false);
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(true);
             if (battleRoot != null) battleRoot.gameObject.SetActive(false);
@@ -87,19 +212,392 @@ namespace HaremSeeker.View3D
 
         public void ShowBattle()
         {
+            _inBattleView = true;
+            BuildLookupTables();
             if (battleSkyBackdrop != null) battleSkyBackdrop.SetActive(true);
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(false);
             if (battleRoot != null) battleRoot.gameObject.SetActive(true);
-            ApplyCamera(new Vector3(0f, 16.8f, -14.0f), new Vector3(0f, 0.0f, -1.5f), 46f, new Color(0.54f, 0.56f, 0.67f));
+            Camera cam = targetCamera != null ? targetCamera : Camera.main;
+            float aspect = cam != null ? cam.aspect : BattleRefAspect;
+            ApplyCamera(new Vector3(0f, 15.8f, -14.8f), new Vector3(0f, 0f, -0.45f), ComputeBattleVerticalFov(aspect), new Color(0.54f, 0.56f, 0.67f));
             StartIdleBobs();
         }
 
         public void ShowBackdropSky()
         {
+            _inBattleView = false;
             if (battleSkyBackdrop != null) battleSkyBackdrop.SetActive(false);
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(false);
             if (battleRoot != null) battleRoot.gameObject.SetActive(false);
             ApplyCamera(new Vector3(0f, 3.6f, -8.8f), new Vector3(0f, 1.3f, 0.6f), 42f, new Color(0.10f, 0.17f, 0.30f));
+        }
+
+        public Vector3 GetHexWorldPos(HexCoord coord)
+        {
+            BuildLookupTablesIfEmpty();
+            if (_hexIndexByCoord.TryGetValue(coord, out int idx) && hexSlots[idx].tileTransform != null)
+            {
+                return hexSlots[idx].tileTransform.TransformPoint(hexSlots[idx].topCenterLocalOffset);
+            }
+            Vector3 local = HexCoordToLocalPos(coord);
+            return battleRoot != null ? battleRoot.TransformPoint(local) : local;
+        }
+
+        public Vector3 GetHexTopLocalPos(HexCoord coord)
+        {
+            BuildLookupTablesIfEmpty();
+            if (_hexIndexByCoord.TryGetValue(coord, out int idx) && hexSlots[idx].tileTransform != null)
+            {
+                Vector3 worldTop = hexSlots[idx].tileTransform.TransformPoint(hexSlots[idx].topCenterLocalOffset);
+                return battleRoot != null ? battleRoot.InverseTransformPoint(worldTop) : worldTop;
+            }
+            return HexCoordToLocalPos(coord);
+        }
+
+        public bool TryGetUnitWorldAnchors(string unitId, out Vector3 feetWorldPos, out Vector3 headWorldPos)
+        {
+            BuildLookupTablesIfEmpty();
+            feetWorldPos = Vector3.zero;
+            headWorldPos = Vector3.zero;
+            if (string.IsNullOrEmpty(unitId) || !_unitTransformById.TryGetValue(unitId, out Transform t) || t == null)
+                return false;
+
+            if (_unitSlotIndexById.TryGetValue(unitId, out int slotIdx))
+            {
+                UnitRigSlot slot = slotIdx < 100 ? allyUnitSlots[slotIdx] : enemyUnitSlots[slotIdx - 100];
+                feetWorldPos = t.TransformPoint(slot.feetLocalOffset);
+                headWorldPos = t.TransformPoint(slot.headLocalOffset);
+                return true;
+            }
+
+            feetWorldPos = t.position;
+            headWorldPos = t.position + Vector3.up * 1.6f;
+            return true;
+        }
+
+        public string BuildAlignmentReport(BattleStateSnapshot snapshot, IReadOnlyList<DeploymentSlot> deploySlots, out float maxXzOffsetRatio)
+        {
+            BuildLookupTablesIfEmpty();
+            maxXzOffsetRatio = 0f;
+            float hexWidth = hexSlots != null && hexSlots.Length > 0 && hexSlots[0].worldWidth > 0.1f
+                ? hexSlots[0].worldWidth
+                : HexColStep;
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("UnitId | Coord | TileTopCenter (x,y,z) | UnitFeetCenter (x,y,z) | DeltaXZ | PctOfHexWidth");
+
+            if (snapshot != null)
+            {
+                AppendListReport(sb, snapshot.Allies, hexWidth, ref maxXzOffsetRatio);
+                AppendListReport(sb, snapshot.Enemies, hexWidth, ref maxXzOffsetRatio);
+            }
+            else if (deploySlots != null)
+            {
+                for (int i = 0; i < deploySlots.Count; i++)
+                    AppendUnitCoordReport(sb, deploySlots[i].HeroId, deploySlots[i].Coord, hexWidth, ref maxXzOffsetRatio);
+                EnemyDeploymentSlot[] enemySlots = EnemyCatalog.CreateQuickMatchSlots();
+                for (int i = 0; i < enemySlots.Length; i++)
+                    AppendUnitCoordReport(sb, enemySlots[i].EnemyId, enemySlots[i].Coord, hexWidth, ref maxXzOffsetRatio);
+            }
+            return sb.ToString();
+        }
+
+        private void AppendListReport(System.Text.StringBuilder sb, IReadOnlyList<BattleUnitSnapshot> units, float hexWidth, ref float maxRatio)
+        {
+            if (units == null) return;
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (!units[i].IsAlive) continue;
+                AppendUnitCoordReport(sb, units[i].UnitId, units[i].Coord, hexWidth, ref maxRatio);
+            }
+        }
+
+        private void AppendUnitCoordReport(System.Text.StringBuilder sb, string unitId, HexCoord coord, float hexWidth, ref float maxRatio)
+        {
+            Vector3 tileTop = GetHexWorldPos(coord);
+            Vector3 feet = TryGetUnitWorldAnchors(unitId, out Vector3 f, out _) ? f : tileTop;
+            float dx = feet.x - tileTop.x;
+            float dz = feet.z - tileTop.z;
+            float distXz = Mathf.Sqrt(dx * dx + dz * dz);
+            float pct = (distXz / Mathf.Max(0.1f, hexWidth)) * 100f;
+            if (pct > maxRatio) maxRatio = pct;
+            sb.AppendLine($"{unitId} | ({coord.X},{coord.Y}) | ({tileTop.x:F3},{tileTop.y:F3},{tileTop.z:F3}) | ({feet.x:F3},{feet.y:F3},{feet.z:F3}) | {distXz:F4} | {pct:F2}%");
+        }
+
+        public void SetDebugAlignmentMarkers(bool visible, BattleStateSnapshot snapshot = null, IReadOnlyList<DeploymentSlot> deploySlots = null)
+        {
+            if (_debugMarkersRoot != null)
+            {
+                if (Application.isPlaying) Destroy(_debugMarkersRoot.gameObject);
+                else DestroyImmediate(_debugMarkersRoot.gameObject);
+                _debugMarkersRoot = null;
+            }
+            if (!visible || battleRoot == null) return;
+
+            var root = new GameObject("DebugAlignmentMarkers");
+            root.transform.SetParent(battleRoot, false);
+            _debugMarkersRoot = root.transform;
+
+            if (snapshot != null)
+            {
+                for (int i = 0; i < snapshot.Allies.Count; i++)
+                    if (snapshot.Allies[i].IsAlive) SpawnUnitMarker(_debugMarkersRoot, snapshot.Allies[i].UnitId, snapshot.Allies[i].Coord);
+                for (int i = 0; i < snapshot.Enemies.Count; i++)
+                    if (snapshot.Enemies[i].IsAlive) SpawnUnitMarker(_debugMarkersRoot, snapshot.Enemies[i].UnitId, snapshot.Enemies[i].Coord);
+            }
+            else if (deploySlots != null)
+            {
+                for (int i = 0; i < deploySlots.Count; i++)
+                    SpawnUnitMarker(_debugMarkersRoot, deploySlots[i].HeroId, deploySlots[i].Coord);
+                EnemyDeploymentSlot[] enemySlots = EnemyCatalog.CreateQuickMatchSlots();
+                for (int i = 0; i < enemySlots.Length; i++)
+                    SpawnUnitMarker(_debugMarkersRoot, enemySlots[i].EnemyId, enemySlots[i].Coord);
+            }
+        }
+
+        private void SpawnUnitMarker(Transform root, string unitId, HexCoord coord)
+        {
+            Vector3 tileTop = GetHexWorldPos(coord);
+            Vector3 feet = TryGetUnitWorldAnchors(unitId, out Vector3 f, out _) ? f : tileTop;
+
+            // Green flat ring on actual hex top-face center
+            CreateMarkerDisc(root, $"TileCenter_{unitId}", tileTop + new Vector3(0f, 0.02f, 0f), new Vector3(0.42f, 0.02f, 0.42f), new Color(0.15f, 1f, 0.35f));
+            // Magenta sphere on actual measured feet midpoint
+            CreateMarkerDisc(root, $"FeetCenter_{unitId}", feet + new Vector3(0f, 0.06f, 0f), new Vector3(0.22f, 0.12f, 0.22f), new Color(1f, 0.12f, 0.85f));
+        }
+
+        private void CreateMarkerDisc(Transform parent, string name, Vector3 worldPos, Vector3 scale, Color col)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = worldPos;
+            go.transform.localScale = scale;
+            DestroyCollider(go);
+            go.GetComponent<Renderer>().sharedMaterial = MakeMaterial(col, true);
+        }
+
+        public bool TryGetCoordAtRay(Ray ray, out HexCoord coord, out string hitUnitId)
+        {
+            BuildLookupTablesIfEmpty();
+            coord = default;
+            hitUnitId = null;
+
+            RaycastHit[] hits = Physics.RaycastAll(ray, 80f);
+            if (hits == null || hits.Length == 0) return false;
+
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            // Check if a unit collider was hit directly first
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (_unitIdByCollider.TryGetValue(hits[i].collider, out string uid))
+                {
+                    hitUnitId = uid;
+                    break;
+                }
+            }
+
+            // Find the hex under ray (or matching the unit's current local hex position)
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (_coordByCollider.TryGetValue(hits[i].collider, out HexCoord hc))
+                {
+                    coord = hc;
+                    return true;
+                }
+            }
+
+            // If we hit a unit collider slightly above its hex, resolve closest hex by X/Z distance
+            if (!string.IsNullOrEmpty(hitUnitId) && _unitTransformById.TryGetValue(hitUnitId, out Transform ut) && ut != null)
+            {
+                float bestDist = float.MaxValue;
+                bool found = false;
+                Vector3 uPos = ut.localPosition;
+                for (int i = 0; i < hexSlots.Length; i++)
+                {
+                    if (hexSlots[i].tileTransform == null) continue;
+                    var hc = new HexCoord(hexSlots[i].x, hexSlots[i].y);
+                    Vector3 hPos = hexSlots[i].tileTransform.localPosition;
+                    float d = (hPos.x - uPos.x) * (hPos.x - uPos.x) + (hPos.z - uPos.z) * (hPos.z - uPos.z);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        coord = hc;
+                        found = true;
+                    }
+                }
+                if (found) return true;
+            }
+
+            return false;
+        }
+
+        public void SetDeployPreview(IReadOnlyList<DeploymentSlot> slots)
+        {
+            BuildLookupTablesIfEmpty();
+            if (slots == null) return;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                DeploymentSlot slot = slots[i];
+                if (_unitTransformById.TryGetValue(slot.HeroId, out Transform t) && t != null)
+                {
+                    PlaceUnitAtHex(t, slot.Coord);
+                }
+            }
+        }
+
+        public void SyncBattleState(BattleStateSnapshot snapshot)
+        {
+            BuildLookupTablesIfEmpty();
+            if (snapshot == null) return;
+
+            for (int i = 0; i < snapshot.Allies.Count; i++)
+            {
+                BattleUnitSnapshot u = snapshot.Allies[i];
+                if (_unitTransformById.TryGetValue(u.UnitId, out Transform t) && t != null)
+                {
+                    t.gameObject.SetActive(u.IsAlive);
+                    if (u.IsAlive) PlaceUnitAtHex(t, u.Coord);
+                }
+            }
+
+            for (int i = 0; i < snapshot.Enemies.Count; i++)
+            {
+                BattleUnitSnapshot u = snapshot.Enemies[i];
+                if (_unitTransformById.TryGetValue(u.UnitId, out Transform t) && t != null)
+                {
+                    t.gameObject.SetActive(u.IsAlive);
+                    if (u.IsAlive) PlaceUnitAtHex(t, u.Coord);
+                }
+            }
+
+            // Update cell terrain/lock colors
+            if (snapshot.Cells != null)
+            {
+                for (int i = 0; i < snapshot.Cells.Count; i++)
+                {
+                    BattleCellSnapshot cell = snapshot.Cells[i];
+                    if (!_hexIndexByCoord.TryGetValue(cell.Coord, out int idx)) continue;
+                    Color topColor = ResolveCellTopColor(cell, hexSlots[idx].defaultTopColor);
+                    Color rimColor = ResolveCellRimColor(cell, hexSlots[idx].defaultRimColor);
+                    ApplyRendererColor(hexSlots[idx].topRenderer, hexSlots[idx].topMatIndex, topColor, false);
+                    ApplyRendererColor(hexSlots[idx].rimRenderer, hexSlots[idx].rimMatIndex, rimColor, true);
+                }
+            }
+        }
+
+        public void SetHexHighlights(
+            HashSet<HexCoord> validCoords,
+            HexCoord? hoveredCoord,
+            bool hoveredValid,
+            HexCoord? selectedDeployCoord,
+            BattleStateSnapshot snapshot = null)
+        {
+            BuildLookupTablesIfEmpty();
+            Dictionary<HexCoord, BattleCellSnapshot> cellMap = null;
+            if (snapshot != null && snapshot.Cells != null)
+            {
+                cellMap = new Dictionary<HexCoord, BattleCellSnapshot>(snapshot.Cells.Count);
+                for (int i = 0; i < snapshot.Cells.Count; i++)
+                    cellMap[snapshot.Cells[i].Coord] = snapshot.Cells[i];
+            }
+
+            for (int i = 0; i < hexSlots.Length; i++)
+            {
+                var slot = hexSlots[i];
+                if (slot.tileTransform == null) continue;
+                var hc = new HexCoord(slot.x, slot.y);
+
+                Color topCol = slot.defaultTopColor;
+                Color rimCol = slot.defaultRimColor;
+                if (cellMap != null && cellMap.TryGetValue(hc, out BattleCellSnapshot cell))
+                {
+                    topCol = ResolveCellTopColor(cell, slot.defaultTopColor);
+                    rimCol = ResolveCellRimColor(cell, slot.defaultRimColor);
+                }
+
+                if (selectedDeployCoord.HasValue && selectedDeployCoord.Value.Equals(hc))
+                {
+                    rimCol = new Color(1.0f, 0.85f, 0.25f);
+                    topCol = Color.Lerp(topCol, new Color(1.0f, 0.90f, 0.40f), 0.35f);
+                }
+                else if (hoveredCoord.HasValue && hoveredCoord.Value.Equals(hc))
+                {
+                    rimCol = hoveredValid ? new Color(0.28f, 1.0f, 0.62f) : new Color(1.0f, 0.26f, 0.32f);
+                    topCol = Color.Lerp(topCol, rimCol, 0.42f);
+                }
+                else if (validCoords != null && validCoords.Contains(hc))
+                {
+                    rimCol = new Color(0.32f, 0.96f, 1.0f);
+                    topCol = Color.Lerp(topCol, new Color(0.32f, 0.96f, 1.0f), 0.22f);
+                }
+
+                ApplyRendererColor(slot.topRenderer, slot.topMatIndex, topCol, false);
+                ApplyRendererColor(slot.rimRenderer, slot.rimMatIndex, rimCol, true);
+            }
+        }
+
+        private void PlaceUnitAtHex(Transform t, HexCoord coord)
+        {
+            Vector3 hexTopLocal = GetHexTopLocalPos(coord);
+            t.DOKill(false);
+            t.localPosition = new Vector3(hexTopLocal.x, hexTopLocal.y + 0.01f, hexTopLocal.z);
+            StartUnitIdleBob(t, hexTopLocal.y + 0.01f);
+        }
+
+        private void StartUnitIdleBob(Transform t, float baseY)
+        {
+            if (!Application.isPlaying || t == null) return;
+            t.DOLocalMoveY(baseY + 0.04f, 1.7f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
+        }
+
+        private static Color ResolveCellTopColor(BattleCellSnapshot cell, Color fallback)
+        {
+            if (cell.IsLocked) return new Color(0.24f, 0.25f, 0.32f);
+            switch (cell.Element)
+            {
+                case ElementType.Earth: return cell.Level >= 2 ? new Color(0.92f, 0.72f, 0.30f) : new Color(0.76f, 0.58f, 0.26f);
+                case ElementType.Fire:  return cell.Level >= 2 ? new Color(0.96f, 0.42f, 0.22f) : new Color(0.80f, 0.34f, 0.22f);
+                case ElementType.Water: return cell.Level >= 2 ? new Color(0.26f, 0.76f, 1.00f) : new Color(0.24f, 0.58f, 0.86f);
+                case ElementType.Wind:  return cell.Level >= 2 ? new Color(0.26f, 0.90f, 0.68f) : new Color(0.24f, 0.72f, 0.54f);
+                default:                return fallback;
+            }
+        }
+
+        private static Color ResolveCellRimColor(BattleCellSnapshot cell, Color fallback)
+        {
+            if (cell.IsLocked) return new Color(0.68f, 0.32f, 0.78f);
+            if (cell.HasTrap) return new Color(1.00f, 0.44f, 0.16f);
+            if (cell.HasStructure) return new Color(1.00f, 0.84f, 0.32f);
+            if (cell.HasSpirit) return new Color(0.32f, 0.96f, 1.00f);
+            if (cell.Element != ElementType.None)
+            {
+                switch (cell.Element)
+                {
+                    case ElementType.Earth: return new Color(0.95f, 0.76f, 0.32f);
+                    case ElementType.Fire:  return new Color(1.00f, 0.48f, 0.24f);
+                    case ElementType.Water: return new Color(0.32f, 0.86f, 1.00f);
+                    case ElementType.Wind:  return new Color(0.30f, 0.94f, 0.72f);
+                }
+            }
+            return fallback;
+        }
+
+        private void ApplyRendererColor(MeshRenderer r, int matIndex, Color col, bool emissive)
+        {
+            if (r == null) return;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            r.GetPropertyBlock(_mpb, matIndex);
+            _mpb.SetColor("_BaseColor", col);
+            _mpb.SetColor("_Color", col);
+            _mpb.SetColor("_EmissionColor", emissive ? col * 0.52f : Color.black);
+            r.SetPropertyBlock(_mpb, matIndex);
+        }
+
+        private void BuildLookupTablesIfEmpty()
+        {
+            if (_hexIndexByCoord.Count == 0) BuildLookupTables();
         }
 
         private void ApplyCamera(Vector3 pos, Vector3 lookAt, float fov, Color bg)
@@ -178,6 +676,28 @@ namespace HaremSeeker.View3D
             }
         }
 
+        public void PlayUnitActionPulse(string unitId)
+        {
+            BuildLookupTablesIfEmpty();
+            if (string.IsNullOrEmpty(unitId)) return;
+            if (_unitTransformById.TryGetValue(unitId, out Transform t) && t != null)
+            {
+                t.DOKill(true);
+                t.DOPunchScale(Vector3.one * 0.16f, 0.24f, 6, 0.6f).SetUpdate(true).SetLink(gameObject);
+            }
+        }
+
+        public void PlayUnitHitShake(string unitId)
+        {
+            BuildLookupTablesIfEmpty();
+            if (string.IsNullOrEmpty(unitId)) return;
+            if (_unitTransformById.TryGetValue(unitId, out Transform t) && t != null)
+            {
+                t.DOKill(true);
+                t.DOShakePosition(0.24f, new Vector3(0.20f, 0.04f, 0.15f), 14, 90f, false, true).SetUpdate(true).SetLink(gameObject);
+            }
+        }
+
         public void PlayAllyActionPulse(int idx)
         {
             if (battleAllyTransforms == null || idx < 0 || idx >= battleAllyTransforms.Length) return;
@@ -220,12 +740,10 @@ namespace HaremSeeker.View3D
             else
 #endif
             {
-                // Primitive fallback only if FBX missing
                 CreateCylinder("IslandTopHex", parent, new Vector3(0f, -0.05f, 0.6f), new Vector3(6.8f, 0.28f, 5.8f), new Color(0.28f, 0.66f, 0.42f), 6);
                 CreateCylinder("IslandRim", parent, new Vector3(0f, -0.18f, 0.6f), new Vector3(7.1f, 0.20f, 6.1f), new Color(0.91f, 0.77f, 0.41f), 6);
             }
 
-            // 3 Blender Heroines facing camera (-Z) cleanly on the front terrace
             lobbyHeroTransforms = new Transform[3];
             lobbyHeroTransforms[0] = SpawnUnitModel("Heroine_Aurelia_Shield", "Assets/Art/Models/SM_Hero_Knight.fbx", parent,
                 new Vector3(-1.35f, 0.0f, -0.35f), 1.38f, 180f, new Color(0.92f, 0.76f, 0.34f), new Color(0.95f, 0.85f, 0.72f), 0).transform;
@@ -237,67 +755,48 @@ namespace HaremSeeker.View3D
 
         private void BuildBattleArena20Hex(Transform parent)
         {
-            // Dark sky void base ring under rift
-            CreateBox("ArenaRiftGlow", parent, new Vector3(0f, -0.02f, 0f), new Vector3(6.6f, 0.05f, 0.18f), new Color(0.30f, 0.88f, 1.0f), true);
+            CreateBox("ArenaRiftGlow", parent, new Vector3(0f, -0.02f, 0f), new Vector3(6.8f, 0.04f, 0.14f), new Color(0.30f, 0.88f, 1.0f), true);
 
-            // Exact 20-Hex layout:
-            // Enemy TOP (Z > 0): rows 2-3-2-3 from center to back
-            // Ally BOTTOM (Z < 0): rows 3-2-3-2 from center to back
-            float colStep = 1.44f;
-            float rowStep = 1.24f;
             Color enemyRim = new Color(0.92f, 0.28f, 0.34f);
+            Color enemyStone = new Color(0.28f, 0.26f, 0.35f);
             Color allyRim = new Color(0.30f, 0.88f, 1.0f);
+            Color allyStone = new Color(0.26f, 0.33f, 0.44f);
 
-            Color[] enemyElems = {
-                new Color(0.74f, 0.32f, 0.26f), new Color(0.46f, 0.32f, 0.62f),
-                new Color(0.68f, 0.48f, 0.24f), new Color(0.38f, 0.36f, 0.48f), new Color(0.78f, 0.28f, 0.32f),
-                new Color(0.42f, 0.28f, 0.56f), new Color(0.62f, 0.46f, 0.28f),
-                new Color(0.36f, 0.34f, 0.46f), new Color(0.56f, 0.26f, 0.48f), new Color(0.36f, 0.34f, 0.46f)
-            };
-
-            int[] enemyRowCounts = { 2, 3, 2, 3 };
-            int eIdx = 0;
-            for (int r = 0; r < enemyRowCounts.Length; r++)
+            var slots = new List<HexTileSlot>(20);
+            HexCoord[] enemyCoords =
             {
-                int count = enemyRowCounts[r];
-                float z = 0.90f + r * rowStep;
-                for (int c = 0; c < count; c++)
-                {
-                    float x = (c - (count - 1) * 0.5f) * colStep;
-                    CreateHexTile($"EnemyHex_R{r}_{c}", parent, new Vector3(x, 0f, z), enemyElems[eIdx % enemyElems.Length], enemyRim);
-                    eIdx++;
-                }
+                new HexCoord(1, -1), new HexCoord(1, 0),
+                new HexCoord(2, -1), new HexCoord(2, 0), new HexCoord(2, 1),
+                new HexCoord(3, -1), new HexCoord(3, 0),
+                new HexCoord(4, -1), new HexCoord(4, 0), new HexCoord(4, 1)
+            };
+            for (int i = 0; i < enemyCoords.Length; i++)
+            {
+                HexCoord c = enemyCoords[i];
+                Vector3 pos = HexCoordToLocalPos(c);
+                slots.Add(CreateHexTile($"EnemyHex_{c.X}_{c.Y}", parent, c, pos, enemyStone, enemyRim));
             }
 
-            Color[] allyElems = {
-                new Color(0.84f, 0.64f, 0.28f), new Color(0.26f, 0.64f, 0.92f), new Color(0.26f, 0.80f, 0.60f),
-                new Color(0.92f, 0.42f, 0.26f), new Color(0.84f, 0.64f, 0.28f),
-                new Color(0.26f, 0.64f, 0.92f), new Color(0.56f, 0.62f, 0.72f), new Color(0.26f, 0.80f, 0.60f),
-                new Color(0.56f, 0.62f, 0.72f), new Color(0.92f, 0.42f, 0.26f)
-            };
-
-            int[] allyRowCounts = { 3, 2, 3, 2 };
-            int aIdx = 0;
-            for (int r = 0; r < allyRowCounts.Length; r++)
+            HexCoord[] allyCoords =
             {
-                int count = allyRowCounts[r];
-                float z = -0.90f - r * rowStep;
-                for (int c = 0; c < count; c++)
-                {
-                    float x = (c - (count - 1) * 0.5f) * colStep;
-                    CreateHexTile($"AllyHex_R{r}_{c}", parent, new Vector3(x, 0f, z), allyElems[aIdx % allyElems.Length], allyRim);
-                    aIdx++;
-                }
+                new HexCoord(-1, -1), new HexCoord(-1, 0), new HexCoord(-1, 1),
+                new HexCoord(-2, -1), new HexCoord(-2, 0),
+                new HexCoord(-3, -1), new HexCoord(-3, 0), new HexCoord(-3, 1),
+                new HexCoord(-4, -1), new HexCoord(-4, 0)
+            };
+            for (int i = 0; i < allyCoords.Length; i++)
+            {
+                HexCoord c = allyCoords[i];
+                Vector3 pos = HexCoordToLocalPos(c);
+                slots.Add(CreateHexTile($"AllyHex_{c.X}_{c.Y}", parent, c, pos, allyStone, allyRim));
             }
 
-            // Resonance connectors between adjacent matching Ally tiles
-            CreateBox("ResonanceLink_1", parent, new Vector3(-0.36f, 0.14f, -1.52f), new Vector3(0.10f, 0.04f, 1.15f), new Color(0.30f, 0.88f, 1.0f), true);
-            CreateBox("ResonanceLink_2", parent, new Vector3(1.08f, 0.14f, -1.52f), new Vector3(0.10f, 0.04f, 1.15f), new Color(0.25f, 0.92f, 0.68f), true);
+            hexSlots = slots.ToArray();
 
-            // ENV_TOWER spire top-center (Blender sculpted tower, scaled cleanly so top crystal clears KNIGHT badge!)
+            // ENV_TOWER spire top-center
             GameObject tower = new GameObject("ENV_TOWER");
             tower.transform.SetParent(parent, false);
-            tower.transform.localPosition = new Vector3(0f, 0.0f, 5.55f);
+            tower.transform.localPosition = new Vector3(0f, 0f, 6.20f);
 #if UNITY_EDITOR
             GameObject towerPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_EnvTower_Spire.fbx");
             if (towerPrefab != null)
@@ -305,7 +804,7 @@ namespace HaremSeeker.View3D
                 GameObject tw = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(towerPrefab, tower.transform);
                 tw.name = "TowerCrystal";
                 tw.transform.localPosition = Vector3.zero;
-                tw.transform.localScale = Vector3.one * 0.88f;
+                tw.transform.localScale = Vector3.one * 0.96f;
                 EnsureUrpMaterials(tw);
             }
             else
@@ -316,23 +815,375 @@ namespace HaremSeeker.View3D
             }
             towerAnchor = tower.transform;
 
-            // 3 Blender Heroines facing UP (+Z)
-            battleAllyTransforms = new Transform[3];
-            battleAllyTransforms[0] = SpawnUnitModel("Ally_0_Aurelia", "Assets/Art/Models/SM_Hero_Knight.fbx", parent,
-                new Vector3(-1.44f, 0.02f, -0.90f), 1.02f, 0f, new Color(0.92f, 0.76f, 0.34f), new Color(0.95f, 0.85f, 0.72f), 0).transform;
-            battleAllyTransforms[1] = SpawnUnitModel("Ally_1_Ignis", "Assets/Art/Models/SM_Hero_FlameMage.fbx", parent,
-                new Vector3(0f, 0.02f, -2.14f), 1.04f, 0f, new Color(0.95f, 0.38f, 0.24f), new Color(0.96f, 0.86f, 0.76f), 2).transform;
-            battleAllyTransforms[2] = SpawnUnitModel("Ally_2_Sylpha", "Assets/Art/Models/SM_Hero_BladeDancer.fbx", parent,
-                new Vector3(1.44f, 0.02f, -0.90f), 1.02f, 0f, new Color(0.25f, 0.84f, 0.64f), new Color(0.95f, 0.86f, 0.78f), 1).transform;
+            // Default 3v3 Quick Match units centered cleanly on exact hex coordinates!
+            DeploymentSlot[] defAllies = BattleConfig.CreateDefaultAllySlots();
+            EnemyDeploymentSlot[] defEnemies = EnemyCatalog.CreateQuickMatchSlots();
 
-            // 3 Blender Monsters facing DOWN (-Z)
+            battleAllyTransforms = new Transform[3];
+            allyUnitSlots = new UnitRigSlot[3];
+            string[] allyPaths = {
+                "Assets/Art/Models/SM_Hero_Knight.fbx",
+                "Assets/Art/Models/SM_Hero_FlameMage.fbx",
+                "Assets/Art/Models/SM_Hero_BladeDancer.fbx"
+            };
+            Color[] allyOutfit = {
+                new Color(0.92f, 0.76f, 0.34f),
+                new Color(0.95f, 0.38f, 0.24f),
+                new Color(0.25f, 0.84f, 0.64f)
+            };
+            int[] allyWeapons = { 0, 2, 1 };
+            for (int i = 0; i < 3; i++)
+            {
+                HexCoord c = defAllies[i].Coord;
+                Vector3 pos = HexCoordToLocalPos(c) + new Vector3(0f, 0.02f, 0f);
+                GameObject go = SpawnUnitModel($"Ally_{i}_{defAllies[i].HeroId}", allyPaths[i], parent, pos, 1.18f, 0f, allyOutfit[i], new Color(0.95f, 0.85f, 0.74f), allyWeapons[i]);
+                AttachUnitCollider(go);
+                battleAllyTransforms[i] = go.transform;
+                ComputeUnitAnchorOffsets(go.transform, out Vector3 fOff, out Vector3 hOff);
+                allyUnitSlots[i] = new UnitRigSlot { unitId = defAllies[i].HeroId, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
+            }
+
             battleEnemyTransforms = new Transform[3];
-            battleEnemyTransforms[0] = SpawnMonsterModel("Enemy_0_Golem", "Assets/Art/Models/SM_Enemy_Golem.fbx", parent,
-                new Vector3(-1.44f, 0.02f, 2.14f), 1.02f, 180f, new Color(0.72f, 0.42f, 0.26f), new Color(1.0f, 0.68f, 0.24f), 0).transform;
-            battleEnemyTransforms[1] = SpawnMonsterModel("Enemy_1_ShadowKnight", "Assets/Art/Models/SM_Enemy_Knight.fbx", parent,
-                new Vector3(0f, 0.02f, 3.38f), 1.04f, 180f, new Color(0.46f, 0.32f, 0.68f), new Color(1.0f, 0.34f, 0.42f), 1).transform;
-            battleEnemyTransforms[2] = SpawnMonsterModel("Enemy_2_VoidWisp", "Assets/Art/Models/SM_Enemy_Wisp.fbx", parent,
-                new Vector3(1.44f, 0.02f, 2.14f), 1.02f, 180f, new Color(0.66f, 0.34f, 0.94f), new Color(0.94f, 0.76f, 1.0f), 2).transform;
+            enemyUnitSlots = new UnitRigSlot[3];
+            string[] enemyPaths = {
+                "Assets/Art/Models/SM_Enemy_Golem.fbx",
+                "Assets/Art/Models/SM_Enemy_Knight.fbx",
+                "Assets/Art/Models/SM_Enemy_Wisp.fbx"
+            };
+            Color[] enemyBody = {
+                new Color(0.72f, 0.42f, 0.26f),
+                new Color(0.46f, 0.32f, 0.68f),
+                new Color(0.66f, 0.34f, 0.94f)
+            };
+            Color[] enemyEye = {
+                new Color(1.0f, 0.68f, 0.24f),
+                new Color(1.0f, 0.34f, 0.42f),
+                new Color(0.94f, 0.76f, 1.0f)
+            };
+            for (int i = 0; i < 3; i++)
+            {
+                HexCoord c = defEnemies[i].Coord;
+                Vector3 pos = HexCoordToLocalPos(c) + new Vector3(0f, 0.02f, 0f);
+                GameObject go = SpawnMonsterModel($"Enemy_{i}_{defEnemies[i].EnemyId}", enemyPaths[i], parent, pos, 1.18f, 180f, enemyBody[i], enemyEye[i], i);
+                AttachUnitCollider(go);
+                battleEnemyTransforms[i] = go.transform;
+                ComputeUnitAnchorOffsets(go.transform, out Vector3 fOff, out Vector3 hOff);
+                enemyUnitSlots[i] = new UnitRigSlot { unitId = defEnemies[i].EnemyId, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
+            }
+        }
+
+        private static void AttachUnitCollider(GameObject go)
+        {
+            if (go == null) return;
+            var col = go.GetComponent<CapsuleCollider>();
+            if (col == null) col = go.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.95f, 0f);
+            col.radius = 0.62f;
+            col.height = 1.95f;
+        }
+
+        private HexTileSlot CreateHexTile(string name, Transform parent, HexCoord coord, Vector3 pos, Color topColor, Color rimColor)
+        {
+            HexTileSlot slot = new HexTileSlot
+            {
+                x = coord.X,
+                y = coord.Y,
+                defaultTopColor = topColor,
+                defaultRimColor = rimColor
+            };
+
+#if UNITY_EDITOR
+            GameObject hexPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_HexTile_Beveled.fbx");
+            if (hexPrefab != null)
+            {
+                GameObject tile = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(hexPrefab, parent);
+                tile.name = name;
+                tile.transform.localPosition = pos;
+                tile.transform.localScale = new Vector3(1.78f, 1.15f, 1.32f);
+                BoxCollider box = tile.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, 0.06f, 0f);
+                box.size = new Vector3(1.06f, 0.28f, 0.88f);
+
+                MeshRenderer[] rends = tile.GetComponentsInChildren<MeshRenderer>(true);
+                foreach (var r in rends)
+                {
+                    Material[] mats = r.sharedMaterials;
+                    Material[] next = new Material[mats.Length];
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        string mName = mats[i] != null ? mats[i].name : "";
+                        if (mName.Contains("Mat_Rim"))
+                        {
+                            next[i] = MakeMaterial(rimColor, true);
+                            slot.rimRenderer = r;
+                            slot.rimMatIndex = i;
+                        }
+                        else if (mName.Contains("Mat_Top"))
+                        {
+                            next[i] = MakeMaterial(topColor, false);
+                            slot.topRenderer = r;
+                            slot.topMatIndex = i;
+                        }
+                        else
+                        {
+                            next[i] = MakeMaterial(new Color(0.28f, 0.30f, 0.36f), false);
+                        }
+                    }
+                    r.sharedMaterials = next;
+                }
+                slot.tileTransform = tile.transform;
+                ComputeHexTopMetrics(tile.transform, out slot.topCenterLocalOffset, out slot.worldWidth);
+                return slot;
+            }
+#endif
+            GameObject ftile = new GameObject(name);
+            ftile.transform.SetParent(parent, false);
+            ftile.transform.localPosition = pos;
+            BoxCollider fb = ftile.AddComponent<BoxCollider>();
+            fb.center = new Vector3(0f, 0.06f, 0f);
+            fb.size = new Vector3(1.85f, 0.28f, 1.15f);
+
+            GameObject rim = new GameObject("Rim");
+            rim.transform.SetParent(ftile.transform, false);
+            rim.transform.localScale = new Vector3(1.48f, 0.82f, 1.12f);
+            rim.AddComponent<MeshFilter>().sharedMesh = _hexMesh;
+            slot.rimRenderer = rim.AddComponent<MeshRenderer>();
+            slot.rimRenderer.sharedMaterial = MakeMaterial(rimColor, true);
+
+            GameObject top = new GameObject("Face");
+            top.transform.SetParent(ftile.transform, false);
+            top.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            top.transform.localScale = new Vector3(1.36f, 0.85f, 1.02f);
+            top.AddComponent<MeshFilter>().sharedMesh = _hexMesh;
+            slot.topRenderer = top.AddComponent<MeshRenderer>();
+            slot.topRenderer.sharedMaterial = MakeMaterial(topColor, false);
+
+            slot.tileTransform = ftile.transform;
+            ComputeHexTopMetrics(ftile.transform, out slot.topCenterLocalOffset, out slot.worldWidth);
+            return slot;
+        }
+
+        private GameObject SpawnUnitModel(string name, string fbxPath, Transform parent, Vector3 pos, float scale, float yaw, Color outfit, Color skin, int weaponFallback)
+        {
+#if UNITY_EDITOR
+            GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (prefab != null)
+            {
+                GameObject holder = new GameObject(name);
+                holder.transform.SetParent(parent, false);
+                holder.transform.localPosition = pos;
+                holder.transform.localEulerAngles = new Vector3(0f, yaw, 0f);
+
+                GameObject go = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, holder.transform);
+                go.name = "Model";
+                go.transform.localPosition = Vector3.zero;
+                go.transform.localRotation = Quaternion.identity;
+                go.transform.localScale = Vector3.one * scale;
+                EnsureUrpMaterials(go);
+                CenterChildModelXZ(holder.transform, go.transform);
+                return holder;
+            }
+#endif
+            return BuildHeroineSilhouette(name, parent, pos, outfit, skin, weaponFallback, yaw);
+        }
+
+        private GameObject SpawnMonsterModel(string name, string fbxPath, Transform parent, Vector3 pos, float scale, float yaw, Color body, Color eye, int typeFallback)
+        {
+#if UNITY_EDITOR
+            GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            if (prefab != null)
+            {
+                GameObject holder = new GameObject(name);
+                holder.transform.SetParent(parent, false);
+                holder.transform.localPosition = pos;
+                holder.transform.localEulerAngles = new Vector3(0f, yaw, 0f);
+
+                GameObject go = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, holder.transform);
+                go.name = "Model";
+                go.transform.localPosition = Vector3.zero;
+                go.transform.localRotation = Quaternion.identity;
+                go.transform.localScale = Vector3.one * scale;
+                EnsureUrpMaterials(go);
+                CenterChildModelXZ(holder.transform, go.transform);
+                return holder;
+            }
+#endif
+            return BuildMonsterSilhouette(name, parent, pos, body, eye, typeFallback);
+        }
+
+        private static void ComputeUnitAnchorOffsets(Transform unitHolder, out Vector3 feetLocal, out Vector3 headLocal)
+        {
+            Vector3 feetW = ComputeActualFeetWorldPos(unitHolder);
+            Vector3 headW = ComputeActualHeadWorldPos(unitHolder, feetW);
+            feetLocal = unitHolder.InverseTransformPoint(feetW);
+            headLocal = unitHolder.InverseTransformPoint(headW);
+        }
+
+        private static void ComputeHexTopMetrics(Transform tileRoot, out Vector3 topCenterLocal, out float worldWidth)
+        {
+            topCenterLocal = Vector3.zero;
+            worldWidth = HexColStep;
+            MeshFilter[] mfs = tileRoot.GetComponentsInChildren<MeshFilter>(true);
+            float maxY = float.MinValue;
+            float minX = float.MaxValue, maxX = float.MinValue;
+            var allWorldVerts = new List<Vector3>();
+
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
+                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                Transform mt = mfs[i].transform;
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    Vector3 wp = mt.TransformPoint(verts[v]);
+                    allWorldVerts.Add(wp);
+                    if (wp.y > maxY) maxY = wp.y;
+                    if (wp.x < minX) minX = wp.x;
+                    if (wp.x > maxX) maxX = wp.x;
+                }
+            }
+            if (allWorldVerts.Count == 0) return;
+            worldWidth = Mathf.Max(0.5f, maxX - minX);
+
+            Vector3 sum = Vector3.zero;
+            int cnt = 0;
+            for (int i = 0; i < allWorldVerts.Count; i++)
+            {
+                if (allWorldVerts[i].y >= maxY - 0.02f)
+                {
+                    sum += allWorldVerts[i];
+                    cnt++;
+                }
+            }
+            if (cnt > 0)
+            {
+                Vector3 worldTop = sum / cnt;
+                worldTop.y = maxY;
+                topCenterLocal = tileRoot.InverseTransformPoint(worldTop);
+            }
+        }
+
+        private static Vector3 ComputeActualFeetWorldPos(Transform unitHolder)
+        {
+            MeshFilter[] mfs = unitHolder.GetComponentsInChildren<MeshFilter>(true);
+            float minY = float.MaxValue, maxY = float.MinValue;
+            var worldVerts = new List<Vector3>();
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
+                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                Transform mt = mfs[i].transform;
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    Vector3 wp = mt.TransformPoint(verts[v]);
+                    worldVerts.Add(wp);
+                    if (wp.y < minY) minY = wp.y;
+                    if (wp.y > maxY) maxY = wp.y;
+                }
+            }
+            if (worldVerts.Count == 0)
+            {
+                Renderer[] rends = unitHolder.GetComponentsInChildren<Renderer>(true);
+                if (rends == null || rends.Length == 0) return unitHolder.position;
+                Bounds b = rends[0].bounds;
+                for (int r = 1; r < rends.Length; r++) b.Encapsulate(rends[r].bounds);
+                return new Vector3(unitHolder.position.x, b.min.y, unitHolder.position.z);
+            }
+            float band = Mathf.Max(0.08f, (maxY - minY) * 0.10f);
+            float sumX = 0f, sumZ = 0f;
+            int cnt = 0;
+            for (int i = 0; i < worldVerts.Count; i++)
+            {
+                if (worldVerts[i].y <= minY + band)
+                {
+                    sumX += worldVerts[i].x;
+                    sumZ += worldVerts[i].z;
+                    cnt++;
+                }
+            }
+            if (cnt == 0) return unitHolder.position;
+            return new Vector3(sumX / cnt, minY, sumZ / cnt);
+        }
+
+        private static Vector3 ComputeActualHeadWorldPos(Transform unitHolder, Vector3 feetPos)
+        {
+            MeshFilter[] mfs = unitHolder.GetComponentsInChildren<MeshFilter>(true);
+            float maxY = feetPos.y + 1.4f;
+            bool found = false;
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
+                Vector3[] verts = mfs[i].sharedMesh.vertices;
+                Transform mt = mfs[i].transform;
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    float y = mt.TransformPoint(verts[v]).y;
+                    if (!found || y > maxY) { maxY = y; found = true; }
+                }
+            }
+            if (!found)
+            {
+                Renderer[] rends = unitHolder.GetComponentsInChildren<Renderer>(true);
+                if (rends != null && rends.Length > 0)
+                {
+                    Bounds b = rends[0].bounds;
+                    for (int r = 1; r < rends.Length; r++) b.Encapsulate(rends[r].bounds);
+                    maxY = b.max.y;
+                }
+            }
+            return new Vector3(feetPos.x, maxY, feetPos.z);
+        }
+
+        private static void CenterChildModelXZ(Transform holder, Transform child)
+        {
+            MeshFilter[] mfs = child.GetComponentsInChildren<MeshFilter>(true);
+            if (mfs != null && mfs.Length > 0)
+            {
+                float minY = float.MaxValue, maxY = float.MinValue;
+                var localVerts = new List<Vector3>();
+                for (int i = 0; i < mfs.Length; i++)
+                {
+                    if (mfs[i].sharedMesh == null || !mfs[i].sharedMesh.isReadable) continue;
+                    Vector3[] verts = mfs[i].sharedMesh.vertices;
+                    Transform mt = mfs[i].transform;
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        Vector3 lpMesh = holder.InverseTransformPoint(mt.TransformPoint(verts[v]));
+                        localVerts.Add(lpMesh);
+                        if (lpMesh.y < minY) minY = lpMesh.y;
+                        if (lpMesh.y > maxY) maxY = lpMesh.y;
+                    }
+                }
+                if (localVerts.Count > 0)
+                {
+                    float band = Mathf.Max(0.08f, (maxY - minY) * 0.10f);
+                    float sumX = 0f, sumZ = 0f;
+                    int cnt = 0;
+                    for (int i = 0; i < localVerts.Count; i++)
+                    {
+                        if (localVerts[i].y <= minY + band)
+                        {
+                            sumX += localVerts[i].x;
+                            sumZ += localVerts[i].z;
+                            cnt++;
+                        }
+                    }
+                    if (cnt > 0)
+                    {
+                        Vector3 cp = child.localPosition;
+                        child.localPosition = new Vector3(cp.x - (sumX / cnt), cp.y - minY, cp.z - (sumZ / cnt));
+                        return;
+                    }
+                }
+            }
+
+            Renderer[] rends = child.GetComponentsInChildren<Renderer>(true);
+            if (rends == null || rends.Length == 0) return;
+            Bounds combined = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++) combined.Encapsulate(rends[i].bounds);
+            Vector3 localCenter = holder.InverseTransformPoint(combined.center);
+            Vector3 lp = child.localPosition;
+            child.localPosition = new Vector3(lp.x - localCenter.x, lp.y, lp.z - localCenter.z);
         }
 
         private GameObject BuildHeroineSilhouette(string name, Transform parent, Vector3 pos, Color outfitColor, Color skinColor, int weaponType, float yaw)
@@ -342,28 +1193,23 @@ namespace HaremSeeker.View3D
             root.transform.localPosition = pos;
             root.transform.localEulerAngles = new Vector3(0f, yaw, 0f);
 
-            // Base halo ring
             CreateCylinder("UnitRing", root.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.92f, 0.03f, 0.92f), new Color(0.30f, 0.88f, 1.0f), 16, true);
-            // Skirt/cloak
             CreateCylinder("Skirt", root.transform, new Vector3(0f, 0.38f, 0f), new Vector3(0.62f, 0.38f, 0.54f), outfitColor, 8);
-            // Torso
             CreateBox("Torso", root.transform, new Vector3(0f, 0.86f, 0f), new Vector3(0.38f, 0.44f, 0.26f), outfitColor * 1.15f);
-            // Head
             CreateSphere("Head", root.transform, new Vector3(0f, 1.32f, 0f), new Vector3(0.36f, 0.38f, 0.36f), skinColor);
-            // Hair crown
             CreateSphere("Hair", root.transform, new Vector3(0f, 1.44f, -0.04f), new Vector3(0.42f, 0.32f, 0.42f), outfitColor * 0.82f);
 
-            if (weaponType == 0) // Shield Paladin
+            if (weaponType == 0)
             {
                 CreateBox("Shield", root.transform, new Vector3(-0.36f, 0.78f, 0.16f), new Vector3(0.12f, 0.72f, 0.52f), new Color(0.91f, 0.77f, 0.41f));
                 CreateBox("Sword", root.transform, new Vector3(0.34f, 0.92f, 0.18f), new Vector3(0.08f, 0.85f, 0.10f), new Color(0.88f, 0.94f, 1.0f));
             }
-            else if (weaponType == 1) // Dual Blades
+            else if (weaponType == 1)
             {
                 CreateBox("BladeL", root.transform, new Vector3(-0.34f, 0.84f, 0.18f), new Vector3(0.07f, 0.78f, 0.10f), new Color(0.68f, 1.0f, 0.92f), true);
                 CreateBox("BladeR", root.transform, new Vector3(0.34f, 0.84f, 0.18f), new Vector3(0.07f, 0.78f, 0.10f), new Color(0.68f, 1.0f, 0.92f), true);
             }
-            else // Flame Staff
+            else
             {
                 CreateCylinder("StaffPole", root.transform, new Vector3(0.34f, 0.95f, 0.12f), new Vector3(0.08f, 0.92f, 0.08f), new Color(0.58f, 0.40f, 0.18f), 8);
                 CreateSphere("FlameOrb", root.transform, new Vector3(0.34f, 1.92f, 0.12f), new Vector3(0.28f, 0.28f, 0.28f), new Color(1.0f, 0.54f, 0.18f), true);
@@ -380,138 +1226,26 @@ namespace HaremSeeker.View3D
 
             CreateCylinder("EnemyRing", root.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.95f, 0.03f, 0.95f), new Color(0.92f, 0.28f, 0.34f), 16, true);
 
-            if (type == 0) // Golem
+            if (type == 0)
             {
                 CreateBox("Body", root.transform, new Vector3(0f, 0.65f, 0f), new Vector3(0.92f, 0.95f, 0.66f), bodyColor);
                 CreateBox("ShoulderL", root.transform, new Vector3(-0.62f, 0.88f, 0f), new Vector3(0.38f, 0.42f, 0.48f), bodyColor * 0.85f);
                 CreateBox("ShoulderR", root.transform, new Vector3(0.62f, 0.88f, 0f), new Vector3(0.38f, 0.42f, 0.48f), bodyColor * 0.85f);
                 CreateSphere("CoreEye", root.transform, new Vector3(0f, 0.86f, 0.34f), new Vector3(0.24f, 0.16f, 0.16f), eyeColor, true);
             }
-            else if (type == 1) // Shadow Knight
+            else if (type == 1)
             {
                 CreateCylinder("Cloak", root.transform, new Vector3(0f, 0.68f, 0f), new Vector3(0.76f, 0.68f, 0.66f), bodyColor, 6);
                 CreateBox("Helm", root.transform, new Vector3(0f, 1.48f, 0f), new Vector3(0.46f, 0.46f, 0.46f), bodyColor * 1.15f);
                 CreateBox("Visor", root.transform, new Vector3(0f, 1.50f, 0.24f), new Vector3(0.32f, 0.10f, 0.08f), eyeColor, true);
                 CreateBox("GreatSword", root.transform, new Vector3(0.56f, 1.02f, 0.22f), new Vector3(0.14f, 1.42f, 0.12f), eyeColor, true);
             }
-            else // Void Wisp
+            else
             {
                 CreateSphere("WispCore", root.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.72f, 0.88f, 0.72f), bodyColor, true);
                 CreateSphere("WispHalo", root.transform, new Vector3(0f, 1.05f, 0.28f), new Vector3(0.24f, 0.24f, 0.18f), eyeColor, true);
             }
             return root;
-        }
-
-        private void BuildForgeAnvil(Transform parent, Vector3 pos)
-        {
-            GameObject g = new GameObject("Station_Forge");
-            g.transform.SetParent(parent, false);
-            g.transform.localPosition = pos;
-            CreateBox("AnvilBase", g.transform, new Vector3(0f, 0.22f, 0f), new Vector3(0.75f, 0.44f, 0.45f), new Color(0.28f, 0.30f, 0.36f));
-            CreateBox("AnvilTop", g.transform, new Vector3(0f, 0.56f, 0f), new Vector3(1.05f, 0.26f, 0.40f), new Color(0.48f, 0.52f, 0.58f));
-            CreateSphere("ForgeGlow", g.transform, new Vector3(0.32f, 0.78f, 0f), new Vector3(0.28f, 0.28f, 0.28f), new Color(1.0f, 0.48f, 0.18f), true);
-        }
-
-        private void BuildCrystalLectern(Transform parent, Vector3 pos)
-        {
-            GameObject g = new GameObject("Station_Lectern");
-            g.transform.SetParent(parent, false);
-            g.transform.localPosition = pos;
-            CreateCylinder("Pedestal", g.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.55f, 0.45f, 0.55f), new Color(0.84f, 0.88f, 0.94f), 6);
-            CreateCrystal("LecternCrystal", g.transform, new Vector3(0f, 1.18f, 0f), new Vector3(0.42f, 0.68f, 0.42f), new Color(0.30f, 0.88f, 1.0f));
-        }
-
-        private void BuildExpeditionTent(Transform parent, Vector3 pos)
-        {
-            GameObject g = new GameObject("Station_Tent");
-            g.transform.SetParent(parent, false);
-            g.transform.localPosition = pos;
-            CreateCylinder("TentBody", g.transform, new Vector3(0f, 0.65f, 0f), new Vector3(1.4f, 0.65f, 1.4f), new Color(0.92f, 0.86f, 0.72f), 4);
-            CreateBox("TentBanner", g.transform, new Vector3(-0.75f, 1.05f, 0f), new Vector3(0.08f, 0.95f, 0.36f), new Color(0.22f, 0.54f, 0.86f));
-        }
-
-        private void CreateHexTile(string name, Transform parent, Vector3 pos, Color topColor, Color rimColor)
-        {
-#if UNITY_EDITOR
-            GameObject hexPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/SM_HexTile_Beveled.fbx");
-            if (hexPrefab != null)
-            {
-                GameObject tile = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(hexPrefab, parent);
-                tile.name = name;
-                tile.transform.localPosition = pos;
-                tile.transform.localScale = new Vector3(1.24f, 1.15f, 1.24f);
-                Renderer[] rends = tile.GetComponentsInChildren<Renderer>(true);
-                foreach (var r in rends)
-                {
-                    Material[] mats = r.sharedMaterials;
-                    Material[] next = new Material[mats.Length];
-                    for (int i = 0; i < mats.Length; i++)
-                    {
-                        string mName = mats[i] != null ? mats[i].name : "";
-                        if (mName.Contains("Mat_Rim"))
-                            next[i] = MakeMaterial(rimColor, true);
-                        else if (mName.Contains("Mat_Top"))
-                            next[i] = MakeMaterial(topColor, false);
-                        else
-                            next[i] = MakeMaterial(new Color(0.28f, 0.30f, 0.36f), false);
-                    }
-                    r.sharedMaterials = next;
-                }
-                return;
-            }
-#endif
-            GameObject ftile = new GameObject(name);
-            ftile.transform.SetParent(parent, false);
-            ftile.transform.localPosition = pos;
-
-            GameObject rim = new GameObject("Rim");
-            rim.transform.SetParent(ftile.transform, false);
-            rim.transform.localScale = new Vector3(1.06f, 0.82f, 1.06f);
-            rim.AddComponent<MeshFilter>().sharedMesh = _hexMesh;
-            rim.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial(rimColor, true);
-
-            GameObject top = new GameObject("Face");
-            top.transform.SetParent(ftile.transform, false);
-            top.transform.localPosition = new Vector3(0f, 0.04f, 0f);
-            top.transform.localScale = new Vector3(0.96f, 0.85f, 0.96f);
-            top.AddComponent<MeshFilter>().sharedMesh = _hexMesh;
-            top.AddComponent<MeshRenderer>().sharedMaterial = MakeMaterial(topColor, false);
-        }
-
-        private GameObject SpawnUnitModel(string name, string fbxPath, Transform parent, Vector3 pos, float scale, float yaw, Color outfit, Color skin, int weaponFallback)
-        {
-#if UNITY_EDITOR
-            GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-            if (prefab != null)
-            {
-                GameObject go = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, parent);
-                go.name = name;
-                go.transform.localPosition = pos;
-                go.transform.localEulerAngles = new Vector3(0f, yaw, 0f);
-                go.transform.localScale = Vector3.one * scale;
-                EnsureUrpMaterials(go);
-                return go;
-            }
-#endif
-            return BuildHeroineSilhouette(name, parent, pos, outfit, skin, weaponFallback, yaw);
-        }
-
-        private GameObject SpawnMonsterModel(string name, string fbxPath, Transform parent, Vector3 pos, float scale, float yaw, Color body, Color eye, int typeFallback)
-        {
-#if UNITY_EDITOR
-            GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
-            if (prefab != null)
-            {
-                GameObject go = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, parent);
-                go.name = name;
-                go.transform.localPosition = pos;
-                go.transform.localEulerAngles = new Vector3(0f, yaw, 0f);
-                go.transform.localScale = Vector3.one * scale;
-                EnsureUrpMaterials(go);
-                return go;
-            }
-#endif
-            return BuildMonsterSilhouette(name, parent, pos, body, eye, typeFallback);
         }
 
         private void EnsureUrpMaterials(GameObject root)
@@ -636,7 +1370,6 @@ namespace HaremSeeker.View3D
             List<Vector3> verts = new List<Vector3>();
             List<int> tris = new List<int>();
 
-            // Top cap center
             verts.Add(new Vector3(0f, halfH, 0f));
             for (int i = 0; i < sides; i++)
             {
@@ -651,7 +1384,6 @@ namespace HaremSeeker.View3D
                 tris.Add(1 + i);
             }
 
-            // Bottom cap center
             int botCenter = verts.Count;
             verts.Add(new Vector3(0f, -halfH, 0f));
             for (int i = 0; i < sides; i++)
@@ -667,7 +1399,6 @@ namespace HaremSeeker.View3D
                 tris.Add(botCenter + 1 + next);
             }
 
-            // Side quads
             for (int i = 0; i < sides; i++)
             {
                 int next = (i + 1) % sides;

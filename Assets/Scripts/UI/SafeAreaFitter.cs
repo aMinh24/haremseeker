@@ -39,12 +39,32 @@ namespace HaremSeeker.UI
             if (Screen.width <= 0 || Screen.height <= 0)
                 return;
 
-            Vector2 anchorMin = safe.position;
-            Vector2 anchorMax = safe.position + safe.size;
-            anchorMin.x /= Screen.width;
-            anchorMin.y /= Screen.height;
-            anchorMax.x /= Screen.width;
-            anchorMax.y /= Screen.height;
+            // Guard against stale Device Simulator / Editor GameView safeArea metrics outside the active Screen bounds
+            bool invalidBounds = safe.width <= 0f || safe.height <= 0f
+                || safe.x < -1f || safe.y < -1f
+                || safe.xMax > Screen.width + 1f || safe.yMax > Screen.height + 1f;
+
+            Vector2 anchorMin;
+            Vector2 anchorMax;
+            if (invalidBounds)
+            {
+                anchorMin = Vector2.zero;
+                anchorMax = Vector2.one;
+            }
+            else
+            {
+                anchorMin = safe.position;
+                anchorMax = safe.position + safe.size;
+                anchorMin.x = Mathf.Clamp01(anchorMin.x / Screen.width);
+                anchorMin.y = Mathf.Clamp01(anchorMin.y / Screen.height);
+                anchorMax.x = Mathf.Clamp01(anchorMax.x / Screen.width);
+                anchorMax.y = Mathf.Clamp01(anchorMax.y / Screen.height);
+                if (anchorMax.x - anchorMin.x < 0.25f || anchorMax.y - anchorMin.y < 0.25f)
+                {
+                    anchorMin = Vector2.zero;
+                    anchorMax = Vector2.one;
+                }
+            }
 
             _rt.anchorMin = anchorMin;
             _rt.anchorMax = anchorMax;

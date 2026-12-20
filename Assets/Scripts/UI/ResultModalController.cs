@@ -1,3 +1,4 @@
+using Game.Core;
 using UnityEngine;
 
 namespace HaremSeeker.UI
@@ -47,14 +48,36 @@ namespace HaremSeeker.UI
 
         public void Open(bool victory, int turns, int rewards, int cardsPlayed)
         {
+            OpenOutcome(victory ? BattleOutcome.Victory : BattleOutcome.Defeat, turns, cardsPlayed,
+                $"Turns Elapsed: {turns}\nDual-Cards Played: {cardsPlayed}\nRewards Earned: +{rewards} Sky Shards");
+        }
+
+        public void OpenOutcome(BattleOutcome outcome, int turns, int cardsPlayed, string detailSummary)
+        {
             if (bannerText != null)
             {
-                bannerText.text = victory ? "VICTORY" : "DEFEAT";
-                bannerText.color = victory ? UIPalette.GoldLight : UIPalette.DangerSoft;
+                switch (outcome)
+                {
+                    case BattleOutcome.Victory:
+                        bannerText.text = "VICTORY";
+                        bannerText.color = UIPalette.GoldLight;
+                        break;
+                    case BattleOutcome.Draw:
+                        bannerText.text = "DRAW";
+                        bannerText.color = UIPalette.CyanLight;
+                        break;
+                    default:
+                        bannerText.text = "DEFEAT";
+                        bannerText.color = UIPalette.DangerSoft;
+                        break;
+                }
             }
+            if (continueButton != null) continueButton.gameObject.SetActive(outcome == BattleOutcome.Victory);
             if (statsText != null)
             {
-                statsText.text = $"Turns Elapsed: {turns}\nDual-Cards Played: {cardsPlayed}\nRewards Earned: +{rewards} Sky Shards";
+                statsText.text = string.IsNullOrEmpty(detailSummary)
+                    ? $"Turns Elapsed: {turns}\nDual-Cards Played: {cardsPlayed}"
+                    : detailSummary;
             }
             UITweenHelper.PopInModal(canvasGroup, cardBox, 0.28f);
         }

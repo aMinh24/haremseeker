@@ -62,21 +62,67 @@ namespace HaremSeeker.EditorTools
             {
                 string path = AssetDatabase.GUIDToAssetPath(guids[i]);
                 if (!path.EndsWith(".png")) continue;
+                var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+
+                bool needsSave = false;
                 if (path.EndsWith("bg_battle_sky_v01.png"))
                 {
-                    var ti = AssetImporter.GetAtPath(path) as TextureImporter;
-                    if (ti != null && (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single || ti.wrapMode != TextureWrapMode.Clamp))
+                    if (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single || ti.wrapMode != TextureWrapMode.Clamp)
                     {
                         ti.textureType = TextureImporterType.Sprite;
                         ti.spriteImportMode = SpriteImportMode.Single;
                         ti.wrapMode = TextureWrapMode.Clamp;
                         ti.maxTextureSize = 2048;
                         ti.mipmapEnabled = false;
-                        ti.SaveAndReimport();
-                        continue;
+                        needsSave = true;
                     }
                 }
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                else if (path.Contains("/Cards/UH/") || path.Contains("/Cards/TH/") ||
+                         path.EndsWith("hud_hp_fill_ally.png") || path.EndsWith("hud_hp_fill_enemy.png") ||
+                         path.EndsWith("btn_end_turn_hex_normal.png") || path.EndsWith("btn_end_turn_hex_pressed.png") || path.EndsWith("btn_end_turn_hex_disabled.png") ||
+                         path.EndsWith("orb_energy_bg.png") || path.EndsWith("drop_card_cost.png") || path.EndsWith("badge_block_shield.png"))
+                {
+                    if (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single || ti.wrapMode != TextureWrapMode.Clamp || ti.mipmapEnabled)
+                    {
+                        ti.textureType = TextureImporterType.Sprite;
+                        ti.spriteImportMode = SpriteImportMode.Single;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.mipmapEnabled = false;
+                        ti.maxTextureSize = 1024;
+                        needsSave = true;
+                    }
+                }
+                else if (path.EndsWith("hud_hp_frame_ally.png") || path.EndsWith("hud_hp_frame_enemy.png"))
+                {
+                    Vector4 targetBorder = new Vector4(72f, 26f, 72f, 26f);
+                    if (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single || ti.spriteBorder != targetBorder || ti.wrapMode != TextureWrapMode.Clamp)
+                    {
+                        ti.textureType = TextureImporterType.Sprite;
+                        ti.spriteImportMode = SpriteImportMode.Single;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.mipmapEnabled = false;
+                        ti.spriteBorder = targetBorder;
+                        ti.maxTextureSize = 1024;
+                        needsSave = true;
+                    }
+                }
+                else if (path.EndsWith("pill_intent_bg.png"))
+                {
+                    Vector4 targetBorder = new Vector4(64f, 24f, 64f, 24f);
+                    if (ti.textureType != TextureImporterType.Sprite || ti.spriteImportMode != SpriteImportMode.Single || ti.spriteBorder != targetBorder || ti.wrapMode != TextureWrapMode.Clamp)
+                    {
+                        ti.textureType = TextureImporterType.Sprite;
+                        ti.spriteImportMode = SpriteImportMode.Single;
+                        ti.wrapMode = TextureWrapMode.Clamp;
+                        ti.mipmapEnabled = false;
+                        ti.spriteBorder = targetBorder;
+                        ti.maxTextureSize = 1024;
+                        needsSave = true;
+                    }
+                }
+
+                if (needsSave) ti.SaveAndReimport();
             }
             AssetDatabase.Refresh();
         }
@@ -136,57 +182,81 @@ namespace HaremSeeker.EditorTools
             glow.pixelsPerUnitMultiplier = 2.4f;
             glow.gameObject.SetActive(false);
 
-            // Simple mode keeps ornate painterly top stars & exact horizontal divider at y=0.386 crisp!
+            // Ornate painterly star frame
             var frame = CreateImg("Frame", root.transform, S("card_frame_2star"), Color.white, false, false);
             Stretch(frame.rectTransform, 0, 0, 0, 0);
 
-            // Energy orb top-left
-            var orb = CreateImg("EnergyOrb", root.transform, S("ico_energy"), Color.white, false);
-            SetRect(orb.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(22, -26), new Vector2(54, 54));
-            var energyTxt = CreateTMP("EnergyText", orb.transform, "1", 24, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            energyTxt.outlineWidth = 0.25f;
+            // ART-04 full-bleed Unit Half illustration inside upper window (cleanly inset inside frame border & above divider)
+            var uhMaskGo = new GameObject("UhArtMask", typeof(RectTransform), typeof(UnityEngine.UI.RectMask2D));
+            uhMaskGo.transform.SetParent(root.transform, false);
+            SetAnchorBand((RectTransform)uhMaskGo.transform, 0.085f, 0.418f, 0.915f, 0.875f);
+            var uhIcon = CreateImg("UhIcon", uhMaskGo.transform, S("uh_01") ?? S("ico_uh_01"), Color.white, false);
+            Stretch(uhIcon.rectTransform, 0, 0, 0, 0);
+            var uhFitter = uhIcon.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            uhFitter.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.EnvelopeParent;
+            uhFitter.aspectRatio = 1.5f;
+
+            // ART-04 full-bleed Terrain Half illustration inside lower window
+            var thMaskGo = new GameObject("ThArtMask", typeof(RectTransform), typeof(UnityEngine.UI.RectMask2D));
+            thMaskGo.transform.SetParent(root.transform, false);
+            SetAnchorBand((RectTransform)thMaskGo.transform, 0.085f, 0.068f, 0.915f, 0.348f);
+            var thIcon = CreateImg("ThIcon", thMaskGo.transform, S("th_01") ?? S("ico_hex_earth"), Color.white, false);
+            Stretch(thIcon.rectTransform, 0, 0, 0, 0);
+            var thFitter = thIcon.gameObject.AddComponent<UnityEngine.UI.AspectRatioFitter>();
+            thFitter.aspectMode = UnityEngine.UI.AspectRatioFitter.AspectMode.EnvelopeParent;
+            thFitter.aspectRatio = 1.5f;
+
+            // Sleek dark title band along top edge of upper bay so title reads clean
+            var titleScrim = CreateImg("TitleScrim", uhMaskGo.transform, null, new Color(0.03f, 0.07f, 0.14f, 0.72f), false);
+            SetAnchorBand(titleScrim.rectTransform, 0f, 0.775f, 1f, 1f);
+
+            var title = CreateTMP("TitleText", root.transform, "Card Title", 15, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            SetAnchorBand(title.rectTransform, 0.25f, 0.785f, 0.81f, 0.868f);
+            title.outlineWidth = 0.24f;
+            title.outlineColor = new Color32(4, 10, 22, 255);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 9;
+            title.fontSizeMax = 15;
+            title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+
+            // Optional detail labels (shown in UI-05 Inspector & tap detail modal; hidden on compact hand cards!)
+            var uhLabel = CreateTMP("UhLabel", root.transform, "Guard", 14, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            SetAnchorBand(uhLabel.rectTransform, 0.10f, 0.495f, 0.90f, 0.565f);
+            uhLabel.outlineWidth = 0.22f; uhLabel.outlineColor = new Color32(4, 10, 22, 255);
+            uhLabel.enableAutoSizing = true; uhLabel.fontSizeMin = 10; uhLabel.fontSizeMax = 15;
+            var uhDesc = CreateTMP("UhDesc", root.transform, "+10 Block", 12, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            SetAnchorBand(uhDesc.rectTransform, 0.10f, 0.425f, 0.90f, 0.495f);
+            uhDesc.outlineWidth = 0.22f; uhDesc.outlineColor = new Color32(4, 10, 22, 255);
+            uhDesc.enableAutoSizing = true; uhDesc.fontSizeMin = 9; uhDesc.fontSizeMax = 13;
+            uhDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
+
+            var thLabel = CreateTMP("ThLabel", root.transform, "Earth Hex", 13, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            SetAnchorBand(thLabel.rectTransform, 0.10f, 0.135f, 0.90f, 0.195f);
+            thLabel.outlineWidth = 0.22f; thLabel.outlineColor = new Color32(4, 10, 22, 255);
+            thLabel.enableAutoSizing = true; thLabel.fontSizeMin = 10; thLabel.fontSizeMax = 14;
+            var thDesc = CreateTMP("ThDesc", root.transform, "Set Earth tile", 11, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            SetAnchorBand(thDesc.rectTransform, 0.10f, 0.072f, 0.90f, 0.135f);
+            thDesc.outlineWidth = 0.22f; thDesc.outlineColor = new Color32(4, 10, 22, 255);
+            thDesc.enableAutoSizing = true; thDesc.fontSizeMin = 9; thDesc.fontSizeMax = 12;
+            thDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
+
+            // ART-05 Energy cost teardrop top-left
+            var orb = CreateImg("EnergyOrb", root.transform, S("drop_card_cost") ?? S("ico_energy"), Color.white, false);
+            orb.preserveAspect = true;
+            SetRect(orb.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(20, -28), new Vector2(54, 66));
+            var energyTxt = CreateTMP("EnergyText", orb.transform, "1", 26, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            energyTxt.outlineWidth = 0.28f;
             energyTxt.outlineColor = new Color32(6, 18, 38, 255);
-            Stretch(energyTxt.rectTransform, 0, 0, 0, 0);
+            SetRect(energyTxt.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -4), Vector2.zero);
 
             // Element gem top-right
             var elem = CreateImg("ElementGem", root.transform, S("ico_elem_water"), Color.white, false);
-            SetRect(elem.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-22, -26), new Vector2(44, 44));
-
-            // Title bar (cleanly inside upper dark slot below top stars)
-            var title = CreateTMP("TitleText", root.transform, "Card Title", 17, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetAnchorBand(title.rectTransform, 0.09f, 0.775f, 0.91f, 0.865f);
-            title.enableAutoSizing = true;
-            title.fontSizeMin = 10;
-            title.fontSizeMax = 17;
-            title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-
-            // Unit Half (upper slot y=0.43..0.77 — centered above measured divider at y=0.386!)
-            var uhIcon = CreateImg("UhIcon", root.transform, S("ico_uh_01"), Color.white, false);
-            SetAnchorBand(uhIcon.rectTransform, 0.24f, 0.565f, 0.76f, 0.775f);
-            uhIcon.preserveAspect = true;
-            var uhLabel = CreateTMP("UhLabel", root.transform, "Guard", 14, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetAnchorBand(uhLabel.rectTransform, 0.09f, 0.495f, 0.91f, 0.565f);
-            uhLabel.enableAutoSizing = true; uhLabel.fontSizeMin = 9; uhLabel.fontSizeMax = 15;
-            var uhDesc = CreateTMP("UhDesc", root.transform, "+10 Block", 11, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
-            SetAnchorBand(uhDesc.rectTransform, 0.10f, 0.425f, 0.90f, 0.495f);
-            uhDesc.enableAutoSizing = true; uhDesc.fontSizeMin = 8; uhDesc.fontSizeMax = 12;
-            uhDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
-
-            // Terrain Half (lower slot y=0.07..0.355 — centered below measured divider at y=0.386!)
-            var thIcon = CreateImg("ThIcon", root.transform, S("ico_hex_earth"), Color.white, false);
-            SetAnchorBand(thIcon.rectTransform, 0.26f, 0.185f, 0.74f, 0.355f);
-            thIcon.preserveAspect = true;
-            var thLabel = CreateTMP("ThLabel", root.transform, "Earth Hex", 13, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetAnchorBand(thLabel.rectTransform, 0.09f, 0.125f, 0.91f, 0.185f);
-            thLabel.enableAutoSizing = true; thLabel.fontSizeMin = 9; thLabel.fontSizeMax = 14;
-            var thDesc = CreateTMP("ThDesc", root.transform, "Set Earth tile", 10, UIPalette.Muted, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
-            SetAnchorBand(thDesc.rectTransform, 0.10f, 0.065f, 0.90f, 0.125f);
-            thDesc.enableAutoSizing = true; thDesc.fontSizeMin = 7; thDesc.fontSizeMax = 11;
-            thDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            elem.preserveAspect = true;
+            SetRect(elem.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(-20, -24), new Vector2(40, 40));
 
             var view = root.GetComponent<DualCardView>();
             view.WireRefs(rt, root.GetComponent<CanvasGroup>(), btn, glow, frame, orb, energyTxt, elem, title,
-                uhIcon, uhLabel, uhDesc, thIcon, thLabel, thDesc);
+                uhIcon, uhLabel, uhDesc, thIcon, thLabel, thDesc, titleScrim);
 
             FitAllSlicedImages(root.transform, new Vector2(210, 310));
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, CardPrefabPath);
@@ -955,141 +1025,383 @@ namespace HaremSeeker.EditorTools
         {
             var root = CreateScreenRoot("UI08_Battle", parent, out var cg);
 
-            // Top Battle Status Bar
+            // Top Battle Status Bar (panel_top_bar 9-slice, crisp hierarchy)
             var topBar = CreateImg("BattleTopBar", root, S("panel_top_bar"), Color.white, false, true);
-            SetRect(topBar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(-28, 108));
+            topBar.pixelsPerUnitMultiplier = 1.0f;
+            SetRect(topBar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(-16, 102));
 
-            var turnPill = CreateTMP("TurnPill", topBar.transform, "TURN 1  •  PLAYER", 24, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(turnPill.rectTransform, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(28, 16), new Vector2(0, 36));
-            var towerTxt = CreateTMP("TowerCountdown", topBar.transform, "TOWER: 3", 20, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(towerTxt.rectTransform, new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 0.5f), new Vector2(28, -20), new Vector2(0, 30));
+            var turnPill = CreateTMP("TurnPill", topBar.transform, "TURN 1  •  PLAYER", 23, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(turnPill.rectTransform, new Vector2(0, 0.5f), new Vector2(0.52f, 0.5f), new Vector2(0, 0.5f), new Vector2(38, 16), new Vector2(0, 34));
+            var towerTxt = CreateTMP("TowerCountdown", topBar.transform, "TOWER: 3", 19, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(towerTxt.rectTransform, new Vector2(0, 0.5f), new Vector2(0.52f, 0.5f), new Vector2(0, 0.5f), new Vector2(38, -18), new Vector2(0, 28));
 
             var spdBtn = CreateStyledButton("SpeedButton", topBar.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "x1", 19, UIPalette.GoldLight, true);
-            SetRect((RectTransform)spdBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-318, 0), new Vector2(92, 58));
+            SetRect((RectTransform)spdBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-316, 0), new Vector2(88, 56));
             var spdLbl = spdBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
 
             var csBtn = CreateStyledButton("CutsceneButton", topBar.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "FX ON", 17, UIPalette.CyanLight, true);
-            SetRect((RectTransform)csBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-186, 0), new Vector2(124, 58));
+            SetRect((RectTransform)csBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-190, 0), new Vector2(118, 56));
             var csLbl = csBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
 
             var perfBtn = CreateIconCircle("PerfButton", topBar.transform, S("ico_perf"));
-            SetRect((RectTransform)perfBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-102, 0), new Vector2(68, 68));
+            SetRect((RectTransform)perfBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-106, 0), new Vector2(64, 64));
             var setBtn = CreateIconCircle("SettingsButton", topBar.transform, S("ico_settings"));
-            SetRect((RectTransform)setBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-20, 0), new Vector2(68, 68));
+            SetRect((RectTransform)setBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-26, 0), new Vector2(64, 64));
 
-            // Enemy Intent + HP Badges (clean horizontal lane above 3D arena enemies)
+            // Compact Floating Enemy Intent + ART-05 HP Bars (projected above each Enemy head in LateUpdate!)
             var eRoots = new GameObject[3];
+            var eRects = new RectTransform[3];
+            var eHighs = new UnityEngine.UI.Image[3];
             var eFills = new UnityEngine.UI.Image[3];
             var eHpTxts = new TMPro.TextMeshProUGUI[3];
             var eIntTxts = new TMPro.TextMeshProUGUI[3];
             var eIntIcons = new UnityEngine.UI.Image[3];
+            var eBlkRoots = new GameObject[3];
+            var eBlkTxts = new TMPro.TextMeshProUGUI[3];
+            var eStatTxts = new TMPro.TextMeshProUGUI[3];
             string[] eNames = { "GOLEM", "KNIGHT", "WISP" };
             for (int i = 0; i < 3; i++)
             {
-                float x = (i - 1) * 298f;
-                var box = CreateImg($"EnemyBadge_{i}", root, S("panel_navy_gold_frame"), Color.white, false, true);
-                SetRect(box.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -142), new Vector2(276, 92));
-                var intIco = CreateImg("IntentIcon", box.transform, S("ico_intent_atk"), Color.white, false);
-                SetRect(intIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 14), new Vector2(40, 40));
-                var intTxt = CreateTMP("IntentTxt", box.transform, "ATK 11", 18, UIPalette.DangerSoft, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-                SetRect(intTxt.rectTransform, new Vector2(0, 0.5f), new Vector2(0.6f, 0.5f), new Vector2(0, 0.5f), new Vector2(62, 16), new Vector2(0, 28));
-                var nameTxt = CreateTMP("NameTxt", box.transform, eNames[i], 15, UIPalette.Muted, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
-                SetRect(nameTxt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-16, 16), new Vector2(0, 24));
-                var hpBg = CreateImg("HpBg", box.transform, S("bar_track_slim") ?? S("bar_bg"), Color.white, false, true);
-                SetRect(hpBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 12), new Vector2(-28, 24));
-                var hpFill = CreateImg("HpFill", hpBg.transform, S("bar_fill_enemy"), Color.white, false);
+                var container = new GameObject($"EnemyBadge_{i}", typeof(RectTransform));
+                container.transform.SetParent(root, false);
+                var cRt = (RectTransform)container.transform;
+                SetRect(cRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 260f, 520f), new Vector2(198, 84));
+
+                var hi = CreateImg("Highlight", container.transform, S("selection_glow_cyan"), new Color(0.32f, 0.94f, 1f, 0.85f), false, true);
+                Stretch(hi.rectTransform, -8, -8, -8, -8);
+                hi.pixelsPerUnitMultiplier = 2.4f;
+                hi.gameObject.SetActive(false);
+
+                // Intent pill on top
+                var intentPill = CreateImg("IntentPill", container.transform, S("pill_intent_bg"), Color.white, false, true);
+                intentPill.pixelsPerUnitMultiplier = 1.9f;
+                SetRect(intentPill.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(168, 38));
+                var intIco = CreateImg("IntentIcon", intentPill.transform, S("ico_intent_atk"), Color.white, false);
+                intIco.preserveAspect = true;
+                SetRect(intIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(22, 0), new Vector2(24, 24));
+                var intTxt = CreateTMP("IntentTxt", intentPill.transform, "ATK 8", 16, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                intTxt.outlineWidth = 0.24f; intTxt.outlineColor = new Color32(4, 10, 22, 255);
+                SetRect(intTxt.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0.5f, 0.5f), new Vector2(10, 0), new Vector2(-40, 0));
+
+                // ART-05 HP Frame Backplate -> Dark Inner Backing -> Rich HpFill -> Center High-Contrast Strip -> TMP -> BlockShield
+                var hpFrame = CreateImg("HpFrame", container.transform, S("hud_hp_frame_enemy"), Color.white, false, true);
+                hpFrame.pixelsPerUnitMultiplier = 2.0f;
+                SetRect(hpFrame.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(200, 42));
+                var hpInnerBg = CreateImg("HpInnerBg", hpFrame.transform, null, new Color(0.02f, 0.04f, 0.09f, 0.94f), false);
+                Stretch(hpInnerBg.rectTransform, 30, 9, 30, 9);
+                var hpFill = CreateImg("HpFill", hpFrame.transform, S("hud_hp_fill_enemy"), new Color(0.84f, 0.26f, 0.28f, 1f), false);
                 hpFill.type = UnityEngine.UI.Image.Type.Filled;
                 hpFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
                 hpFill.fillAmount = 1f;
-                Stretch(hpFill.rectTransform, 4, 4, 4, 4);
-                var hpTxt = CreateTMP("HpTxt", hpBg.transform, "68/68", 14, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-                Stretch(hpTxt.rectTransform, 0, 0, 0, 0);
+                Stretch(hpFill.rectTransform, 32, 11, 32, 11);
+                var hpReadStrip = CreateImg("HpReadStrip", hpFrame.transform, S("pill_status_dark"), new Color(0.02f, 0.05f, 0.11f, 0.78f), false, true);
+                SetRect(hpReadStrip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(104, 24));
+                var hpTxt = CreateTMP("HpTxt", hpFrame.transform, "68/68", 19, new Color(1f, 0.99f, 0.96f, 1f), TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                hpTxt.outlineWidth = 0.34f; hpTxt.outlineColor = new Color32(4, 10, 22, 255);
+                hpTxt.enableAutoSizing = true; hpTxt.fontSizeMin = 14; hpTxt.fontSizeMax = 19;
+                hpTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                Stretch(hpTxt.rectTransform, 34, 2, 30, 2);
 
-                eRoots[i] = box.gameObject;
+                // Block Shield Badge
+                var blkShield = CreateImg("BlockShield", hpFrame.transform, S("badge_block_shield"), Color.white, false);
+                blkShield.preserveAspect = true;
+                SetRect(blkShield.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(2, 0), new Vector2(36, 36));
+                var blkTxt = CreateTMP("BlockTxt", blkShield.transform, "0", 15, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                blkTxt.outlineWidth = 0.28f; blkTxt.outlineColor = new Color32(4, 10, 22, 255);
+                Stretch(blkTxt.rectTransform, 0, 0, 0, 0);
+                blkShield.gameObject.SetActive(false);
+
+                var statTxt = CreateTMP("StatusTxt", container.transform, "", 13, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                statTxt.outlineWidth = 0.24f; statTxt.outlineColor = new Color32(4, 10, 22, 255);
+                SetRect(statTxt.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, -18), new Vector2(0, 22));
+
+                eRoots[i] = container;
+                eRects[i] = cRt;
+                eHighs[i] = hi;
                 eFills[i] = hpFill;
                 eHpTxts[i] = hpTxt;
                 eIntTxts[i] = intTxt;
                 eIntIcons[i] = intIco;
+                eBlkRoots[i] = blkShield.gameObject;
+                eBlkTxts[i] = blkTxt;
+                eStatTxts[i] = statTxt;
             }
 
-            // Ally HP / Block Badges (tight clean lane right above BottomBattleDock — ZERO overlap on 3D heads!)
+            // Compact Floating Ally ART-05 HP + Block Bars (projected neatly under each Hero hex in LateUpdate!)
+            var aRects = new RectTransform[3];
+            var aBtns = new UnityEngine.UI.Button[3];
+            var aHighs = new UnityEngine.UI.Image[3];
             var aHpFills = new UnityEngine.UI.Image[3];
-            var aBlkFills = new UnityEngine.UI.Image[3];
+            var aHpTxts = new TMPro.TextMeshProUGUI[3];
+            var aBlkRoots = new GameObject[3];
+            var aBlkTxts = new TMPro.TextMeshProUGUI[3];
             var aStatTxts = new TMPro.TextMeshProUGUI[3];
             string[] aNames = { "AURELIA", "IGNIS", "SYLPHA" };
             for (int i = 0; i < 3; i++)
             {
-                float x = (i - 1) * 304f;
-                var box = CreateImg($"AllyBadge_{i}", root, S("panel_navy_gold_frame"), Color.white, false, true);
-                SetRect(box.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x, 386), new Vector2(284, 78));
-                var nm = CreateTMP("AllyName", box.transform, aNames[i], 15, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-                SetRect(nm.rectTransform, new Vector2(0, 1), new Vector2(0.45f, 1), new Vector2(0, 1), new Vector2(16, -8), new Vector2(0, 22));
-                var st = CreateTMP("AllyStat", box.transform, "140 HP | 8 B", 14, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
-                SetRect(st.rectTransform, new Vector2(0.38f, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -8), new Vector2(0, 22));
-                var hpBg = CreateImg("HpBg", box.transform, S("bar_track_slim") ?? S("bar_bg"), Color.white, false, true);
-                SetRect(hpBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 24), new Vector2(-28, 16));
-                var hpF = CreateImg("HpFill", hpBg.transform, S("bar_fill_hp"), Color.white, false);
-                hpF.type = UnityEngine.UI.Image.Type.Filled; hpF.fillAmount = 1f;
-                Stretch(hpF.rectTransform, 4, 3, 4, 3);
-                var blkBg = CreateImg("BlkBg", box.transform, S("bar_track_slim") ?? S("bar_bg"), Color.white, false, true);
-                SetRect(blkBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 9), new Vector2(-28, 11));
-                var blkF = CreateImg("BlkFill", blkBg.transform, S("bar_fill_block"), Color.white, false);
-                blkF.type = UnityEngine.UI.Image.Type.Filled; blkF.fillAmount = 0.25f;
-                Stretch(blkF.rectTransform, 3, 2, 3, 2);
-                aHpFills[i] = hpF; aBlkFills[i] = blkF; aStatTxts[i] = st;
+                var container = new GameObject($"AllyBadge_{i}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+                container.transform.SetParent(root, false);
+                var cRt = (RectTransform)container.transform;
+                SetRect(cRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 260f, -450f), new Vector2(198, 44));
+                var hit = container.GetComponent<UnityEngine.UI.Image>();
+                hit.color = new Color(1, 1, 1, 0.004f);
+                hit.raycastTarget = true;
+
+                var hi = CreateImg("Highlight", container.transform, S("selection_glow_cyan"), new Color(0.32f, 0.94f, 1f, 0.85f), false, true);
+                Stretch(hi.rectTransform, -8, -6, -8, -6);
+                hi.pixelsPerUnitMultiplier = 2.4f;
+                hi.gameObject.SetActive(false);
+
+                var hpFrame = CreateImg("HpFrame", container.transform, S("hud_hp_frame_ally"), Color.white, false, true);
+                hpFrame.pixelsPerUnitMultiplier = 2.0f;
+                SetRect(hpFrame.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(200, 42));
+                var hpInnerBg = CreateImg("HpInnerBg", hpFrame.transform, null, new Color(0.02f, 0.04f, 0.09f, 0.94f), false);
+                Stretch(hpInnerBg.rectTransform, 30, 9, 30, 9);
+                var hpF = CreateImg("HpFill", hpFrame.transform, S("hud_hp_fill_ally"), new Color(0.28f, 0.72f, 0.44f, 1f), false);
+                hpF.type = UnityEngine.UI.Image.Type.Filled;
+                hpF.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+                hpF.fillAmount = 1f;
+                Stretch(hpF.rectTransform, 32, 11, 32, 11);
+                var hpReadStrip = CreateImg("HpReadStrip", hpFrame.transform, S("pill_status_dark"), new Color(0.02f, 0.05f, 0.11f, 0.78f), false, true);
+                SetRect(hpReadStrip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(104, 24));
+                var hpTxt = CreateTMP("HpTxt", hpFrame.transform, "140/140", 19, new Color(1f, 0.99f, 0.96f, 1f), TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                hpTxt.outlineWidth = 0.34f; hpTxt.outlineColor = new Color32(4, 10, 22, 255);
+                hpTxt.enableAutoSizing = true; hpTxt.fontSizeMin = 14; hpTxt.fontSizeMax = 19;
+                hpTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                Stretch(hpTxt.rectTransform, 34, 2, 30, 2);
+
+                var blkShield = CreateImg("BlockShield", hpFrame.transform, S("badge_block_shield"), Color.white, false);
+                blkShield.preserveAspect = true;
+                SetRect(blkShield.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(2, 0), new Vector2(36, 36));
+                var blkTxt = CreateTMP("BlockTxt", blkShield.transform, "8", 15, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                blkTxt.outlineWidth = 0.28f; blkTxt.outlineColor = new Color32(4, 10, 22, 255);
+                Stretch(blkTxt.rectTransform, 0, 0, 0, 0);
+
+                var st = CreateTMP("AllyStat", container.transform, "", 13, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                st.outlineWidth = 0.24f; st.outlineColor = new Color32(4, 10, 22, 255);
+                SetRect(st.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, -18), new Vector2(0, 22));
+
+                aRects[i] = cRt;
+                aBtns[i] = container.GetComponent<UnityEngine.UI.Button>();
+                aHighs[i] = hi;
+                aHpFills[i] = hpF;
+                aHpTxts[i] = hpTxt;
+                aBlkRoots[i] = blkShield.gameObject;
+                aBlkTxts[i] = blkTxt;
+                aStatTxts[i] = st;
             }
 
-            // Combat Log Pill (sleek pill_status_dark!)
-            var logPill = CreateImg("LogPill", root, S("pill_status_dark"), Color.white, false, true);
-            SetRect(logPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 472), new Vector2(780, 46));
-            var logTxt = CreateTMP("CombatLog", logPill.transform, "PLAYER TURN  •  Tap a Dual-Card to cast!", 19, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            Stretch(logTxt.rectTransform, 32, 2, 32, 2);
+            // Transient Toast Log (hidden by default so Concept 05 sky stays 100% uncluttered!)
+            var logPill = CreateImg("LogPill", root, S("pill_status_dark"), new Color(0.08f, 0.14f, 0.26f, 0.90f), false, true);
+            SetRect(logPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 326), new Vector2(680, 42));
+            var logGrp = logPill.gameObject.AddComponent<CanvasGroup>();
+            logGrp.alpha = 0f;
+            var logTxt = CreateTMP("CombatLog", logPill.transform, "", 18, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            logTxt.enableAutoSizing = true; logTxt.fontSizeMin = 13; logTxt.fontSizeMax = 19;
+            Stretch(logTxt.rectTransform, 24, 2, 24, 2);
+            logPill.gameObject.SetActive(false);
 
-            // Bottom Thumb Zone Deck/Hand Tray (compact 372px height, mathematically separated 3 columns!)
-            var handDock = CreateImg("BottomBattleDock", root, S("panel_bottom_dock"), Color.white, false, true);
-            SetRect(handDock.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 0), new Vector2(0, 372));
+            // Drag Target Preview Pill (appears cleanly while dragging a card)
+            var dragPrev = CreateImg("DragPreviewPill", root, null, new Color(0.08f, 0.22f, 0.34f, 0.94f), false);
+            SetRect(dragPrev.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 376), new Vector2(720, 48));
+            var dragPrevTxt = CreateTMP("DragPreviewText", dragPrev.transform, "", 19, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            dragPrevTxt.enableAutoSizing = true; dragPrevTxt.fontSizeMin = 13; dragPrevTxt.fontSizeMax = 20;
+            Stretch(dragPrevTxt.rectTransform, 20, 2, 20, 2);
+            dragPrev.gameObject.SetActive(false);
 
-            // CENTER BAY (x: 182..898): 4 Fanned Interactive Dual-Cards (176x260)
+            // Lightweight Gradient Bottom Zone (Concept 05: NO heavy boxy frame around the hand!)
+            var handDock = CreateImg("BottomBattleDock", root, S("ui_bottom_fade"), new Color(0.04f, 0.08f, 0.16f, 0.82f), false, false);
+            SetRect(handDock.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, -4), new Vector2(16, 400));
+
+            // Pre-Battle Deploy Bar (floats neatly over bottom fade until READY is pressed)
+            var deployBar = CreateImg("DeployBar", handDock.transform, S("pill_status_dark"), new Color(0.08f, 0.14f, 0.28f, 0.92f), true, true);
+            SetRect(deployBar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -10), new Vector2(540, 152));
+            var depHint = CreateTMP("DeployHint", deployBar.transform, "DEPLOY HERO  •  Tap Ally hex or READY", 19, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            depHint.enableAutoSizing = true; depHint.fontSizeMin = 14; depHint.fontSizeMax = 20;
+            SetRect(depHint.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(-32, 40));
+            var readyBtn = CreateStyledButton("ReadyButton", deployBar.transform, S("btn_gold_cta_normal"), "READY", 24, UIPalette.NavyDeep, true);
+            SetRect((RectTransform)readyBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(72, 18), new Vector2(220, 68));
+            var resetDepBtn = CreateStyledButton("ResetDeployButton", deployBar.transform, S("btn_navy_gold_normal"), "RESET", 18, UIPalette.Ivory, true);
+            SetRect((RectTransform)resetDepBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-130, 22), new Vector2(150, 58));
+
+            // 4 Fanned Interactive Dual-Cards (centered, larger ART-04 art + touch zone, lifted cleanly into free vertical space)
             var handCards = new DualCardView[4];
             for (int i = 0; i < 4; i++)
             {
                 var cGo = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, handDock.transform);
                 cGo.name = $"HandCard_{i}";
-                SetRect((RectTransform)cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1.5f) * 180f, 14f), new Vector2(174, 258));
+                SetRect((RectTransform)cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1.5f) * 144f, 36f), new Vector2(164, 250));
                 handCards[i] = cGo.GetComponent<DualCardView>();
             }
 
-            // LEFT COLUMN: Energy Orb (top) + Deck Counter (bottom) — zero overlap with cards!
-            var energyOrb = CreateImg("EnergyOrb", handDock.transform, S("ico_energy"), new Color(1f, 1f, 1f, 0.95f), false);
-            SetRect(energyOrb.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(24, 178), new Vector2(114, 114));
-            var orbBacking = CreateImg("OrbDarkCenter", energyOrb.transform, S("btn_circle_glass"), new Color(0.05f, 0.14f, 0.28f, 0.86f), false);
-            Stretch(orbBacking.rectTransform, 14, 14, 14, 14);
-            var energyTxt = CreateTMP("EnergyText", energyOrb.transform, "3/3", 30, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            // LEFT COLUMN: Enlarged ART-05 Energy Orb + Crisp Frosted Draw Pile Button (icon + count on light slate pill)
+            var energyOrb = CreateImg("EnergyOrb", handDock.transform, S("orb_energy_bg") ?? S("ico_energy"), Color.white, false);
+            energyOrb.preserveAspect = true;
+            SetRect(energyOrb.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(10, 98), new Vector2(118, 118));
+            var energyTxt = CreateTMP("EnergyText", energyOrb.transform, "3/3", 32, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            energyTxt.outlineWidth = 0.28f; energyTxt.outlineColor = new Color32(4, 12, 26, 255);
             Stretch(energyTxt.rectTransform, 0, 0, 0, 0);
 
-            var deckPill = CreateImg("DeckCounter", handDock.transform, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(deckPill.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(24, 56), new Vector2(114, 86));
-            var deckLbl = CreateTMP("DeckLbl", deckPill.transform, "DECK", 14, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(deckLbl.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(0, 22));
-            var deckCnt = CreateTMP("DeckCount", deckPill.transform, "8", 30, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(deckCnt.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(0, 38));
+            var deckPill = CreateImg("DeckCounter", handDock.transform, S("panel_glass_navy"), new Color(0.24f, 0.39f, 0.64f, 0.92f), true, true);
+            deckPill.pixelsPerUnitMultiplier = 2.0f;
+            SetRect(deckPill.rectTransform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(12, 18), new Vector2(142, 60));
+            var deckBtn = deckPill.gameObject.AddComponent<UnityEngine.UI.Button>();
+            deckBtn.targetGraphic = deckPill;
+            var deckIco = CreateImg("DeckIcon", deckPill.transform, S("ico_deck"), Color.white, false);
+            deckIco.preserveAspect = true;
+            SetRect(deckIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(36, 36));
+            var deckLbl = CreateTMP("DeckLbl", deckPill.transform, "DRAW", 13, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(deckLbl.rectTransform, new Vector2(0, 0.5f), new Vector2(0.75f, 1), new Vector2(0, 0.5f), new Vector2(54, -2), Vector2.zero);
+            var deckCnt = CreateTMP("DeckCount", deckPill.transform, "8", 24, new Color(1f, 0.99f, 0.95f, 1f), TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
+            SetRect(deckCnt.rectTransform, new Vector2(0.45f, 0), new Vector2(1, 0.72f), new Vector2(1, 0.5f), new Vector2(-14, 2), Vector2.zero);
 
-            // RIGHT COLUMN: Glowing Hex END TURN (top) + Discard Counter (bottom) — zero overlap with cards!
-            var endBtn = CreateHexButton("EndTurnButton", handDock.transform, "END\nTURN");
-            SetRect((RectTransform)endBtn.transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-18, 166), new Vector2(128, 128));
-            endBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSize = 23;
+            // RIGHT COLUMN: Enlarged ART-05 Hex END TURN + Crisp Frosted Discard Pile Button
+            var endBtnGo = new GameObject("EndTurnButton", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            endBtnGo.transform.SetParent(handDock.transform, false);
+            var endImg = endBtnGo.GetComponent<UnityEngine.UI.Image>();
+            endImg.sprite = S("btn_end_turn_hex_normal") ?? S("btn_hex_primary");
+            endImg.preserveAspect = true;
+            endImg.raycastTarget = true;
+            SetRect((RectTransform)endBtnGo.transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-10, 98), new Vector2(120, 120));
+            var endBtn = endBtnGo.GetComponent<UnityEngine.UI.Button>();
+            if (S("btn_end_turn_hex_pressed") != null)
+            {
+                endBtn.transition = UnityEngine.UI.Selectable.Transition.SpriteSwap;
+                endBtn.spriteState = new UnityEngine.UI.SpriteState
+                {
+                    highlightedSprite = endImg.sprite,
+                    pressedSprite = S("btn_end_turn_hex_pressed"),
+                    disabledSprite = S("btn_end_turn_hex_disabled")
+                };
+            }
+            var endLbl = CreateTMP("Label", endBtnGo.transform, "END\nTURN", 23, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            endLbl.outlineWidth = 0.28f; endLbl.outlineColor = new Color32(4, 12, 28, 255);
+            Stretch(endLbl.rectTransform, 14, 14, 14, 14);
 
-            var discPill = CreateImg("DiscardCounter", handDock.transform, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(discPill.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-24, 56), new Vector2(114, 86));
-            var discLbl = CreateTMP("DiscLbl", discPill.transform, "DISC", 14, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(discLbl.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(0, 22));
-            var discCnt = CreateTMP("DiscCount", discPill.transform, "0", 30, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(discCnt.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 10), new Vector2(0, 38));
+            var discPill = CreateImg("DiscardCounter", handDock.transform, S("panel_glass_navy"), new Color(0.24f, 0.39f, 0.64f, 0.92f), true, true);
+            discPill.pixelsPerUnitMultiplier = 2.0f;
+            SetRect(discPill.rectTransform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 18), new Vector2(142, 60));
+            var discBtn = discPill.gameObject.AddComponent<UnityEngine.UI.Button>();
+            discBtn.targetGraphic = discPill;
+            var discIco = CreateImg("DiscIcon", discPill.transform, S("card_back") ?? S("ico_deck"), UIPalette.GoldLight, false);
+            discIco.preserveAspect = true;
+            SetRect(discIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(30, 40));
+            var discLbl = CreateTMP("DiscLbl", discPill.transform, "DISC", 13, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(discLbl.rectTransform, new Vector2(0, 0.5f), new Vector2(0.75f, 1), new Vector2(0, 0.5f), new Vector2(52, -2), Vector2.zero);
+            var discCnt = CreateTMP("DiscCount", discPill.transform, "0", 24, new Color(1f, 0.99f, 0.95f, 1f), TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
+            SetRect(discCnt.rectTransform, new Vector2(0.45f, 0), new Vector2(1, 0.72f), new Vector2(1, 0.5f), new Vector2(-14, 2), Vector2.zero);
+
+            // PILE VIEWER MODAL (Draw Pile / Discard Pile browser - clean art + cost + title; tap to inspect full details)
+            var pileRoot = new GameObject("PileViewerModal", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            pileRoot.transform.SetParent(root, false);
+            Stretch((RectTransform)pileRoot.transform, 0, 0, 0, 0);
+            var pileScrim = pileRoot.GetComponent<UnityEngine.UI.Image>();
+            pileScrim.color = new Color(0.02f, 0.05f, 0.10f, 0.86f);
+            pileScrim.raycastTarget = true;
+
+            var pileBox = CreateImg("PileBox", pileRoot.transform, S("panel_glass_navy"), new Color(0.07f, 0.13f, 0.24f, 0.96f), true, true);
+            pileBox.pixelsPerUnitMultiplier = 2.0f;
+            SetRect(pileBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 1220));
+            var pileTitle = CreateTMP("PileTitle", pileBox.transform, "DRAW PILE (8)", 30, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(pileTitle.rectTransform, new Vector2(0, 1), new Vector2(0.78f, 1), new Vector2(0, 1), new Vector2(36, -24), new Vector2(0, 46));
+            var pileCloseGo = new GameObject("CloseButton", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            pileCloseGo.transform.SetParent(pileBox.transform, false);
+            var pileCloseImg = pileCloseGo.GetComponent<UnityEngine.UI.Image>();
+            pileCloseImg.sprite = S("btn_circle_glass");
+            pileCloseImg.preserveAspect = true;
+            pileCloseImg.raycastTarget = true;
+            SetRect((RectTransform)pileCloseGo.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -18), new Vector2(60, 60));
+            var pileCloseLbl = CreateTMP("CloseLbl", pileCloseGo.transform, "X", 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            Stretch(pileCloseLbl.rectTransform, 0, 0, 0, 0);
+            var pileClose = pileCloseGo.GetComponent<UnityEngine.UI.Button>();
+            pileClose.targetGraphic = pileCloseImg;
+            var pileEmpty = CreateTMP("EmptyLabel", pileBox.transform, "No cards in this pile.", 24, UIPalette.Muted, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            SetRect(pileEmpty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520, 48));
+            pileEmpty.gameObject.SetActive(false);
+
+            var scrollGo = new GameObject("Scroll", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Mask), typeof(UnityEngine.UI.ScrollRect));
+            scrollGo.transform.SetParent(pileBox.transform, false);
+            Stretch((RectTransform)scrollGo.transform, 24, 24, 24, 88);
+            scrollGo.GetComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, 0.02f);
+            scrollGo.GetComponent<UnityEngine.UI.Mask>().showMaskGraphic = false;
+
+            var gridGo = new GameObject("Content", typeof(RectTransform), typeof(UnityEngine.UI.GridLayoutGroup), typeof(UnityEngine.UI.ContentSizeFitter));
+            gridGo.transform.SetParent(scrollGo.transform, false);
+            var gridRt = (RectTransform)gridGo.transform;
+            gridRt.anchorMin = new Vector2(0, 1); gridRt.anchorMax = new Vector2(1, 1); gridRt.pivot = new Vector2(0.5f, 1);
+            gridRt.anchoredPosition = Vector2.zero; gridRt.sizeDelta = new Vector2(0, 960);
+            var glg = gridGo.GetComponent<UnityEngine.UI.GridLayoutGroup>();
+            glg.cellSize = new Vector2(226, 332);
+            glg.spacing = new Vector2(20, 20);
+            glg.constraint = UnityEngine.UI.GridLayoutGroup.Constraint.FixedColumnCount;
+            glg.constraintCount = 3;
+            glg.padding = new RectOffset(14, 14, 12, 20);
+            gridGo.GetComponent<UnityEngine.UI.ContentSizeFitter>().verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+            var sr = scrollGo.GetComponent<UnityEngine.UI.ScrollRect>();
+            sr.content = gridRt;
+            sr.horizontal = false;
+
+            var pilePool = new DualCardView[12];
+            for (int i = 0; i < 12; i++)
+            {
+                var pc = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, gridRt);
+                pc.name = $"PileCard_{i}";
+                pilePool[i] = pc.GetComponent<DualCardView>();
+            }
+            pileRoot.SetActive(false);
+
+            // CARD DETAIL POPUP (Built AFTER PileViewerModal so tapping a card in Hand OR PileViewer shows full ART-04 card + legible dark effect boxes on top!)
+            var detRoot = new GameObject("CardDetailModal", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+            detRoot.transform.SetParent(root, false);
+            Stretch((RectTransform)detRoot.transform, 0, 0, 0, 0);
+            var detScrim = detRoot.GetComponent<UnityEngine.UI.Image>();
+            detScrim.color = new Color(0.02f, 0.05f, 0.10f, 0.84f);
+            detScrim.raycastTarget = true;
+            var detClose = detRoot.GetComponent<UnityEngine.UI.Button>();
+
+            var detBox = CreateImg("DetailBox", detRoot.transform, S("panel_glass_navy"), new Color(0.06f, 0.11f, 0.22f, 0.96f), false, true);
+            detBox.pixelsPerUnitMultiplier = 1.8f;
+            SetRect(detBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780, 1080));
+
+            var detCardGo = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, detBox.transform);
+            detCardGo.name = "DetailCard";
+            SetRect((RectTransform)detCardGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 224), new Vector2(360, 526));
+            var detCardView = detCardGo.GetComponent<DualCardView>();
+
+            var uhBox = CreateImg("UnitEffectBox", detBox.transform, S("panel_glass_navy"), new Color(0.04f, 0.09f, 0.19f, 0.95f), false, true);
+            uhBox.pixelsPerUnitMultiplier = 2.0f;
+            SetRect(uhBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -134), new Vector2(704, 152));
+            var detUhName = CreateTMP("UnitHalfTitle", uhBox.transform, "UNIT HALF  •  Guard", 25, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(detUhName.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(-48, 36));
+            var detUhDesc = CreateTMP("UnitHalfDesc", uhBox.transform, "Grant +10 Block and Reflect.", 23, new Color(0.98f, 0.98f, 0.95f, 1f), TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.TopLeft);
+            detUhDesc.enableAutoSizing = true; detUhDesc.fontSizeMin = 17; detUhDesc.fontSizeMax = 24;
+            detUhDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            Stretch(detUhDesc.rectTransform, 24, 14, 24, 54);
+
+            var thBox = CreateImg("TerrainEffectBox", detBox.transform, S("panel_glass_navy"), new Color(0.04f, 0.09f, 0.19f, 0.95f), false, true);
+            thBox.pixelsPerUnitMultiplier = 2.0f;
+            SetRect(thBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -304), new Vector2(704, 152));
+            var detThName = CreateTMP("TerrainHalfTitle", thBox.transform, "TERRAIN HALF  •  Seal Hex", 25, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(detThName.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(-48, 36));
+            var detThDesc = CreateTMP("TerrainHalfDesc", thBox.transform, "Lock an empty tile, blocking cast and movement.", 23, new Color(0.98f, 0.98f, 0.95f, 1f), TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.TopLeft);
+            detThDesc.enableAutoSizing = true; detThDesc.fontSizeMin = 17; detThDesc.fontSizeMax = 24;
+            detThDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            Stretch(detThDesc.rectTransform, 24, 14, 24, 54);
+
+            var detHint = CreateTMP("CloseHint", detBox.transform, "Tap anywhere to close", 22, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            SetRect(detHint.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(460, 40));
+            detRoot.SetActive(false);
 
             var ctrl = root.gameObject.AddComponent<BattleHudController>();
             ctrl.WireRefs(cg, turnPill, towerTxt, logTxt, spdBtn, spdLbl, csBtn, csLbl, perfBtn, setBtn, endBtn,
-                energyTxt, energyOrb, deckCnt, discCnt, handCards,
-                eRoots, eFills, eHpTxts, eIntTxts, eIntIcons, aHpFills, aBlkFills, aStatTxts);
+                deployBar.gameObject, depHint, readyBtn, resetDepBtn,
+                energyTxt, energyOrb, deckBtn, deckCnt, discBtn, discCnt,
+                handDock.rectTransform, dragPrev.gameObject, dragPrevTxt, dragPrev, handCards,
+                eRoots, eRects, eHighs, eFills, eHpTxts, eIntTxts, eIntIcons, eBlkRoots, eBlkTxts, eStatTxts,
+                aRects, aBtns, aHighs, aHpFills, aHpTxts, aBlkRoots, aBlkTxts, aStatTxts,
+                pileRoot, pileTitle, pileEmpty, pileClose, gridRt, pilePool,
+                detRoot, detCardView, detClose, logGrp,
+                detUhName, detUhDesc, detThName, detThDesc);
             return ctrl;
         }
 
@@ -1188,29 +1500,33 @@ namespace HaremSeeker.EditorTools
             var scrim = CreateImg("Scrim", root, S("panel_modal_scrim"), Color.white, true);
             Stretch(scrim.rectTransform, 0, 0, 0, 0);
 
-            var box = CreateImg("ResultBox", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -24), new Vector2(840, 740));
+            // Lightweight ART-10 v02 style modal (panel_glass_navy, compact crest clearly separated above title, large CTA, lighter secondary actions)
+            var box = CreateImg("ResultBox", root, S("panel_glass_navy"), new Color(0.05f, 0.10f, 0.21f, 0.95f), false, true);
+            box.pixelsPerUnitMultiplier = 1.6f;
+            SetRect(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -18), new Vector2(800, 740));
 
-            // Ornate winged hexagonal victory crest crowning the modal (matching 08-ui-battle-result-portrait.jpg!)
             var vCrest = CreateImg("VictoryCrest", box.transform, S("crest_victory"), Color.white, false);
             vCrest.preserveAspect = true;
-            SetRect(vCrest.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, 48), new Vector2(460, 286));
+            SetRect(vCrest.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(0, 22), new Vector2(260, 162));
 
-            var banner = CreateTMP("BannerText", box.transform, "VICTORY", 58, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            banner.outlineWidth = 0.22f; banner.outlineColor = new Color32(8, 16, 32, 255);
-            SetRect(banner.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(-40, 78));
+            var banner = CreateTMP("BannerText", box.transform, "VICTORY", 72, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            banner.outlineWidth = 0.26f; banner.outlineColor = new Color32(6, 12, 26, 255);
+            banner.enableAutoSizing = true; banner.fontSizeMin = 50; banner.fontSizeMax = 72;
+            SetRect(banner.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -88), new Vector2(-56, 92));
 
-            var stats = CreateTMP("StatsText", box.transform, "Turns Elapsed: 3\nDual-Cards Played: 9\nRewards Earned: +1 Sky Shards", 26, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
-            SetRect(stats.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 52), new Vector2(-60, 190));
+            var stats = CreateTMP("StatsText", box.transform, "Turns: 9  •  Cards: 27\nDamage: 225  •  Heal: 3\nAurelia 140/140  •  Ignis 98/98  •  Sylpha 104/104", 27, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            stats.enableAutoSizing = true; stats.fontSizeMin = 20; stats.fontSizeMax = 28;
+            stats.lineSpacing = 12f;
+            SetRect(stats.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 42), new Vector2(-64, 196));
 
-            var contBtn = CreateStyledButton("ContinueButton", box.transform, S("btn_gold_cta_normal") ?? S("btn_gold_bevel"), "CONTINUE MAP", 26, UIPalette.NavyDeep, true);
-            SetRect((RectTransform)contBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 204), new Vector2(440, 82));
+            var contBtn = CreateStyledButton("ContinueButton", box.transform, S("btn_gold_cta_normal") ?? S("btn_gold_bevel"), "CONTINUE MAP", 32, UIPalette.NavyDeep, true);
+            SetRect((RectTransform)contBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 196), new Vector2(480, 94));
 
-            var remBtn = CreateStyledButton("RematchButton", box.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "REMATCH", 24, UIPalette.CyanLight, true);
-            SetRect((RectTransform)remBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-130, 96), new Vector2(240, 74));
+            var remBtn = CreateStyledButton("RematchButton", box.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "REMATCH", 22, new Color(0.80f, 0.90f, 1f, 0.92f), true);
+            SetRect((RectTransform)remBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-138, 86), new Vector2(246, 70));
 
-            var lobBtn = CreateStyledButton("LobbyButton", box.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "LOBBY", 24, UIPalette.Ivory, true);
-            SetRect((RectTransform)lobBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(130, 96), new Vector2(240, 74));
+            var lobBtn = CreateStyledButton("LobbyButton", box.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "LOBBY", 22, new Color(0.80f, 0.86f, 0.95f, 0.90f), true);
+            SetRect((RectTransform)lobBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(138, 86), new Vector2(246, 70));
 
             var ctrl = root.gameObject.AddComponent<ResultModalController>();
             ctrl.WireRefs(cg, box.rectTransform, banner, stats, contBtn, remBtn, lobBtn);
