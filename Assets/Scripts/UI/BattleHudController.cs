@@ -1313,11 +1313,11 @@ namespace HaremSeeker.UI
             _lastLayoutWidth = canvasW;
             bool wide = canvasW >= 980f;
 
-            // Responsive fan on 156x236 raw-clean cards: zero overlap with Energy/Draw on left or EndTurn/Disc on right at both 9:16 & 9:20.
-            float pitch = wide ? 166f : 148f;
-            float scale = wide ? 1.00f : 0.90f;
-            float[] ys = wide ? new[] { 20f, 28f, 28f, 20f } : new[] { 28f, 36f, 36f, 28f };
-            float[] rots = { 1.8f, 0.6f, -0.6f, -1.8f };
+            // Responsive 2-tier hand row on 226x316 raw-clean cards below the top action strip (fits 9:16 1080px & 9:20 966px with zero overlap).
+            float pitch = wide ? 250f : 232f;
+            float scale = wide ? 1.00f : 0.94f;
+            float[] ys = { -64f, -56f, -56f, -64f };
+            float[] rots = { 1.2f, 0.4f, -0.4f, -1.2f };
 
             for (int i = 0; i < handCards.Length; i++)
             {

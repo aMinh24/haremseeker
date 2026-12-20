@@ -243,7 +243,7 @@ namespace HaremSeeker.View3D
             if (battleRoot != null) battleRoot.gameObject.SetActive(true);
             Camera cam = targetCamera != null ? targetCamera : Camera.main;
             float aspect = cam != null ? cam.aspect : BattleRefAspect;
-            ApplyCamera(new Vector3(-0.35f, 16.4f, -15.4f), new Vector3(-0.35f, 0f, -0.55f), ComputeBattleVerticalFov(aspect), new Color(0.14f, 0.21f, 0.34f));
+            ApplyCamera(new Vector3(-0.35f, 16.4f, -15.8f), new Vector3(-0.35f, 0f, -0.85f), ComputeBattleVerticalFov(aspect), new Color(0.14f, 0.21f, 0.34f));
             StartIdleBobs();
         }
 

@@ -70,10 +70,10 @@ namespace HaremSeeker.EditorTools
 
             var tx = CreateTMP("Label", go.transform, label, fontSize, textColor, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             tx.enableAutoSizing = true;
-            tx.fontSizeMin = 12;
+            tx.fontSizeMin = Mathf.Min(fontSize, 20f);
             tx.fontSizeMax = fontSize;
             tx.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            Stretch(tx.rectTransform, 14, 6, 14, 6);
+            Stretch(tx.rectTransform, 10, 4, 10, 4);
             return btn;
         }
 
@@ -84,7 +84,7 @@ namespace HaremSeeker.EditorTools
             Color bgColor,
             Color borderColor,
             Color textColor,
-            float fontSize = 18f)
+            float fontSize = 26f)
         {
             return CreateCleanButton(name, parent, bgColor, borderColor, shortText, fontSize, textColor, 2f);
         }
@@ -92,26 +92,26 @@ namespace HaremSeeker.EditorTools
         private static void BuildSubHeader(Transform root, string titleText, out UnityEngine.UI.Button backBtn)
         {
             var bar = CreatePanelBlock("HeaderBar", root, RawPanelBg, RawBorderSubtle, 2f, false);
-            SetRect(bar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -12), new Vector2(-32, 108));
+            SetRect(bar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(-24, 124));
 
-            backBtn = CreateCleanButton("BackButton", bar.transform, RawBtnSecondary, RawBorderCyan, "< BACK", 20, UIPalette.CyanLight);
-            SetRect((RectTransform)backBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(138, 88));
+            backBtn = CreateCleanButton("BackButton", bar.transform, RawBtnSecondary, RawBorderCyan, "< BACK", 28, UIPalette.CyanLight);
+            SetRect((RectTransform)backBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(168, 94));
 
-            var t = CreateTMP("HeaderTitle", bar.transform, titleText, 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            var t = CreateTMP("HeaderTitle", bar.transform, titleText, 38, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             t.enableAutoSizing = true;
-            t.fontSizeMin = 18;
-            t.fontSizeMax = 28;
+            t.fontSizeMin = 26;
+            t.fontSizeMax = 38;
             t.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            Stretch(t.rectTransform, 166, 6, 24, 6);
+            Stretch(t.rectTransform, 194, 6, 20, 6);
         }
 
         private static UnityEngine.UI.Image CreateStatBar(Transform parent, string label, Color fillColor, float yOffset, out TMPro.TextMeshProUGUI valText)
         {
-            var lbl = CreateTMP($"{label}Lbl", parent, label, 20, UIPalette.Muted, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(lbl.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(316, yOffset), new Vector2(68, 32));
+            var lbl = CreateTMP($"{label}Lbl", parent, label, 26, UIPalette.Muted, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(lbl.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(304, yOffset), new Vector2(80, 38));
 
             var bg = CreatePanelBlock($"{label}Bg", parent, RawBgDeep, RawBorderSubtle, 1.5f, false);
-            SetRect(bg.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(388, yOffset), new Vector2(-496, 28));
+            SetRect(bg.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(388, yOffset), new Vector2(-506, 32));
 
             var fill = CreateImg($"{label}Fill", bg.transform, null, fillColor, false);
             fill.type = UnityEngine.UI.Image.Type.Filled;
@@ -119,8 +119,8 @@ namespace HaremSeeker.EditorTools
             fill.fillAmount = 0.7f;
             Stretch(fill.rectTransform, 3, 3, 3, 3);
 
-            valText = CreateTMP($"{label}Val", parent, "100", 20, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
-            SetRect(valText.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-24, yOffset), new Vector2(72, 32));
+            valText = CreateTMP($"{label}Val", parent, "100", 26, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
+            SetRect(valText.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-20, yOffset), new Vector2(88, 38));
             return fill;
         }
 
@@ -128,7 +128,7 @@ namespace HaremSeeker.EditorTools
         {
             var go = new GameObject(name, typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
             go.transform.SetParent(parent, false);
-            SetRect((RectTransform)go.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(210, 148));
+            SetRect((RectTransform)go.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(236, 158));
 
             var bg = go.GetComponent<UnityEngine.UI.Image>();
             bg.sprite = null;
@@ -139,19 +139,19 @@ namespace HaremSeeker.EditorTools
             outline.effectDistance = new Vector2(2f, -2f);
 
             var badge = CreatePanelBlock("TagBadge", go.transform, RawBgDeep, RawBorderCyan, 1.5f, false);
-            SetRect(badge.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(140, 44));
-            var badgeTxt = CreateTMP("TagText", badge.transform, tag, 18, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            SetRect(badge.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(168, 48));
+            var badgeTxt = CreateTMP("TagText", badge.transform, tag, 24, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             Stretch(badgeTxt.rectTransform, 6, 2, 6, 2);
 
-            var tx = CreateTMP("Label", go.transform, label, 22, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(tx.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(-16, 44));
+            var tx = CreateTMP("Label", go.transform, label, 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            SetRect(tx.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 20), new Vector2(-12, 48));
             return go.GetComponent<UnityEngine.UI.Button>();
         }
 
         private static UnityEngine.UI.Slider CreateSliderRow(Transform parent, string label, float yOffset)
         {
-            var lbl = CreateTMP($"{label}_Lbl", parent, label, 22, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(lbl.rectTransform, new Vector2(0, 1), new Vector2(0.46f, 1), new Vector2(0, 0.5f), new Vector2(44, yOffset), new Vector2(0, 40));
+            var lbl = CreateTMP($"{label}_Lbl", parent, label, 28, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(lbl.rectTransform, new Vector2(0, 1), new Vector2(0.46f, 1), new Vector2(0, 0.5f), new Vector2(36, yOffset), new Vector2(0, 48));
 
             var sGo = new GameObject($"{label}_Slider", typeof(RectTransform), typeof(UnityEngine.UI.Slider));
             sGo.transform.SetParent(parent, false);
@@ -186,19 +186,19 @@ namespace HaremSeeker.EditorTools
 
         private static UnityEngine.UI.Toggle CreateToggleRow(Transform parent, string label, float yOffset, bool defaultOn)
         {
-            var lbl = CreateTMP($"{label}_Lbl", parent, label, 22, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(lbl.rectTransform, new Vector2(0, 1), new Vector2(0.74f, 1), new Vector2(0, 0.5f), new Vector2(44, yOffset), new Vector2(0, 44));
+            var lbl = CreateTMP($"{label}_Lbl", parent, label, 28, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(lbl.rectTransform, new Vector2(0, 1), new Vector2(0.74f, 1), new Vector2(0, 0.5f), new Vector2(36, yOffset), new Vector2(0, 48));
 
             var tGo = new GameObject($"{label}_Toggle", typeof(RectTransform), typeof(UnityEngine.UI.Toggle));
             tGo.transform.SetParent(parent, false);
-            SetRect((RectTransform)tGo.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-44, yOffset), new Vector2(88, 64));
+            SetRect((RectTransform)tGo.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-36, yOffset), new Vector2(104, 68));
 
             var bg = CreatePanelBlock("Background", tGo.transform, RawBgDeep, RawBorderSubtle, 2f, true);
             Stretch(bg.rectTransform, 0, 0, 0, 0);
 
             var chk = CreateImg("Checkmark", bg.transform, null, UIPalette.HpGreen, false);
-            Stretch(chk.rectTransform, 10, 10, 10, 10);
-            var chkTxt = CreateTMP("OnTxt", chk.transform, "ON", 18, UIPalette.NavyDeep, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            Stretch(chk.rectTransform, 8, 8, 8, 8);
+            var chkTxt = CreateTMP("OnTxt", chk.transform, "ON", 24, UIPalette.NavyDeep, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             Stretch(chkTxt.rectTransform, 0, 0, 0, 0);
 
             var tg = tGo.GetComponent<UnityEngine.UI.Toggle>();
