@@ -230,7 +230,7 @@ namespace Game.Core.Tests
                 new DeploymentSlot(HeroCatalog.Sylpha.Id, new HexCoord(-3, 0))
             };
 
-            // 4 cards -> Turn 2 triggers Reshuffle (Vespera Ember Pact Warcry +4)
+            // 5 cards -> Turn 1 draws first 4, Turn 2 draws CARD_11 (SunDial)
             var config = new BattleConfig
             {
                 Seed = 401UL,
@@ -245,13 +245,18 @@ namespace Game.Core.Tests
                     CardCatalog.DefaultCards[3],  // CARD_04: UH_04 Crit(25) + Haste(1t), cost 1
                     CardCatalog.DefaultCards[7],  // CARD_08: UH_08 Slow(30,2t) + Weak(25,2t), cost 0
                     CardCatalog.DefaultCards[11], // CARD_12: UH_12 Poison(2,3t), cost 1
-                    CardCatalog.DefaultCards[11]  // CARD_12: UH_12 Poison(2,3t), cost 1 -> total Poison stack = 4
+                    CardCatalog.DefaultCards[11], // CARD_12: UH_12 Poison(2,3t), cost 1 -> total Poison stack = 4
+                    CardCatalog.DefaultCards[10]  // CARD_11: UH_11 SunDial on Sylpha -> Crit + 2 hits -> Warcry stacking!
                 }
             };
 
             var session = new BattleSession(config);
             var ignisCoord = new HexCoord(-1, 0);
+            var sylphaCoord = new HexCoord(-3, 0);
             var enemyCoord = new HexCoord(1, 0);
+
+            // Sylpha starts battle with Haste (2t) from Gale Tempo passive -> 34 + 10 = 44 SPD
+            Assert.That(session.GetSnapshot().Allies.First(a => a.UnitId == "HERO_05").EffectiveSpd, Is.EqualTo(44));
 
             // Play UH_04 on Ignis -> +Critical(25) + Haste(+30% SPD: 26 -> 34)
             Assert.That(session.PlayCard(session.Hand[0].InstanceId, CardHalfType.Unit, ignisCoord).Success, Is.True);
@@ -276,7 +281,6 @@ namespace Game.Core.Tests
             // - ENM_FOE deals 20 * 0.75 (Weak) = 15 dmg against Ignis 10 Block -> 5 HP dmg (98 -> 93)
             // - Poison ticks for 4 dmg (193 -> 189), decrements 3 -> 2
             // - Ignis Haste (1t) & Crit (1t) expire -> Ignis EffectiveSpd back to 26
-            // - Vespera Ember Pact triggers on reshuffle -> Warcry +4 ATK (38 -> 42), and stacks on next reshuffle
             EndTurnResult t1 = session.EndTurn();
             Assert.That(t1.Success, Is.True);
             BattleStateSnapshot snap2 = session.GetSnapshot();
@@ -291,8 +295,21 @@ namespace Game.Core.Tests
             Assert.That(enemySnap.Statuses.First(s => s.Type == BattleStatusType.Slow).RemainingTurns, Is.EqualTo(1));
             Assert.That(enemySnap.Statuses.First(s => s.Type == BattleStatusType.Weak).RemainingTurns, Is.EqualTo(1));
 
-            // Sylpha Gale Tempo (0-cost UH_08) triggered 1 mid-turn reshuffle (+4 Warcry), and Turn 2 draw triggered a 2nd reshuffle (+4 -> +8)!
-            Assert.That(snap2.Allies.First(a => a.UnitId == "HERO_06").Statuses.First(s => s.Type == BattleStatusType.Warcry).Value, Is.EqualTo(8));
+            // Turn 2: Play SunDial on Sylpha -> 2 Critical hits trigger Gale Tempo Warcry twice (+6 + 6 = +12 ATK -> 48)!
+            var sunCard = session.Hand.First(c => c.CardId == "CARD_11");
+            Assert.That(session.PlayCard(sunCard.InstanceId, CardHalfType.Unit, sylphaCoord).Success, Is.True);
+            BattleUnitSnapshot sylphaT2 = session.GetSnapshot().Allies.First(a => a.UnitId == "HERO_05");
+            StatusSnapshot warcry = sylphaT2.Statuses.First(s => s.Type == BattleStatusType.Warcry);
+            Assert.That(warcry.Value, Is.EqualTo(12));
+            Assert.That(sylphaT2.EffectiveAtk, Is.EqualTo(HeroCatalog.Sylpha.Atk + 12));
+
+            // EndTurn 2 & EndTurn 3: Warcry (2t) decrements and expires cleanly
+            Assert.That(session.EndTurn().Success, Is.True);
+            Assert.That(session.GetSnapshot().Allies.First(a => a.UnitId == "HERO_05").Statuses.First(s => s.Type == BattleStatusType.Warcry).RemainingTurns, Is.EqualTo(1));
+            Assert.That(session.EndTurn().Success, Is.True);
+            BattleUnitSnapshot sylphaT4 = session.GetSnapshot().Allies.First(a => a.UnitId == "HERO_05");
+            Assert.That(sylphaT4.Statuses.Any(s => s.Type == BattleStatusType.Warcry), Is.False);
+            Assert.That(sylphaT4.EffectiveAtk, Is.EqualTo(HeroCatalog.Sylpha.Atk));
         }
 
         [Test]

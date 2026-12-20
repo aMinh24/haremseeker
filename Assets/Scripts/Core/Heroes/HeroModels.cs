@@ -56,8 +56,12 @@ namespace Game.Core
         public int BaseDamage { get; }
         public int BlockAmount { get; }
         public int HealAmount { get; }
+        public int HealPercentMaxHp { get; }
         public string StatusId { get; }
         public int StatusTurns { get; }
+        public int StatusValue { get; }
+        public int HitCount { get; }
+        public int SecondaryParam { get; }
 
         public HeroSkillDefinition(
             string skillId,
@@ -70,7 +74,11 @@ namespace Game.Core
             int blockAmount = 0,
             int healAmount = 0,
             string statusId = null,
-            int statusTurns = 0)
+            int statusTurns = 0,
+            int healPercentMaxHp = 0,
+            int statusValue = 0,
+            int hitCount = 1,
+            int secondaryParam = 0)
         {
             SkillId = skillId ?? string.Empty;
             Name = name ?? string.Empty;
@@ -81,8 +89,12 @@ namespace Game.Core
             BaseDamage = baseDamage;
             BlockAmount = blockAmount;
             HealAmount = healAmount;
+            HealPercentMaxHp = healPercentMaxHp;
             StatusId = statusId ?? string.Empty;
             StatusTurns = statusTurns;
+            StatusValue = statusValue;
+            HitCount = hitCount < 1 ? 1 : hitCount;
+            SecondaryParam = secondaryParam;
         }
     }
 

@@ -181,7 +181,7 @@ namespace Game.Core
         private readonly HashSet<HexCoord> _excludedTowerCoords = new HashSet<HexCoord>();
 
         private int _nextLogSeq = 1;
-        private bool _usedZeroCostDrawThisTurn;
+        private int _nextSubUnitSeq = 1;
 
         public ulong Seed { get; }
         public int Turn { get; private set; }
@@ -468,18 +468,6 @@ namespace Game.Core
                 _discardPile.Add(card);
             }
 
-            // HERO_05 Passive: First 0-cost card draws +1 card
-            if (_config.EnableHeroPassives && cost == 0 && !_usedZeroCostDrawThisTurn && Outcome == BattleOutcome.Ongoing)
-            {
-                UnitState sylpha = FindLivingAllyByDefinition("HERO_05");
-                if (sylpha != null)
-                {
-                    _usedZeroCostDrawThisTurn = true;
-                    AppendLog(turnLogs, sylpha.UnitId, BattleLogAction.PassiveTriggered, detail: "Gale Tempo (+1 Draw)");
-                    DrawCards(1, turnLogs);
-                }
-            }
-
             EvaluateEndCondition(turnLogs);
             FlushLogs(turnLogs);
             NotifyStateChanged();
@@ -512,6 +500,15 @@ namespace Game.Core
 
             // 1. Discard remaining non-retained hand cards
             DiscardRemainingHand();
+
+            // 1b. Living Ally SubUnits perform their automatic default action
+            ExecuteSubUnitActions(logs);
+            if (EvaluateEndCondition(logs))
+            {
+                FlushLogs(logs);
+                NotifyStateChanged();
+                return EndTurnResult.Ok(completedTurn, Turn, Outcome, logs.AsReadOnly());
+            }
 
             // 2. Enemy Turn (execute alive enemy actions matching their revealed Intents)
             Phase = BattlePhase.EnemyTurn;
@@ -591,11 +588,11 @@ namespace Game.Core
 
         private void BeginPlayerTurn(List<BattleLogEntry> logs)
         {
-            _usedZeroCostDrawThisTurn = false;
             Phase = BattlePhase.EnemyIntent;
             AppendLog(logs, "SYSTEM", BattleLogAction.TurnStarted, value: Turn);
 
             ComputeEnemyIntents(logs);
+            ApplyTurnStartPassives(logs);
 
             // Apply Start-of-Turn Earth Stand-on-Tile Block for living Allies
             for (int i = 0; i < _allies.Count; i++)
@@ -625,10 +622,60 @@ namespace Game.Core
             }
 
             UnitState aurelia = FindLivingAllyByDefinition("HERO_01");
-            if (aurelia != null && _board.GetCell(aurelia.Coord).Element == ElementType.Earth)
+            if (aurelia != null)
             {
-                AddBlock(aurelia, 8, aurelia.UnitId, logs);
-                AppendLog(logs, aurelia.UnitId, BattleLogAction.PassiveTriggered, targetId: aurelia.UnitId, value: 8, detail: "Bastion Oath");
+                ApplyStatus(aurelia, BattleStatusType.Cover, value: 1, durationTurns: 2, sourceId: aurelia.UnitId, logs: logs);
+                AppendLog(logs, aurelia.UnitId, BattleLogAction.PassiveTriggered, targetId: aurelia.UnitId, value: 1, detail: "Bastion Counter (Cover)");
+            }
+
+            UnitState sylpha = FindLivingAllyByDefinition("HERO_05");
+            if (sylpha != null)
+            {
+                ApplyStatus(sylpha, BattleStatusType.Haste, value: 30, durationTurns: 2, sourceId: sylpha.UnitId, logs: logs);
+                AppendLog(logs, sylpha.UnitId, BattleLogAction.PassiveTriggered, targetId: sylpha.UnitId, value: 30, detail: "Gale Tempo (Haste)");
+            }
+        }
+
+        private void ApplyTurnStartPassives(List<BattleLogEntry> logs)
+        {
+            if (!_config.EnableHeroPassives)
+            {
+                return;
+            }
+
+            // HERO_02 Passive (Fault Step): Upgrade 1 adjacent Lv1 tile to Lv2,
+            // or if none at Lv1, set 1 adjacent neutral empty tile to Earth Lv1.
+            UnitState kaira = FindLivingAllyByDefinition("HERO_02");
+            if (kaira == null)
+            {
+                return;
+            }
+
+            var neighbors = new List<HexCoord>(_board.GetNeighbors(kaira.Coord, excludeLocked: true));
+            neighbors.Sort(BattleBoardQuery.CompareCoords);
+
+            for (int i = 0; i < neighbors.Count; i++)
+            {
+                HexCellState cell = _board.GetCell(neighbors[i]);
+                if (cell.Element != ElementType.None && cell.Level == 1)
+                {
+                    _board.SetCellTerrain(cell.Coord, cell.Element, 2);
+                    AppendLog(logs, kaira.UnitId, BattleLogAction.TerrainChanged, targetCoord: cell.Coord, value: 2, detail: $"{cell.Element} Lv2");
+                    AppendLog(logs, kaira.UnitId, BattleLogAction.PassiveTriggered, targetCoord: cell.Coord, value: 2, detail: $"Fault Step (Upgrade {cell.Element} Lv2)");
+                    return;
+                }
+            }
+
+            for (int i = 0; i < neighbors.Count; i++)
+            {
+                HexCellState cell = _board.GetCell(neighbors[i]);
+                if (cell.Element == ElementType.None && !cell.IsLocked && !cell.HasOccupantUnit && !cell.HasSpawnedObject)
+                {
+                    _board.SetCellTerrain(cell.Coord, ElementType.Earth, 1);
+                    AppendLog(logs, kaira.UnitId, BattleLogAction.TerrainChanged, targetCoord: cell.Coord, value: 1, detail: "Earth");
+                    AppendLog(logs, kaira.UnitId, BattleLogAction.PassiveTriggered, targetCoord: cell.Coord, value: 1, detail: "Fault Step (Create Earth Lv1)");
+                    return;
+                }
             }
         }
 
@@ -703,16 +750,6 @@ namespace Game.Core
             _discardPile.Clear();
             _rng.Shuffle(_drawPile);
             AppendLog(logs, "PLAYER", BattleLogAction.DeckReshuffled, value: count, detail: $"Reshuffled {count} cards");
-
-            if (_config.EnableHeroPassives)
-            {
-                UnitState vespera = FindLivingAllyByDefinition("HERO_06");
-                if (vespera != null)
-                {
-                    ApplyStatus(vespera, BattleStatusType.Warcry, value: 4, durationTurns: 99, sourceId: vespera.UnitId, logs: logs);
-                    AppendLog(logs, vespera.UnitId, BattleLogAction.PassiveTriggered, targetId: vespera.UnitId, value: 4, detail: "Ember Pact (+4 ATK)");
-                }
-            }
         }
 
         private void DiscardRemainingHand()
@@ -970,7 +1007,7 @@ namespace Game.Core
 
             if (!string.IsNullOrEmpty(requestedSourceId))
             {
-                if (!_unitsById.TryGetValue(requestedSourceId, out UnitState found) || found.Side != BattleSide.Ally || !found.IsAlive)
+                if (!_unitsById.TryGetValue(requestedSourceId, out UnitState found) || found.Side != BattleSide.Ally || !found.IsAlive || found.IsSubUnit)
                 {
                     sourceAlly = null;
                     reason = CardPlayFailureReason.InvalidSourceUnit;
@@ -982,7 +1019,7 @@ namespace Game.Core
                 return true;
             }
 
-            if (preferredAlly != null && preferredAlly.Side == BattleSide.Ally && preferredAlly.IsAlive)
+            if (preferredAlly != null && preferredAlly.Side == BattleSide.Ally && preferredAlly.IsAlive && !preferredAlly.IsSubUnit)
             {
                 sourceAlly = preferredAlly;
                 return true;
@@ -1011,7 +1048,7 @@ namespace Game.Core
 
             if (!string.IsNullOrEmpty(requestedSourceId))
             {
-                if (!_unitsById.TryGetValue(requestedSourceId, out UnitState found) || found.Side != BattleSide.Ally || !found.IsAlive)
+                if (!_unitsById.TryGetValue(requestedSourceId, out UnitState found) || found.Side != BattleSide.Ally || !found.IsAlive || found.IsSubUnit)
                 {
                     sourceAlly = null;
                     reason = CardPlayFailureReason.InvalidSourceUnit;
@@ -1031,12 +1068,12 @@ namespace Game.Core
                 return true;
             }
 
-            // Pick frontmost living ally not already on targetCell
+            // Pick frontmost living non-SubUnit ally not already on targetCell
             UnitState candidate = null;
             for (int i = 0; i < _allies.Count; i++)
             {
                 UnitState ally = _allies[i];
-                if (!ally.IsAlive || ReferenceEquals(ally, unitOnTargetCell))
+                if (!ally.IsAlive || ally.IsSubUnit || ReferenceEquals(ally, unitOnTargetCell))
                 {
                     continue;
                 }
@@ -1235,99 +1272,203 @@ namespace Game.Core
                 return;
             }
 
-            if (skill.SkillId == "SK_HERO_01_STAR")
+            switch (skill.SkillId)
             {
-                for (int i = 0; i < _allies.Count; i++)
+                case "SK_HERO_01_STAR":
                 {
-                    if (_allies[i].IsAlive)
+                    UnitState target = SelectFrontmostLivingEnemy();
+                    if (target != null && skill.BaseDamage > 0)
                     {
-                        AddBlock(_allies[i], skill.BlockAmount, caster.UnitId, logs);
+                        DealDamage(caster, target, skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
                     }
-                }
-                ApplyStatus(caster, BattleStatusType.Taunt, 1, skill.StatusTurns, caster.UnitId, logs);
-                return;
-            }
-
-            if (skill.SkillId == "SK_HERO_01_SUN")
-            {
-                UnitState target = SelectFrontmostLivingEnemy();
-                if (target != null)
-                {
-                    int dmg = skill.BaseDamage + caster.Block;
-                    DealDamage(caster, target, dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
-                }
-                return;
-            }
-
-            if (skill.SkillId == "SK_HERO_02_STAR")
-            {
-                UnitState target = SelectFrontmostLivingEnemy();
-                if (target != null)
-                {
-                    if (target.Block > 0)
+                    if (caster.IsAlive)
                     {
-                        target.Block = Math.Max(0, target.Block - 6);
-                        SyncBlockStatus(target);
+                        ApplyStatus(caster, BattleStatusType.Taunt, 1, Math.Max(1, skill.StatusTurns), caster.UnitId, logs);
                     }
-                    DealDamage(caster, target, skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                    return;
                 }
-                return;
-            }
 
-            if (skill.SkillId == "SK_HERO_06_SUN")
-            {
-                UnitState target = SelectDebuffedOrFrontmostLivingEnemy();
-                if (target != null)
+                case "SK_HERO_01_SUN":
                 {
-                    bool hasDebuff = HasAnyDebuff(target);
-                    int dmg = hasDebuff ? (int)Math.Round(skill.BaseDamage * 1.5f) : skill.BaseDamage;
-                    DealDamage(caster, target, dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                    int healPct = skill.HealPercentMaxHp > 0 ? skill.HealPercentMaxHp : 25;
+                    int heal = Math.Max(1, (int)Math.Round(caster.GetEffectiveMaxHp(_board) * (healPct / 100f)));
+                    HealUnit(caster, heal, caster.UnitId, logs);
+                    AddBlock(caster, skill.BlockAmount > 0 ? skill.BlockAmount : 30, caster.UnitId, logs);
+                    return;
                 }
-                return;
-            }
 
-            if (skill.SkillId == "SK_HERO_04_STAR")
-            {
-                for (int i = 0; i < _allies.Count; i++)
+                case "SK_HERO_02_STAR":
                 {
-                    if (_allies[i].IsAlive)
+                    int maxConvert = skill.SecondaryParam > 0 ? skill.SecondaryParam : 2;
+                    var neighbors = new List<HexCoord>(_board.GetNeighbors(caster.Coord, excludeLocked: true));
+                    neighbors.Sort(BattleBoardQuery.CompareCoords);
+
+                    int converted = 0;
+                    for (int i = 0; i < neighbors.Count && converted < maxConvert; i++)
                     {
-                        HealUnit(_allies[i], skill.HealAmount, caster.UnitId, logs);
-                        CleanseDebuffs(_allies[i], caster.UnitId, logs);
-                        ApplyStatus(_allies[i], BattleStatusType.Regen, 5, skill.StatusTurns, caster.UnitId, logs);
-                    }
-                }
-                return;
-            }
-
-            if (skill.SkillId == "SK_HERO_05_STAR")
-            {
-                for (int hit = 0; hit < 2; hit++)
-                {
-                    for (int i = 0; i < _enemies.Count; i++)
-                    {
-                        if (_enemies[i].IsAlive)
+                        HexCellState cell = _board.GetCell(neighbors[i]);
+                        if (!cell.IsLocked && !cell.HasOccupantUnit && !cell.HasSpawnedObject && cell.Element != ElementType.Earth)
                         {
-                            DealDamage(caster, _enemies[i], skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                            _board.SetCellTerrain(cell.Coord, ElementType.Earth, 1);
+                            AppendLog(logs, caster.UnitId, BattleLogAction.TerrainChanged, targetCoord: cell.Coord, value: 1, detail: "Earth");
+                            converted++;
                         }
                     }
-                }
-                return;
-            }
 
-            if (skill.SkillId == "SK_HERO_05_SUN")
-            {
-                ApplyStatus(caster, BattleStatusType.Critical, 50, skill.StatusTurns, caster.UnitId, logs);
-                for (int i = 0; i < _enemies.Count; i++)
-                {
-                    if (_enemies[i].IsAlive)
-                    {
-                        DealDamage(caster, _enemies[i], skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
-                    }
+                    int regenVal = skill.StatusValue > 0 ? skill.StatusValue : 5;
+                    ApplyStatus(caster, BattleStatusType.Regen, regenVal, Math.Max(1, skill.StatusTurns), caster.UnitId, logs);
+                    return;
                 }
-                Energy += 1;
-                AppendLog(logs, caster.UnitId, BattleLogAction.EnergyChanged, value: Energy, detail: "+1 Energy (Skyline Waltz)");
-                return;
+
+                case "SK_HERO_02_SUN":
+                {
+                    UnitState target = SelectFrontmostLivingEnemy();
+                    if (target != null)
+                    {
+                        int adjacentEarth = BattleBoardQuery.CountAdjacentElementTiles(_board, caster.Coord, ElementType.Earth);
+                        int perTileBonus = skill.SecondaryParam > 0 ? skill.SecondaryParam : 10;
+                        int dmg = skill.BaseDamage + (adjacentEarth * perTileBonus);
+                        DealDamage(caster, target, dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                    }
+                    return;
+                }
+
+                case "SK_HERO_03_STAR":
+                {
+                    UnitState target = SelectFrontmostLivingEnemy();
+                    if (target != null)
+                    {
+                        if (skill.BaseDamage > 0)
+                        {
+                            DealDamage(caster, target, skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                        }
+                        if (target.IsAlive)
+                        {
+                            int poisonVal = skill.StatusValue > 0 ? skill.StatusValue : 3;
+                            ApplyStatus(target, BattleStatusType.Poison, poisonVal, Math.Max(1, skill.StatusTurns), caster.UnitId, logs);
+                        }
+                    }
+                    return;
+                }
+
+                case "SK_HERO_03_SUN":
+                {
+                    UnitState target = SelectPoisonedOrDebuffedOrFrontmostLivingEnemy();
+                    if (target != null)
+                    {
+                        int debuffCount = CountActiveDebuffs(target);
+                        int poisonBonus = target.HasStatus(BattleStatusType.Poison)
+                            ? (skill.SecondaryParam > 0 ? skill.SecondaryParam : 16)
+                            : 0;
+                        int dmg = skill.BaseDamage + poisonBonus + (debuffCount * 10);
+                        DealDamage(caster, target, dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                    }
+                    return;
+                }
+
+                case "SK_HERO_04_STAR":
+                {
+                    UnitState target = FindLowestHpRatioLivingAlly();
+                    if (target != null)
+                    {
+                        int healAmt = skill.HealAmount > 0 ? skill.HealAmount : 28;
+                        HealUnit(target, healAmt, caster.UnitId, logs);
+                        int regenVal = skill.StatusValue > 0 ? skill.StatusValue : 5;
+                        ApplyStatus(target, BattleStatusType.Regen, regenVal, Math.Max(1, skill.StatusTurns), caster.UnitId, logs);
+                    }
+                    return;
+                }
+
+                case "SK_HERO_04_SUN":
+                {
+                    SummonSubUnitForCaster(caster, logs);
+                    return;
+                }
+
+                case "SK_HERO_05_STAR":
+                {
+                    UnitState primary = SelectFrontmostLivingEnemy();
+                    if (primary == null)
+                    {
+                        return;
+                    }
+
+                    var targets = new List<UnitState> { primary };
+                    var seenIds = new HashSet<string>(StringComparer.Ordinal) { primary.UnitId };
+                    var neighbors = new List<HexCoord>(_board.GetNeighbors(primary.Coord, excludeLocked: true));
+                    neighbors.Sort(BattleBoardQuery.CompareCoords);
+
+                    for (int i = 0; i < neighbors.Count; i++)
+                    {
+                        if (TryGetLivingUnitAt(neighbors[i], out UnitState adj) && adj.Side == BattleSide.Enemy && seenIds.Add(adj.UnitId))
+                        {
+                            targets.Add(adj);
+                        }
+                    }
+
+                    int spdPct = skill.SecondaryParam > 0 ? skill.SecondaryParam : 50;
+                    int dmg = skill.BaseDamage + (int)Math.Round(caster.GetEffectiveSpd(_board) * (spdPct / 100f));
+                    for (int i = 0; i < targets.Count; i++)
+                    {
+                        if (!caster.IsAlive) break;
+                        if (targets[i].IsAlive)
+                        {
+                            DealDamage(caster, targets[i], dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                        }
+                    }
+                    return;
+                }
+
+                case "SK_HERO_05_SUN":
+                {
+                    int critVal = skill.StatusValue > 0 ? skill.StatusValue : 100;
+                    ApplyStatus(caster, BattleStatusType.Critical, critVal, Math.Max(1, skill.StatusTurns), caster.UnitId, logs);
+
+                    int hits = Math.Max(1, skill.HitCount);
+                    for (int hit = 0; hit < hits; hit++)
+                    {
+                        if (!caster.IsAlive) break;
+                        for (int i = 0; i < _enemies.Count; i++)
+                        {
+                            if (!caster.IsAlive) break;
+                            if (_enemies[i].IsAlive)
+                            {
+                                DealDamage(caster, _enemies[i], skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                            }
+                        }
+                    }
+                    return;
+                }
+
+                case "SK_HERO_06_STAR":
+                {
+                    UnitState target = SelectFrontmostLivingEnemy();
+                    if (target != null)
+                    {
+                        if (skill.BaseDamage > 0)
+                        {
+                            DealDamage(caster, target, skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                        }
+                        if (target.IsAlive)
+                        {
+                            ApplyStatus(target, BattleStatusType.Daze, 1, Math.Max(1, skill.StatusTurns), caster.UnitId, logs);
+                        }
+                    }
+                    return;
+                }
+
+                case "SK_HERO_06_SUN":
+                {
+                    UnitState target = SelectControlledOrFrontmostLivingEnemy();
+                    if (target != null)
+                    {
+                        bool controlled = IsControlled(target);
+                        float mult = controlled ? ((skill.SecondaryParam > 0 ? skill.SecondaryParam : 150) / 100f) : 1f;
+                        int dmg = Math.Max(1, (int)Math.Round(skill.BaseDamage * mult));
+                        DealDamage(caster, target, dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                    }
+                    return;
+                }
             }
 
             if (skill.TargetSide == CombatTargetSide.Ally)
@@ -1443,11 +1584,120 @@ namespace Game.Core
                         if (target != null)
                         {
                             DealDamage(hero, target, atk, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                            TryTriggerVesperaBasicAttackPassive(hero, target, logs);
                         }
                     }
                     break;
                 }
             }
+        }
+
+        private void ExecuteSubUnitActions(List<BattleLogEntry> logs)
+        {
+            var subUnits = new List<UnitState>();
+            for (int i = 0; i < _allies.Count; i++)
+            {
+                if (_allies[i].IsAlive && _allies[i].IsSubUnit)
+                {
+                    subUnits.Add(_allies[i]);
+                }
+            }
+
+            if (subUnits.Count == 0)
+            {
+                return;
+            }
+
+            subUnits.Sort((a, b) =>
+            {
+                int spdCmp = b.GetEffectiveSpd(_board).CompareTo(a.GetEffectiveSpd(_board));
+                if (spdCmp != 0) return spdCmp;
+                int coordCmp = BattleBoardQuery.CompareCoords(a.Coord, b.Coord);
+                if (coordCmp != 0) return coordCmp;
+                return string.Compare(a.UnitId, b.UnitId, StringComparison.Ordinal);
+            });
+
+            for (int i = 0; i < subUnits.Count; i++)
+            {
+                if (Outcome != BattleOutcome.Ongoing || !HasAnyLivingEnemy())
+                {
+                    break;
+                }
+
+                ExecuteHeroDefaultAction(subUnits[i], logs);
+            }
+        }
+
+        private void SummonSubUnitForCaster(UnitState caster, List<BattleLogEntry> logs)
+        {
+            var candidates = new List<HexCoord>();
+            IReadOnlyList<HexCoord> neighbors = _board.GetNeighbors(caster.Coord, excludeLocked: true);
+            for (int i = 0; i < neighbors.Count; i++)
+            {
+                HexCoord coord = neighbors[i];
+                if (!_board.IsAllySide(coord))
+                {
+                    continue;
+                }
+
+                HexCellState cell = _board.GetCell(coord);
+                if (cell.IsLocked || cell.HasOccupantUnit || cell.HasSpawnedObject)
+                {
+                    continue;
+                }
+
+                candidates.Add(coord);
+            }
+
+            if (candidates.Count == 0)
+            {
+                return;
+            }
+
+            candidates.Sort((a, b) =>
+            {
+                bool aWater = _board.GetCell(a).Element == ElementType.Water;
+                bool bWater = _board.GetCell(b).Element == ElementType.Water;
+                if (aWater != bWater) return aWater ? -1 : 1;
+                return BattleBoardQuery.CompareCoords(a, b);
+            });
+
+            HexCoord spawnCoord = candidates[0];
+            string subUnitId = $"SUB_{caster.UnitId}_{_nextSubUnitSeq++:D2}";
+            var subUnit = new UnitState(subUnitId, HeroCatalog.WaterSubUnit, spawnCoord, isSubUnit: true);
+            _allies.Add(subUnit);
+            _unitsById.Add(subUnit.UnitId, subUnit);
+            _board.PlaceUnit(spawnCoord, subUnit.UnitId);
+
+            AppendLog(logs, caster.UnitId, BattleLogAction.SubUnitSummoned, targetId: subUnit.UnitId, targetCoord: spawnCoord, value: subUnit.LiveHp, detail: subUnit.Name);
+        }
+
+        private void TryTriggerVesperaBasicAttackPassive(UnitState hero, UnitState target, List<BattleLogEntry> logs)
+        {
+            if (!_config.EnableHeroPassives || hero == null || !hero.IsAlive ||
+                !string.Equals(hero.DefinitionId, "HERO_06", StringComparison.Ordinal) ||
+                target == null || !target.IsAlive)
+            {
+                return;
+            }
+
+            int chance = hero.HeroDef?.PassiveSkill != null && hero.HeroDef.PassiveSkill.SecondaryParam > 0
+                ? hero.HeroDef.PassiveSkill.SecondaryParam
+                : 50;
+            if (!_rng.ChancePercent(chance))
+            {
+                return;
+            }
+
+            bool inflictSlow = _rng.NextInt(2) == 0;
+            BattleStatusType statusType = inflictSlow ? BattleStatusType.Slow : BattleStatusType.Weak;
+            int statusVal = inflictSlow ? 30 : 25;
+            int duration = hero.HeroDef?.PassiveSkill != null && hero.HeroDef.PassiveSkill.StatusTurns > 0
+                ? hero.HeroDef.PassiveSkill.StatusTurns
+                : 2;
+
+            ApplyStatus(target, statusType, statusVal, duration, hero.UnitId, logs);
+            AppendLog(logs, hero.UnitId, BattleLogAction.PassiveTriggered, targetId: target.UnitId, value: statusVal, detail: $"Hex Strike ({statusType})");
         }
 
         private void ExecuteEnemyTurn(List<BattleLogEntry> logs)
@@ -1734,12 +1984,23 @@ namespace Game.Core
                 UnitState nereia = FindLivingAllyByDefinition("HERO_04");
                 if (nereia != null)
                 {
-                    UnitState lowest = FindLowestHpRatioLivingAlly();
-                    if (lowest != null)
+                    int healAmt = nereia.HeroDef?.PassiveSkill != null && nereia.HeroDef.PassiveSkill.HealAmount > 0
+                        ? nereia.HeroDef.PassiveSkill.HealAmount
+                        : 6;
+
+                    HealUnit(nereia, healAmt, nereia.UnitId, logs);
+                    int healedCount = 1;
+                    for (int i = 0; i < _allies.Count; i++)
                     {
-                        HealUnit(lowest, 6, nereia.UnitId, logs);
-                        AppendLog(logs, nereia.UnitId, BattleLogAction.PassiveTriggered, targetId: lowest.UnitId, value: 6, detail: "Mist Veil");
+                        UnitState ally = _allies[i];
+                        if (!ally.IsAlive || ReferenceEquals(ally, nereia)) continue;
+                        if (nereia.Coord.AreAdjacent(ally.Coord))
+                        {
+                            HealUnit(ally, healAmt, nereia.UnitId, logs);
+                            healedCount++;
+                        }
                     }
+                    AppendLog(logs, nereia.UnitId, BattleLogAction.PassiveTriggered, targetId: nereia.UnitId, value: healAmt, detail: $"Mist Veil ({healedCount} units)");
                 }
             }
 
@@ -1976,13 +2237,17 @@ namespace Game.Core
                 dmg *= ElementCounterRules.GetDamageMultiplier(attacker.Element, target.Element);
             }
 
-            // HERO_02 Passive: +15% DMG when Resonance Chain >= 2
-            if (_config.EnableHeroPassives && attacker != null && attacker.DefinitionId == "HERO_02")
+            // HERO_03 Passive: Increases damage dealt per active debuff on target (Weak, Slow, Poison, Daze)
+            if (_config.EnableHeroPassives && attacker != null && attacker.DefinitionId == "HERO_03" && !isTriggeredDamage)
             {
-                if (BattleBoardQuery.GetResonanceChainLength(_board, attacker.Coord) >= 2)
+                int debuffCount = CountActiveDebuffs(target);
+                if (debuffCount > 0)
                 {
-                    dmg *= 1.15f;
-                    AppendLog(logs, attacker.UnitId, BattleLogAction.PassiveTriggered, targetId: target.UnitId, detail: "Fault Step (+15% DMG)");
+                    int pctPerDebuff = attacker.HeroDef?.PassiveSkill != null && attacker.HeroDef.PassiveSkill.SecondaryParam > 0
+                        ? attacker.HeroDef.PassiveSkill.SecondaryParam
+                        : 15;
+                    dmg *= 1f + (debuffCount * pctPerDebuff / 100f);
+                    AppendLog(logs, attacker.UnitId, BattleLogAction.PassiveTriggered, targetId: target.UnitId, value: debuffCount, detail: $"Ember Exploit (+{debuffCount * pctPerDebuff}% DMG)");
                 }
             }
 
@@ -2013,6 +2278,16 @@ namespace Game.Core
                 hpDamage,
                 isCrit ? $"Crit;Blocked={absorbed}" : $"Blocked={absorbed}");
 
+            // HERO_05 Passive: Landing Critical damage grants self Warcry (+ATK)
+            if (_config.EnableHeroPassives && attacker != null && attacker.IsAlive && attacker.DefinitionId == "HERO_05" && isCrit && !isTriggeredDamage)
+            {
+                int warcryAtk = attacker.HeroDef?.PassiveSkill != null && attacker.HeroDef.PassiveSkill.SecondaryParam > 0
+                    ? attacker.HeroDef.PassiveSkill.SecondaryParam
+                    : 6;
+                ApplyStatus(attacker, BattleStatusType.Warcry, value: warcryAtk, durationTurns: 2, sourceId: attacker.UnitId, logs: logs);
+                AppendLog(logs, attacker.UnitId, BattleLogAction.PassiveTriggered, targetId: attacker.UnitId, value: warcryAtk, detail: $"Gale Tempo (Warcry +{warcryAtk} ATK)");
+            }
+
             // Reflect
             if (!isTriggeredDamage && attacker != null && attacker.IsAlive && target.HasStatus(BattleStatusType.Reflect) && hpDamage > 0)
             {
@@ -2022,13 +2297,20 @@ namespace Game.Core
                 DealDamage(target, attacker, reflectDmg, ignoreElement: true, isTriggeredDamage: true, logs: logs);
             }
 
-            // HERO_03 Passive: Fire tiles burn attackers for 5 DMG
+            // HERO_01 Passive: Taking a non-triggered hit/attack grants Block and deals counter-attack damage to living attacker
             if (_config.EnableHeroPassives && !isTriggeredDamage && attacker != null && attacker.IsAlive &&
-                !ReferenceEquals(attacker, target) &&
-                target.DefinitionId == "HERO_03" && _board.GetCell(target.Coord).Element == ElementType.Fire)
+                !ReferenceEquals(attacker, target) && target.IsAlive && target.DefinitionId == "HERO_01")
             {
-                DealDamage(target, attacker, 5, ignoreElement: false, isTriggeredDamage: true, logs: logs);
-                AppendLog(logs, target.UnitId, BattleLogAction.PassiveTriggered, targetId: attacker.UnitId, value: 5, detail: "Cinder Echo");
+                int blockGain = target.HeroDef?.PassiveSkill != null && target.HeroDef.PassiveSkill.BlockAmount > 0
+                    ? target.HeroDef.PassiveSkill.BlockAmount
+                    : 6;
+                int counterPct = target.HeroDef?.PassiveSkill != null && target.HeroDef.PassiveSkill.SecondaryParam > 0
+                    ? target.HeroDef.PassiveSkill.SecondaryParam
+                    : 60;
+                AddBlock(target, blockGain, target.UnitId, logs);
+                int counterDmg = Math.Max(1, (int)Math.Round(target.GetEffectiveAtk(_board) * (counterPct / 100f)));
+                AppendLog(logs, target.UnitId, BattleLogAction.PassiveTriggered, targetId: attacker.UnitId, value: counterDmg, detail: $"Bastion Counter (+{blockGain} Block, {counterDmg} Counter)");
+                DealDamage(target, attacker, counterDmg, ignoreElement: false, isTriggeredDamage: true, logs: logs);
             }
 
             if (!target.IsAlive)
@@ -2300,44 +2582,79 @@ namespace Game.Core
             return tauntBest ?? best;
         }
 
-        private UnitState SelectDebuffedOrFrontmostLivingEnemy()
+        private UnitState SelectPoisonedOrDebuffedOrFrontmostLivingEnemy()
         {
-            UnitState tauntDebuffed = null;
-            UnitState debuffedBest = null;
-            for (int i = 0; i < _enemies.Count; i++)
-            {
-                UnitState enemy = _enemies[i];
-                if (!enemy.IsAlive || !HasAnyDebuff(enemy)) continue;
+            UnitState poisoned = SelectBestMatchingEnemy(u => u.HasStatus(BattleStatusType.Poison));
+            if (poisoned != null) return poisoned;
 
-                if (enemy.HasStatus(BattleStatusType.Taunt) &&
-                    (tauntDebuffed == null || enemy.Coord.X < tauntDebuffed.Coord.X ||
-                     (enemy.Coord.X == tauntDebuffed.Coord.X && enemy.Coord.Y > tauntDebuffed.Coord.Y)))
-                {
-                    tauntDebuffed = enemy;
-                }
+            UnitState debuffed = SelectBestMatchingEnemy(HasAnyDebuff);
+            if (debuffed != null) return debuffed;
 
-                if (debuffedBest == null || enemy.Coord.X < debuffedBest.Coord.X ||
-                    (enemy.Coord.X == debuffedBest.Coord.X && enemy.Coord.Y > debuffedBest.Coord.Y))
-                {
-                    debuffedBest = enemy;
-                }
-            }
-
-            if (tauntDebuffed != null) return tauntDebuffed;
-            if (debuffedBest != null) return debuffedBest;
             return SelectFrontmostLivingEnemy();
         }
 
-        private static bool HasAnyDebuff(UnitState unit)
+        private UnitState SelectControlledOrFrontmostLivingEnemy()
         {
+            UnitState controlled = SelectBestMatchingEnemy(IsControlled);
+            return controlled ?? SelectFrontmostLivingEnemy();
+        }
+
+        private UnitState SelectBestMatchingEnemy(Func<UnitState, bool> predicate)
+        {
+            UnitState tauntMatch = null;
+            UnitState normalMatch = null;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                UnitState enemy = _enemies[i];
+                if (!enemy.IsAlive || !predicate(enemy)) continue;
+
+                if (enemy.HasStatus(BattleStatusType.Taunt) && IsBetterFrontEnemy(enemy, tauntMatch))
+                {
+                    tauntMatch = enemy;
+                }
+
+                if (IsBetterFrontEnemy(enemy, normalMatch))
+                {
+                    normalMatch = enemy;
+                }
+            }
+
+            return tauntMatch ?? normalMatch;
+        }
+
+        private static bool IsBetterFrontEnemy(UnitState candidate, UnitState current)
+        {
+            if (current == null) return true;
+            if (candidate.Coord.X != current.Coord.X) return candidate.Coord.X < current.Coord.X;
+            if (candidate.Coord.Y != current.Coord.Y) return candidate.Coord.Y > current.Coord.Y;
+            return string.Compare(candidate.UnitId, current.UnitId, StringComparison.Ordinal) < 0;
+        }
+
+        private static int CountActiveDebuffs(UnitState unit)
+        {
+            if (unit == null) return 0;
+            int count = 0;
             foreach (BattleStatusType type in unit.Statuses.Keys)
             {
                 if (IsDebuff(type))
                 {
-                    return true;
+                    count++;
                 }
             }
-            return false;
+            return count;
+        }
+
+        private static bool IsControlled(UnitState unit)
+        {
+            return unit != null &&
+                   (unit.HasStatus(BattleStatusType.Daze) ||
+                    unit.HasStatus(BattleStatusType.Slow) ||
+                    unit.HasStatus(BattleStatusType.Weak));
+        }
+
+        private static bool HasAnyDebuff(UnitState unit)
+        {
+            return CountActiveDebuffs(unit) > 0;
         }
 
         private int ScaleIntentDamageByStatuses(UnitState enemy, int baseIntentDamage)
@@ -2473,7 +2790,7 @@ namespace Game.Core
             for (int i = 0; i < _allies.Count; i++)
             {
                 UnitState ally = _allies[i];
-                if (!ally.IsAlive) continue;
+                if (!ally.IsAlive || ally.IsSubUnit) continue;
                 int atk = ally.GetEffectiveAtk(_board);
                 if (best == null || atk > bestAtk)
                 {

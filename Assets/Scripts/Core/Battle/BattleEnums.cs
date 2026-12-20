@@ -122,6 +122,7 @@ namespace Game.Core
         PassiveTriggered = 25,
         EnergyChanged = 26,
         TurnEnded = 27,
-        BattleEnded = 28
+        BattleEnded = 28,
+        SubUnitSummoned = 29
     }
 }
