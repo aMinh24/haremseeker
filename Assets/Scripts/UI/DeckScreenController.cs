@@ -62,6 +62,7 @@ namespace HaremSeeker.UI
                     {
                         _activeFilter = f;
                         UITweenHelper.PunchButton(filterButtons[f].transform, 0.06f, 0.14f);
+                        RefreshFilterVisuals();
                         RefreshGrid();
                     });
                 }
@@ -73,6 +74,7 @@ namespace HaremSeeker.UI
         {
             UITweenHelper.FadeInPanel(canvasGroup, 0.22f);
             if (_selectedCard == null) _selectedCard = DemoUIDataCatalog.Cards[0];
+            RefreshFilterVisuals();
             RefreshGrid();
             RefreshInspector();
         }
@@ -124,6 +126,34 @@ namespace HaremSeeker.UI
             {
                 if (_cardViews[i].gameObject.activeSelf && _cardViews[i].Card != null)
                     _cardViews[i].SetSelected(_cardViews[i].Card.id == card.id);
+            }
+        }
+
+        private void RefreshFilterVisuals()
+        {
+            UIAtlasRefs atlas = _nav != null ? _nav.Atlas : null;
+            if (atlas == null || filterButtons == null) return;
+            Sprite goldNorm = atlas.Get("btn_gold_cta_normal");
+            Sprite goldPress = atlas.Get("btn_gold_cta_pressed") ?? goldNorm;
+            Sprite navyNorm = atlas.Get("btn_navy_gold_normal");
+            Sprite navyPress = atlas.Get("btn_navy_gold_pressed") ?? navyNorm;
+
+            for (int i = 0; i < filterButtons.Length; i++)
+            {
+                UnityEngine.UI.Button b = filterButtons[i];
+                if (b == null) continue;
+                bool active = i == _activeFilter;
+                Sprite norm = active ? goldNorm : navyNorm;
+                Sprite press = active ? goldPress : navyPress;
+                if (norm != null && b.image != null)
+                {
+                    b.image.sprite = norm;
+                    b.transition = UnityEngine.UI.Selectable.Transition.SpriteSwap;
+                    b.spriteState = new UnityEngine.UI.SpriteState { highlightedSprite = norm, pressedSprite = press, selectedSprite = norm };
+                }
+                var txt = b.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+                if (txt != null)
+                    txt.color = active ? new Color(0.03f, 0.06f, 0.14f, 1f) : UIPalette.Ivory;
             }
         }
 

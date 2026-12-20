@@ -18,6 +18,8 @@ namespace HaremSeeker.UI
         [SerializeField] private TMPro.TextMeshProUGUI[] nodeSubtitles = new TMPro.TextMeshProUGUI[5];
         [SerializeField] private UnityEngine.UI.Image[] heroHpFills = new UnityEngine.UI.Image[3];
         [SerializeField] private TMPro.TextMeshProUGUI[] powerSlotLabels = new TMPro.TextMeshProUGUI[4];
+        [SerializeField] private UnityEngine.UI.Image[] nodeSelectionGlows = new UnityEngine.UI.Image[5];
+        [SerializeField] private UnityEngine.UI.Image[] nodeLockBadges = new UnityEngine.UI.Image[5];
 
         private UINavigationController _nav;
         private List<MapNodeDef> _nodes;
@@ -25,7 +27,8 @@ namespace HaremSeeker.UI
         public void WireRefs(
             CanvasGroup cg, UnityEngine.UI.Button back, UnityEngine.UI.Button deck, TMPro.TextMeshProUGUI deckTxt,
             UnityEngine.UI.Button[] nBtns, UnityEngine.UI.Image[] nRings, TMPro.TextMeshProUGUI[] nTitles, TMPro.TextMeshProUGUI[] nSubs,
-            UnityEngine.UI.Image[] hpFills, TMPro.TextMeshProUGUI[] pwrLabels)
+            UnityEngine.UI.Image[] hpFills, TMPro.TextMeshProUGUI[] pwrLabels,
+            UnityEngine.UI.Image[] nGlows = null, UnityEngine.UI.Image[] nLocks = null)
         {
             canvasGroup = cg;
             backButton = back;
@@ -37,6 +40,8 @@ namespace HaremSeeker.UI
             nodeSubtitles = nSubs;
             heroHpFills = hpFills;
             powerSlotLabels = pwrLabels;
+            if (nGlows != null) nodeSelectionGlows = nGlows;
+            if (nLocks != null) nodeLockBadges = nLocks;
         }
 
         public void Initialize(UINavigationController nav)
@@ -88,8 +93,14 @@ namespace HaremSeeker.UI
                 if (nodeSubtitles[i] != null) nodeSubtitles[i].text = n.cleared ? "CLEARED" : (n.isCurrent ? "ACTIVE  •  TAP" : n.subtitle);
                 if (nodeRings[i] != null)
                 {
-                    nodeRings[i].color = n.cleared ? UIPalette.HpGreen : (n.isCurrent ? UIPalette.Cyan : new Color(0.55f, 0.65f, 0.80f, 0.5f));
+                    nodeRings[i].color = n.cleared
+                        ? new Color(0.76f, 0.96f, 0.84f, 1f)
+                        : (n.isCurrent ? Color.white : new Color(0.68f, 0.74f, 0.86f, 0.92f));
                 }
+                if (nodeSelectionGlows != null && i < nodeSelectionGlows.Length && nodeSelectionGlows[i] != null)
+                    nodeSelectionGlows[i].gameObject.SetActive(n.isCurrent);
+                if (nodeLockBadges != null && i < nodeLockBadges.Length && nodeLockBadges[i] != null)
+                    nodeLockBadges[i].gameObject.SetActive(!n.cleared && !n.isCurrent);
                 if (nodeButtons[i] != null)
                 {
                     nodeButtons[i].interactable = true; // allow demo quick-preview on every island!

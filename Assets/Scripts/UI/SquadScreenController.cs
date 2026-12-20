@@ -190,7 +190,7 @@ namespace HaremSeeker.UI
                 }
                 if (hexSlotRims[i] != null)
                 {
-                    hexSlotRims[i].color = occupied ? UIPalette.Cyan : new Color(0.55f, 0.72f, 0.92f, 0.45f);
+                    hexSlotRims[i].color = occupied ? Color.white : new Color(0.78f, 0.86f, 0.96f, 0.82f);
                 }
             }
 

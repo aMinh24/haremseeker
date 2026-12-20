@@ -51,7 +51,12 @@ namespace HaremSeeker.UI
         {
             UITweenHelper.FadeInPanel(canvasGroup, 0.24f);
             if (playButton != null) UITweenHelper.PulseScale(playButton.transform, 1.045f, 1.25f);
-            if (toastText != null) toastText.text = "";
+            if (toastText != null)
+            {
+                toastText.text = "";
+                if (toastText.transform.parent != null && toastText.transform.parent.name == "ToastPill")
+                    toastText.transform.parent.gameObject.SetActive(false);
+            }
             RefreshProgress();
         }
 
@@ -69,6 +74,8 @@ namespace HaremSeeker.UI
         private void ShowToast(string msg)
         {
             if (toastText == null) return;
+            if (toastText.transform.parent != null && toastText.transform.parent.name == "ToastPill")
+                toastText.transform.parent.gameObject.SetActive(!string.IsNullOrEmpty(msg));
             toastText.text = msg;
             UITweenHelper.PunchButton(toastText.transform, 0.05f, 0.2f);
         }

@@ -32,6 +32,14 @@ namespace HaremSeeker.UI
         private Material _fantasyTmpMat;
         private TMPro.TMP_FontAsset _packagedFallbackFont;
         private Material _packagedFallbackMat;
+        private bool _forcePackagedFallback;
+
+        public void SetForcePackagedFallback(bool forceFallback)
+        {
+            _forcePackagedFallback = forceFallback;
+            _typographyApplied = false;
+            ApplyTitleTypography();
+        }
 
         private void Awake()
         {
@@ -278,18 +286,21 @@ namespace HaremSeeker.UI
                     new Color(0.01f, 0.025f, 0.07f, 0.98f), 0.38f, -0.62f, 0.22f, 0.26f);
             }
 
-            ApplyCrispTextStyle(subTitleText, 0.08f, 0.32f, new Color32(5, 12, 26, 255),
-                new Color(0.01f, 0.025f, 0.07f, 0.98f), 0.30f, -0.52f, 0.20f, 0.30f);
-            ApplyCrispTextStyle(tapPromptText, 0.06f, 0.22f, new Color32(4, 10, 22, 255),
-                new Color(0.01f, 0.03f, 0.08f, 0.95f), 0.22f, -0.40f, 0.22f, 0.18f);
-            ApplyCrispTextStyle(loadPercentText, 0.08f, 0.32f, new Color32(4, 10, 22, 255),
-                new Color(0.01f, 0.025f, 0.07f, 0.98f), 0.26f, -0.44f, 0.20f, 0.30f);
-            ApplyCrispTextStyle(loadStatusText, 0.04f, 0.18f, new Color32(4, 10, 22, 255),
-                new Color(0.01f, 0.03f, 0.08f, 0.90f), 0.18f, -0.32f, 0.22f, 0.12f);
+            ApplyCrispTextStyle(subTitleText, 0.12f, 0.40f, new Color32(4, 10, 24, 255),
+                new Color(0.004f, 0.012f, 0.038f, 1.0f), 0.34f, -0.56f, 0.24f, 0.44f);
+            if (subTitleText != null) subTitleText.color = new Color32(246, 251, 255, 255);
+            ApplyCrispTextStyle(tapPromptText, 0.06f, 0.24f, new Color32(4, 10, 22, 255),
+                new Color(0.01f, 0.03f, 0.08f, 0.96f), 0.22f, -0.40f, 0.22f, 0.20f);
+            ApplyCrispTextStyle(loadPercentText, 0.12f, 0.42f, new Color32(4, 10, 24, 255),
+                new Color(0.004f, 0.012f, 0.038f, 1.0f), 0.32f, -0.50f, 0.22f, 0.44f);
+            if (loadPercentText != null) loadPercentText.color = new Color32(255, 249, 222, 255);
+            ApplyCrispTextStyle(loadStatusText, 0.05f, 0.20f, new Color32(4, 10, 22, 255),
+                new Color(0.01f, 0.03f, 0.08f, 0.92f), 0.18f, -0.32f, 0.22f, 0.14f);
         }
 
         private bool TryBuildFantasySerifFont()
         {
+            if (_forcePackagedFallback) return false;
             if (_fantasyTmpFont != null) return true;
             try
             {
