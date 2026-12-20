@@ -472,24 +472,24 @@ namespace HaremSeeker.EditorTools
 
             // Top Preview Card
             var prev = CreateImg("PreviewPanel", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(prev.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -146), new Vector2(-48, 220));
+            SetRect(prev.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -146), new Vector2(-64, 220));
             var pPort = CreateImg("PreviewPortrait", prev.transform, S("hero_01"), Color.white, false);
-            SetRect(pPort.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(28, 0), new Vector2(168, 168));
-            var pName = CreateTMP("PreviewName", prev.transform, "Aurelia  •  Vanguard  (EARTH)", 30, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(pName.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(216, 42), new Vector2(-240, 44));
-            var pStats = CreateTMP("PreviewStats", prev.transform, "HP 140   ATK 24   SPD 18   BLK 32", 22, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
-            SetRect(pStats.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(216, -6), new Vector2(-240, 40));
+            SetRect(pPort.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(36, 0), new Vector2(156, 156));
+            var pName = CreateTMP("PreviewName", prev.transform, "Aurelia  •  Vanguard  (EARTH)", 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            SetRect(pName.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(214, 42), new Vector2(-248, 44));
+            var pStats = CreateTMP("PreviewStats", prev.transform, "HP 140   ATK 24   SPD 18   BLK 32", 21, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
+            SetRect(pStats.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0.5f), new Vector2(214, -6), new Vector2(-248, 40));
 
             var presetA = CreateStyledButton("PresetABtn", prev.transform, S("btn_gold_cta_normal") ?? S("btn_gold_bevel"), "TEAM A", 20, UIPalette.NavyDeep, true);
-            SetRect((RectTransform)presetA.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(216, 20), new Vector2(188, 56));
+            SetRect((RectTransform)presetA.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(214, 20), new Vector2(184, 54));
             var presetB = CreateStyledButton("PresetBBtn", prev.transform, S("btn_navy_gold_normal") ?? S("btn_navy_bevel"), "TEAM B", 20, UIPalette.CyanLight, true);
-            SetRect((RectTransform)presetB.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(418, 20), new Vector2(188, 56));
+            SetRect((RectTransform)presetB.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(410, 20), new Vector2(184, 54));
 
-            // Middle Interactive 10-Hex (3-2-3-2) Formation Grid
+            // Middle Interactive 10-Hex (3-2-3-2) Formation Grid (safe stretch -64 for 9:16 & 9:20)
             var gridPanel = CreateImg("FormationGridPanel", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(gridPanel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(980, 740));
+            SetRect(gridPanel.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 20), new Vector2(-64, 740));
             var frontTag = CreateTMP("FrontTag", gridPanel.transform, "▲  ENEMY SIDE (FRONT ROW)  ▲", 20, UIPalette.DangerSoft, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(frontTag.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -18), new Vector2(-40, 32));
+            SetRect(frontTag.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(-80, 32));
 
             var hexBtns = new UnityEngine.UI.Button[10];
             var hexPorts = new UnityEngine.UI.Image[10];
@@ -502,25 +502,28 @@ namespace HaremSeeker.EditorTools
             for (int r = 0; r < rowCounts.Length; r++)
             {
                 int count = rowCounts[r];
-                float y = 210f - r * 146f;
+                float y = 204f - r * 144f;
                 for (int c = 0; c < count; c++)
                 {
-                    float x = (c - (count - 1) * 0.5f) * 235f;
+                    float x = (c - (count - 1) * 0.5f) * 218f;
                     var hGo = new GameObject($"HexSlot_{idx}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
                     hGo.transform.SetParent(gridPanel.transform, false);
                     var hRt = (RectTransform)hGo.transform;
-                    SetRect(hRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(168, 152));
+                    SetRect(hRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(162, 146));
                     var rimImg = hGo.GetComponent<UnityEngine.UI.Image>();
                     rimImg.sprite = S(rowElems[idx]);
                     rimImg.color = Color.white;
                     rimImg.raycastTarget = true;
 
                     var port = CreateImg("HeroToken", hGo.transform, S("hero_01"), Color.white, false);
-                    SetRect(port.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 12), new Vector2(88, 88));
+                    SetRect(port.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 14), new Vector2(86, 86));
                     port.gameObject.SetActive(false);
 
-                    var lbl = CreateTMP("Label", hGo.transform, $"H{idx + 1}", 18, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-                    SetRect(lbl.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 14), new Vector2(-12, 26));
+                    var lblBg = CreateImg("LabelPill", hGo.transform, S("pill_status_dark"), new Color(1f, 1f, 1f, 0.92f), false, true);
+                    SetRect(lblBg.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(138, 28));
+                    var lbl = CreateTMP("Label", lblBg.transform, $"H{idx + 1}", 17, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                    lbl.enableAutoSizing = true; lbl.fontSizeMin = 12; lbl.fontSizeMax = 18;
+                    Stretch(lbl.rectTransform, 14, 2, 14, 2);
 
                     hexBtns[idx] = hGo.GetComponent<UnityEngine.UI.Button>();
                     hexPorts[idx] = port;
@@ -530,18 +533,18 @@ namespace HaremSeeker.EditorTools
                 }
             }
 
-            // Bottom 6 Hero Portrait Strip (selection glow 9-slice rim + textured CapBg pill!)
+            // Bottom 6 Hero Portrait Strip (safe margin inside -64 stretch frame at both 9:16 & 9:20)
             var stripBg = CreateImg("HeroStrip", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(stripBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 290), new Vector2(-48, 204));
+            SetRect(stripBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 290), new Vector2(-64, 200));
             var stripBtns = new UnityEngine.UI.Button[6];
             var stripHis = new UnityEngine.UI.Image[6];
             for (int i = 0; i < 6; i++)
             {
                 var h = DemoUIDataCatalog.Heroes[i];
-                float x = (i - 2.5f) * 158f;
+                float x = (i - 2.5f) * 136f;
                 var slot = new GameObject($"HeroStrip_{i}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
                 slot.transform.SetParent(stripBg.transform, false);
-                SetRect((RectTransform)slot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 12), new Vector2(138, 138));
+                SetRect((RectTransform)slot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 12), new Vector2(118, 118));
                 var hitImg = slot.GetComponent<UnityEngine.UI.Image>();
                 hitImg.color = new Color(1, 1, 1, 0.004f);
                 hitImg.raycastTarget = true;
@@ -549,15 +552,15 @@ namespace HaremSeeker.EditorTools
                 var port = CreateImg("Portrait", slot.transform, S(h.portraitKey), Color.white, false);
                 Stretch(port.rectTransform, 0, 0, 0, 0);
 
-                // Textured 9-slice cyan/gold selection glow rim (replaces flat quad!)
+                // Textured 9-slice cyan/gold selection glow rim
                 var hi = CreateImg("Highlight", slot.transform, S("selection_glow_cyan"), UIPalette.GoldLight, false, true);
-                Stretch(hi.rectTransform, -10, -10, -10, -10);
+                Stretch(hi.rectTransform, -9, -9, -9, -9);
                 hi.gameObject.SetActive(i == 0);
 
                 var capBg = CreateImg("CapBg", slot.transform, S("pill_status_dark"), Color.white, false, true);
-                SetRect(capBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(6, 32));
-                var nm = CreateTMP("Name", capBg.transform, h.name, 16, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-                Stretch(nm.rectTransform, 10, 0, 10, 0);
+                SetRect(capBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 1), new Vector2(0, -4), new Vector2(8, 30));
+                var nm = CreateTMP("Name", capBg.transform, h.name, 15, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                Stretch(nm.rectTransform, 14, 0, 14, 0);
 
                 stripBtns[i] = slot.GetComponent<UnityEngine.UI.Button>();
                 stripHis[i] = hi;
@@ -585,7 +588,7 @@ namespace HaremSeeker.EditorTools
 
             // Showcase Card
             var topCard = CreateImg("ShowcasePanel", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(topCard.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(-48, 490));
+            SetRect(topCard.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(-64, 490));
 
             var port = CreateImg("ShowcasePortrait", topCard.transform, S("hero_01"), Color.white, false);
             SetRect(port.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(34, 18), new Vector2(310, 310));
@@ -612,27 +615,27 @@ namespace HaremSeeker.EditorTools
             var suBtn = CreateSkillCard(root, "SkillSun", S("ico_skill_sun"), "SUN DIAL", 240f, 120f);
 
             var skPanel = CreateImg("SkillDetailPanel", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(skPanel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -108), new Vector2(960, 210));
+            SetRect(skPanel.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -108), new Vector2(-64, 210));
             var skHead = CreateTMP("SkillHead", skPanel.transform, "PASSIVE  •  Bastion Oath", 26, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(skHead.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(36, -34), new Vector2(-72, 38));
+            SetRect(skHead.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(44, -34), new Vector2(-88, 38));
             var skDesc = CreateTMP("SkillDesc", skPanel.transform, "Start battle with +8 Block on Earth tiles.", 24, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
-            SetRect(skDesc.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(36, -24), new Vector2(-72, -86));
+            SetRect(skDesc.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(44, -24), new Vector2(-88, -86));
 
             var pulseBtn = CreateStyledButton("TestPulseButton", root, S("btn_gold_cta_normal") ?? S("btn_gold_bevel"), "TEST PULSE FX", 24, UIPalette.NavyDeep, true);
             SetRect((RectTransform)pulseBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 420), new Vector2(380, 80));
 
-            // Bottom 6 Hero switcher strip (9-slice selection glow rim!)
+            // Bottom 6 Hero switcher strip (safe margin inside -64 stretch frame at 9:16 & 9:20)
             var stripBg = CreateImg("HeroSwitcher", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(stripBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 185), new Vector2(-48, 190));
+            SetRect(stripBg.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, 185), new Vector2(-64, 190));
             var swBtns = new UnityEngine.UI.Button[6];
             var swHis = new UnityEngine.UI.Image[6];
             for (int i = 0; i < 6; i++)
             {
                 var h = DemoUIDataCatalog.Heroes[i];
-                float x = (i - 2.5f) * 158f;
+                float x = (i - 2.5f) * 136f;
                 var slot = new GameObject($"Switch_{i}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
                 slot.transform.SetParent(stripBg.transform, false);
-                SetRect((RectTransform)slot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(138, 138));
+                SetRect((RectTransform)slot.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0), new Vector2(118, 118));
                 var hitImg = slot.GetComponent<UnityEngine.UI.Image>();
                 hitImg.color = new Color(1, 1, 1, 0.004f);
                 hitImg.raycastTarget = true;
@@ -664,49 +667,71 @@ namespace HaremSeeker.EditorTools
 
             BuildSubHeader(root, "DECK & DUAL-CARD LIBRARY", out var backBtn);
 
-            // Top Card Inspector
+            // Top Card Inspector (safe margin -64 for 9:16 & 9:20, compact inner corners + generous text padding!)
             var inspPanel = CreateImg("InspectorPanel", root, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(inspPanel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(-48, 390));
+            inspPanel.pixelsPerUnitMultiplier = 3.0f;
+            SetRect(inspPanel.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -148), new Vector2(-64, 390));
 
             var inspGo = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, inspPanel.transform);
             inspGo.name = "InspectorDualCard";
-            SetRect((RectTransform)inspGo.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(36, 0), new Vector2(210, 315));
+            SetRect((RectTransform)inspGo.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(40, 0), new Vector2(196, 294));
             var inspCard = inspGo.GetComponent<DualCardView>();
 
-            var inspTitle = CreateTMP("InspectorTitle", inspPanel.transform, "Bastion Step  •  1E  •  1-Star", 26, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(inspTitle.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(276, -32), new Vector2(-300, 38));
+            var inspTitle = CreateTMP("InspectorTitle", inspPanel.transform, "Bastion Step  •  1E  •  1-Star", 25, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            inspTitle.enableAutoSizing = true; inspTitle.fontSizeMin = 17; inspTitle.fontSizeMax = 25;
+            SetRect(inspTitle.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(262, -32), new Vector2(-302, 38));
 
             var uhBox = CreateImg("UhBox", inspPanel.transform, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(uhBox.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(276, -92), new Vector2(-304, 118));
-            var uhT = CreateTMP("UhTitle", uhBox.transform, "UNIT HALF  —  Guard Stance", 22, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(uhT.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -16), new Vector2(-44, 32));
-            var uhD = CreateTMP("UhDesc", uhBox.transform, "+10 Block to ally.", 20, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
-            SetRect(uhD.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(22, -14), new Vector2(-44, -54));
+            uhBox.pixelsPerUnitMultiplier = 5.4f;
+            SetRect(uhBox.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(262, -92), new Vector2(-304, 118));
+            var uhT = CreateTMP("UhTitle", uhBox.transform, "UNIT HALF  —  Guard Stance", 21, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            uhT.enableAutoSizing = true; uhT.fontSizeMin = 14; uhT.fontSizeMax = 21;
+            SetRect(uhT.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(42, -18), new Vector2(-84, 30));
+            var uhD = CreateTMP("UhDesc", uhBox.transform, "+10 Block to ally.", 19, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
+            SetRect(uhD.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(42, -16), new Vector2(-84, -56));
 
             var thBox = CreateImg("ThBox", inspPanel.transform, S("panel_navy_gold_frame"), Color.white, false, true);
-            SetRect(thBox.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(276, 34), new Vector2(-304, 118));
-            var thT = CreateTMP("ThTitle", thBox.transform, "TERRAIN HALF  —  Earth Hex", 22, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            SetRect(thT.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(22, -16), new Vector2(-44, 32));
-            var thD = CreateTMP("ThDesc", thBox.transform, "Set Earth tile (+25% Block).", 20, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
-            SetRect(thD.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(22, -14), new Vector2(-44, -54));
+            thBox.pixelsPerUnitMultiplier = 5.4f;
+            SetRect(thBox.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(262, 34), new Vector2(-304, 118));
+            var thT = CreateTMP("ThTitle", thBox.transform, "TERRAIN HALF  —  Earth Hex", 21, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            thT.enableAutoSizing = true; thT.fontSizeMin = 14; thT.fontSizeMax = 21;
+            SetRect(thT.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(42, -18), new Vector2(-84, 30));
+            var thD = CreateTMP("ThDesc", thBox.transform, "Set Earth tile (+25% Block).", 19, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Left);
+            SetRect(thD.rectTransform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 0.5f), new Vector2(42, -16), new Vector2(-84, -56));
 
-            // Filter Bar (ALL, 1S, 2S, 3S, EARTH, FIRE, W/W)
-            string[] fNames = { "ALL", "1S", "2S", "3S", "EARTH", "FIRE", "W/W" };
+            // Responsive Safe-Area Filter Row (never clips on 9:20 ~966px OR 9:16 1080px!)
+            var filterRowGo = new GameObject("FilterRow", typeof(RectTransform), typeof(UnityEngine.UI.HorizontalLayoutGroup));
+            filterRowGo.transform.SetParent(root, false);
+            var filterRowRt = (RectTransform)filterRowGo.transform;
+            SetRect(filterRowRt, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -562), new Vector2(-64, 56));
+            var flg = filterRowGo.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            flg.spacing = 6f;
+            flg.childAlignment = TextAnchor.MiddleCenter;
+            flg.childControlWidth = true;
+            flg.childForceExpandWidth = true;
+            flg.childControlHeight = true;
+            flg.childForceExpandHeight = true;
+
+            string[] fNames = { "ALL", "1S", "2S", "3S", "EARTH", "FIRE", "WTR/WND" };
             var fBtns = new UnityEngine.UI.Button[7];
             for (int i = 0; i < 7; i++)
             {
-                float x = (i - 3f) * 145f;
-                var fb = CreateStyledButton($"Filter_{i}", root, i == 0 ? (S("btn_gold_cta_normal") ?? S("btn_gold_bevel")) : (S("btn_navy_gold_normal") ?? S("btn_navy_bevel")),
-                    fNames[i], 19, i == 0 ? UIPalette.NavyDeep : UIPalette.Ivory, true);
-                SetRect((RectTransform)fb.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -562), new Vector2(136, 56));
+                var fb = CreateStyledButton($"Filter_{i}", filterRowGo.transform, i == 0 ? (S("btn_gold_cta_normal") ?? S("btn_gold_bevel")) : (S("btn_navy_gold_normal") ?? S("btn_navy_bevel")),
+                    fNames[i], 17, i == 0 ? UIPalette.NavyDeep : UIPalette.Ivory, true);
+                fb.GetComponent<UnityEngine.UI.Image>().pixelsPerUnitMultiplier = 2.6f;
+                var fLbl = fb.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+                fLbl.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                fLbl.fontSizeMin = 9; fLbl.fontSizeMax = 17;
+                Stretch(fLbl.rectTransform, 14, 4, 14, 4);
                 fBtns[i] = fb;
             }
 
-            // Ornate backing behind ScrollView (no raw Viewport color box!)
-            var scrollFrame = CreateImg("CardScrollFrame", root, S("panel_navy_gold_frame"), new Color(0.90f, 0.94f, 1f, 0.88f), false, true);
+            // Ornate backing behind ScrollView (inset Viewport & shrink cellSize cleanly so corners never touch cards!)
+            var scrollFrame = CreateImg("CardScrollFrame", root, S("panel_navy_gold_frame"), new Color(0.90f, 0.94f, 1f, 0.92f), false, true);
+            scrollFrame.pixelsPerUnitMultiplier = 3.2f;
             var sfRt = scrollFrame.rectTransform;
             sfRt.anchorMin = new Vector2(0, 0); sfRt.anchorMax = new Vector2(1, 1);
-            sfRt.offsetMin = new Vector2(24, 168); sfRt.offsetMax = new Vector2(-24, -636);
+            sfRt.offsetMin = new Vector2(32, 168); sfRt.offsetMax = new Vector2(-32, -636);
 
             // ScrollRect with RectMask2D on transparent Viewport, GridLayoutGroup + ContentSizeFitter on Content ONLY!
             var scrollGo = new GameObject("CardScrollView", typeof(RectTransform), typeof(UnityEngine.UI.ScrollRect));
@@ -714,8 +739,8 @@ namespace HaremSeeker.EditorTools
             var scrollRt = (RectTransform)scrollGo.transform;
             scrollRt.anchorMin = new Vector2(0, 0);
             scrollRt.anchorMax = new Vector2(1, 1);
-            scrollRt.offsetMin = new Vector2(36, 180);
-            scrollRt.offsetMax = new Vector2(-36, -648);
+            scrollRt.offsetMin = new Vector2(56, 198);
+            scrollRt.offsetMax = new Vector2(-56, -664);
 
             var vpGo = new GameObject("Viewport", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.RectMask2D));
             vpGo.transform.SetParent(scrollGo.transform, false);
@@ -732,9 +757,9 @@ namespace HaremSeeker.EditorTools
             contentRt.offsetMax = Vector2.zero;
 
             var grid = contentGo.GetComponent<UnityEngine.UI.GridLayoutGroup>();
-            grid.cellSize = new Vector2(280, 420);
-            grid.spacing = new Vector2(24, 24);
-            grid.padding = new RectOffset(28, 28, 20, 28);
+            grid.cellSize = new Vector2(246, 369);
+            grid.spacing = new Vector2(18, 18);
+            grid.padding = new RectOffset(14, 14, 16, 22);
             grid.constraint = UnityEngine.UI.GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 3;
             grid.childAlignment = TextAnchor.UpperCenter;
@@ -927,9 +952,9 @@ namespace HaremSeeker.EditorTools
             string[] eNames = { "GOLEM", "KNIGHT", "WISP" };
             for (int i = 0; i < 3; i++)
             {
-                float x = (i - 1) * 316f;
+                float x = (i - 1) * 298f;
                 var box = CreateImg($"EnemyBadge_{i}", root, S("panel_navy_gold_frame"), Color.white, false, true);
-                SetRect(box.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -142), new Vector2(288, 92));
+                SetRect(box.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(x, -142), new Vector2(276, 92));
                 var intIco = CreateImg("IntentIcon", box.transform, S("ico_intent_atk"), Color.white, false);
                 SetRect(intIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 14), new Vector2(40, 40));
                 var intTxt = CreateTMP("IntentTxt", box.transform, "ATK 11", 18, UIPalette.DangerSoft, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
@@ -960,9 +985,9 @@ namespace HaremSeeker.EditorTools
             string[] aNames = { "AURELIA", "IGNIS", "SYLPHA" };
             for (int i = 0; i < 3; i++)
             {
-                float x = (i - 1) * 324f;
+                float x = (i - 1) * 304f;
                 var box = CreateImg($"AllyBadge_{i}", root, S("panel_navy_gold_frame"), Color.white, false, true);
-                SetRect(box.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x, 386), new Vector2(304, 78));
+                SetRect(box.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(x, 386), new Vector2(284, 78));
                 var nm = CreateTMP("AllyName", box.transform, aNames[i], 15, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
                 SetRect(nm.rectTransform, new Vector2(0, 1), new Vector2(0.45f, 1), new Vector2(0, 1), new Vector2(16, -8), new Vector2(0, 22));
                 var st = CreateTMP("AllyStat", box.transform, "140 HP | 8 B", 14, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
@@ -1166,7 +1191,7 @@ namespace HaremSeeker.EditorTools
 
             // Live Perf HUD — textured pill strip positioned cleanly below Enemy Intent row
             var perfRoot = CreateImg("PerfHudPill", host.transform, S("pill_status_dark"), Color.white, false, true);
-            SetRect(perfRoot.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -242), new Vector2(960, 50));
+            SetRect(perfRoot.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -242), new Vector2(-64, 50));
             var fpsTxt = CreateTMP("FpsText", perfRoot.transform, "60 FPS  (16.6 ms)", 19, UIPalette.HpGreen, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
             SetRect(fpsTxt.rectTransform, new Vector2(0, 0), new Vector2(0.32f, 1), new Vector2(0, 0.5f), new Vector2(68, 0), new Vector2(0, 0));
             var metTxt = CreateTMP("MetricsText", perfRoot.transform, "Main: 0.0ms | DC: 0 SP: 0 | GC: 0.0 KB/f | Tweens: 0", 17, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Right);
@@ -1434,21 +1459,24 @@ namespace HaremSeeker.EditorTools
                 mySize = new Vector2(
                     Mathf.Max(16f, (rt.anchorMax.x - rt.anchorMin.x) * parentSize.x + rt.sizeDelta.x),
                     Mathf.Max(16f, (rt.anchorMax.y - rt.anchorMin.y) * parentSize.y + rt.sizeDelta.y));
+                if (t.parent != null && t.parent.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>() != null)
+                    mySize.x = Mathf.Max(110f, parentSize.x / Mathf.Max(1, t.parent.childCount));
                 var img = t.GetComponent<UnityEngine.UI.Image>();
                 if (img != null && img.type == UnityEngine.UI.Image.Type.Sliced && img.sprite != null)
                 {
                     Vector4 b = img.sprite.border;
                     float hBorders = b.x + b.z;
                     float vBorders = b.y + b.w;
-                    float minPpuH = hBorders > 1f ? hBorders / (mySize.x * 0.72f) : 1f;
-                    float minPpuV = vBorders > 1f ? vBorders / (mySize.y * 0.72f) : 1f;
-                    img.pixelsPerUnitMultiplier = Mathf.Max(1.0f, img.pixelsPerUnitMultiplier, minPpuH, minPpuV);
+                    float minPpuH = hBorders > 1f ? hBorders / (mySize.x * 0.70f) : 1f;
+                    float minPpuV = vBorders > 1f ? vBorders / (mySize.y * 0.70f) : 1f;
+                    float frameMin = img.sprite.name == "panel_navy_gold_frame" ? 2.8f : 1.0f;
+                    img.pixelsPerUnitMultiplier = Mathf.Max(frameMin, img.pixelsPerUnitMultiplier, minPpuH, minPpuV);
                     if (t.GetComponent<UnityEngine.UI.Button>() != null)
                     {
                         var lbl = t.Find("Label")?.GetComponent<TMPro.TextMeshProUGUI>();
                         if (lbl != null)
                         {
-                            float hPad = Mathf.Clamp(mySize.x * 0.135f, 14f, 38f);
+                            float hPad = Mathf.Clamp(mySize.x * 0.135f, 12f, 38f);
                             lbl.rectTransform.offsetMin = new Vector2(hPad, 6f);
                             lbl.rectTransform.offsetMax = new Vector2(-hPad, -6f);
                         }
