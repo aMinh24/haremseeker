@@ -1,3 +1,4 @@
+using Game.Core.Run;
 using UnityEngine;
 
 namespace HaremSeeker.UI
@@ -21,7 +22,7 @@ namespace HaremSeeker.UI
         public void Initialize(UINavigationController nav)
         {
             _nav = nav;
-            BindBtn(playButton, () => _nav?.ShowScreen(UIScreenId.UI06_SkyMap));
+            BindBtn(playButton, () => _nav?.OpenSkyRunScreen());
             BindBtn(asyncPvpButton, () =>
             {
                 ShowToast("Async PvP: Mock Ghost Squad queued!");
@@ -68,7 +69,18 @@ namespace HaremSeeker.UI
         public void RefreshProgress()
         {
             if (progressText == null || _nav == null) return;
-            progressText.text = $"Floor {_nav.CurrentFloor}/5  •  Deck {_nav.DeckCount} Cards";
+            IRunController run = _nav.RunController;
+            if (run != null)
+            {
+                string statusTag = run.Status == RunStatus.InProgress
+                    ? $"Node {_nav.CurrentFloor}/5"
+                    : run.Status.ToString();
+                progressText.text = $"{statusTag}  •  Deck {run.Deck.Count} Cards";
+            }
+            else
+            {
+                progressText.text = $"Node {_nav.CurrentFloor}/5  •  Deck {_nav.DeckCount} Cards";
+            }
         }
 
         private void ShowToast(string msg)

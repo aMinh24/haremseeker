@@ -32,6 +32,8 @@ namespace Game.Core
         public IReadOnlyDictionary<string, HeroDefinition> HeroCatalogOverride { get; set; }
         public IReadOnlyDictionary<string, EnemyDefinition> EnemyCatalogOverride { get; set; }
         public IReadOnlyList<HexCoord> ExcludedTowerCoords { get; set; }
+        public IReadOnlyList<string> ActivePowerIds { get; set; }
+        public IReadOnlyDictionary<string, int> InitialAllyHpOverrides { get; set; }
 
         /// <summary>
         /// Creates a standard Quick Match 3v3 configuration aligned with DEMO-01:

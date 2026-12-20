@@ -14,49 +14,183 @@ namespace HaremSeeker.EditorTools
             Stretch(scrim.rectTransform, 0, 0, 0, 0);
 
             var box = CreatePanelBlock("ModalBox", root, RawPanelBg, RawBorderGold, 2.5f, true);
-            SetRect(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880, 820));
+            SetRect(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 1140));
 
-            var title = CreateTMP("Title", box.transform, "CHOOSE 1 REWARD CARD", 40, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -28), new Vector2(-48, 56));
+            var title = CreateTMP("Title", box.transform, "CHOOSE 1 CARD", 48, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            title.enableAutoSizing = true; title.fontSizeMin = 30; title.fontSizeMax = 48;
+            title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            SetRect(title.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(-48, 66));
+
             var sub = CreateTMP("Subtitle", box.transform, "Add a Dual-Purpose Card to your Sky Run deck", 26, UIPalette.CyanLight, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
-            SetRect(sub.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -90), new Vector2(-48, 42));
+            sub.enableAutoSizing = true; sub.fontSizeMin = 22; sub.fontSizeMax = 26;
+            SetRect(sub.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -96), new Vector2(-48, 44));
 
-            var rGo = new GameObject("RewardContainer", typeof(RectTransform));
+            // Reward Container: 3-column HorizontalLayoutGroup supporting Cards AND Power Options
+            var rGo = new GameObject("RewardContainer", typeof(RectTransform), typeof(UnityEngine.UI.HorizontalLayoutGroup));
             rGo.transform.SetParent(box.transform, false);
-            Stretch((RectTransform)rGo.transform, 16, 140, 16, 144);
+            Stretch((RectTransform)rGo.transform, 18, 152, 18, 154);
+            var rHlg = rGo.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>();
+            rHlg.spacing = 14f;
+            rHlg.childAlignment = TextAnchor.MiddleCenter;
+            rHlg.childControlWidth = true;
+            rHlg.childForceExpandWidth = true;
+            rHlg.childControlHeight = true;
+            rHlg.childForceExpandHeight = true;
+
             var rCards = new DualCardView[3];
+            var pwrBtns = new UnityEngine.UI.Button[3];
+            var pwrNames = new TMPro.TextMeshProUGUI[3];
+            var pwrTriggers = new TMPro.TextMeshProUGUI[3];
+            var pwrSummaries = new TMPro.TextMeshProUGUI[3];
+
             for (int i = 0; i < 3; i++)
             {
-                var c = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, rGo.transform);
+                var slot = new GameObject($"RewardSlot_{i}", typeof(RectTransform));
+                slot.transform.SetParent(rGo.transform, false);
+
+                var c = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, slot.transform);
                 c.name = $"RewardCard_{i}";
-                SetRect((RectTransform)c.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 274f, 0), new Vector2(256, 360));
+                Stretch((RectTransform)c.transform, 4, 150, 4, 150);
+                EnforceMinTmpFont(c.transform, 22f);
                 rCards[i] = c.GetComponent<DualCardView>();
+
+                var pBtn = CreateCleanButton($"PowerOption_{i}", slot.transform, RawPanelAlt, RawBorderCyan, "", 24, UIPalette.Ivory, 2.5f);
+                Stretch((RectTransform)pBtn.transform, 4, 130, 4, 130);
+                var existingLbl = pBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+                if (existingLbl != null) existingLbl.gameObject.SetActive(false);
+
+                var pTag = CreatePanelBlock("PowerTag", pBtn.transform, RawBgDeep, RawBorderGold, 1.5f, false);
+                SetRect(pTag.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -16), new Vector2(184, 42));
+                var pTagTxt = CreateTMP("TagTxt", pTag.transform, "POWER", 22, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                Stretch(pTagTxt.rectTransform, 4, 2, 4, 2);
+
+                var pName = CreateTMP("PowerName", pBtn.transform, "TERRA GUARD", 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                pName.enableAutoSizing = true; pName.fontSizeMin = 22; pName.fontSizeMax = 28;
+                SetRect(pName.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -72), new Vector2(-20, 62));
+
+                var pTrig = CreateTMP("PowerTrigger", pBtn.transform, "ON HEX CHANGE", 22, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                pTrig.enableAutoSizing = true; pTrig.fontSizeMin = 22; pTrig.fontSizeMax = 22;
+                pTrig.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                SetRect(pTrig.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -142), new Vector2(-18, 36));
+
+                var pSum = CreateTMP("PowerSummary", pBtn.transform, "Grant +6 Block to adjacent Ally Heroes.", 24, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+                pSum.enableAutoSizing = true; pSum.fontSizeMin = 22; pSum.fontSizeMax = 25;
+                pSum.textWrappingMode = TMPro.TextWrappingModes.Normal;
+                Stretch(pSum.rectTransform, 14, 96, 14, 188);
+
+                var claimPill = CreatePanelBlock("ClaimPill", pBtn.transform, RawBtnPrimary, UIPalette.GoldLight, 1.5f, false);
+                SetRect(claimPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 18), new Vector2(210, 60));
+                var claimTxt = CreateTMP("ClaimTxt", claimPill.transform, "SELECT", 26, UIPalette.NavyDeep, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                Stretch(claimTxt.rectTransform, 6, 2, 6, 2);
+
+                pBtn.gameObject.SetActive(false);
+                pwrBtns[i] = pBtn;
+                pwrNames[i] = pName;
+                pwrTriggers[i] = pTrig;
+                pwrSummaries[i] = pSum;
             }
 
+            // Camp Container (UI-07b)
             var cGo = new GameObject("CampContainer", typeof(RectTransform));
             cGo.transform.SetParent(box.transform, false);
-            Stretch((RectTransform)cGo.transform, 32, 140, 32, 144);
-            var healBtn = CreateCleanButton("CampHealBtn", cGo.transform, RawBtnPrimary, UIPalette.GoldLight, "REST  (+30% HP)", 36, UIPalette.NavyDeep);
-            SetRect((RectTransform)healBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 82), new Vector2(620, 118));
-            var remBtn = CreateCleanButton("CampRemoveBtn", cGo.transform, RawBtnSecondary, RawBorderCyan, "TRIM DECK  (-1 CARD)", 34, UIPalette.CyanLight);
-            SetRect((RectTransform)remBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -82), new Vector2(620, 118));
+            Stretch((RectTransform)cGo.transform, 32, 152, 32, 154);
+
+            var healBtn = CreateCleanButton("CampHealBtn", cGo.transform, RawBtnPrimary, UIPalette.GoldLight, "REST  (+30% HP)", 36, UIPalette.NavyDeep, 3f);
+            healBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 26;
+            SetRect((RectTransform)healBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 144), new Vector2(680, 124));
+            var healDetail = CreateTMP("HealDetail", cGo.transform, "Restore +30% MaxHP for living heroes", 24, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            healDetail.enableAutoSizing = true; healDetail.fontSizeMin = 22; healDetail.fontSizeMax = 25;
+            SetRect(healDetail.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 56), new Vector2(740, 44));
+
+            var remBtn = CreateCleanButton("CampRemoveBtn", cGo.transform, RawBtnSecondary, RawBorderCyan, "REMOVE CARD  (-1)", 36, UIPalette.CyanLight, 2.5f);
+            remBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 26;
+            SetRect((RectTransform)remBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -68), new Vector2(680, 124));
+            var remDetail = CreateTMP("RemoveDetail", cGo.transform, "Deck 12 cards (Min 5)  •  Pick 1 to cut", 24, UIPalette.Muted, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            remDetail.enableAutoSizing = true; remDetail.fontSizeMin = 22; remDetail.fontSizeMax = 25;
+            SetRect(remDetail.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -156), new Vector2(740, 44));
             cGo.SetActive(false);
 
+            // Deck Picker Container (Camp Remove + Run Deck Inspect)
+            var pGo = new GameObject("DeckPickerContainer", typeof(RectTransform));
+            pGo.transform.SetParent(box.transform, false);
+            Stretch((RectTransform)pGo.transform, 18, 152, 18, 154);
+
+            var pScroll = new GameObject("PickerScroll", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.RectMask2D), typeof(UnityEngine.UI.ScrollRect));
+            pScroll.transform.SetParent(pGo.transform, false);
+            Stretch((RectTransform)pScroll.transform, 0, 112, 0, 0);
+            pScroll.GetComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, 0.02f);
+
+            var pContent = new GameObject("Content", typeof(RectTransform), typeof(UnityEngine.UI.GridLayoutGroup), typeof(UnityEngine.UI.ContentSizeFitter));
+            pContent.transform.SetParent(pScroll.transform, false);
+            var pContentRt = (RectTransform)pContent.transform;
+            pContentRt.anchorMin = new Vector2(0, 1); pContentRt.anchorMax = new Vector2(1, 1); pContentRt.pivot = new Vector2(0.5f, 1);
+            pContentRt.anchoredPosition = Vector2.zero; pContentRt.sizeDelta = new Vector2(0, 900);
+            var pGrid = pContent.GetComponent<UnityEngine.UI.GridLayoutGroup>();
+            pGrid.cellSize = new Vector2(252, 352);
+            pGrid.spacing = new Vector2(14, 14);
+            pGrid.constraint = UnityEngine.UI.GridLayoutGroup.Constraint.FixedColumnCount;
+            pGrid.constraintCount = 3;
+            pGrid.padding = new RectOffset(10, 10, 10, 18);
+            pGrid.childAlignment = TextAnchor.UpperCenter;
+            pContent.GetComponent<UnityEngine.UI.ContentSizeFitter>().verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+            var pSr = pScroll.GetComponent<UnityEngine.UI.ScrollRect>();
+            pSr.content = pContentRt;
+            pSr.viewport = (RectTransform)pScroll.transform;
+            pSr.horizontal = false;
+
+            var pickerPool = new DualCardView[18];
+            for (int i = 0; i < 18; i++)
+            {
+                var pc = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, pContentRt);
+                pc.name = $"PickerCard_{i}";
+                EnforceMinTmpFont(pc.transform, 22f);
+                pickerPool[i] = pc.GetComponent<DualCardView>();
+            }
+
+            var pBackBtn = CreateCleanButton("PickerBackButton", pGo.transform, RawBtnSecondary, RawBorderCyan, "BACK", 32, UIPalette.CyanLight);
+            pBackBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 24;
+            SetRect((RectTransform)pBackBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 4), new Vector2(320, 96));
+            pGo.SetActive(false);
+
+            // Intro Container
             var iGo = new GameObject("IntroContainer", typeof(RectTransform));
             iGo.transform.SetParent(box.transform, false);
-            Stretch((RectTransform)iGo.transform, 32, 140, 32, 144);
+            Stretch((RectTransform)iGo.transform, 32, 152, 32, 154);
             var iDesc = CreateTMP("IntroDesc", iGo.transform, "20-Hex Arena (3v3)  •  Stand-on-Tile Resonance  •  3 Energy / Turn", 30, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            iDesc.enableAutoSizing = true; iDesc.fontSizeMin = 24; iDesc.fontSizeMax = 30;
             SetRect(iDesc.rectTransform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 72), new Vector2(-36, 160));
             var iStart = CreateCleanButton("IntroStartBtn", iGo.transform, RawBtnPrimary, UIPalette.GoldLight, "ENTER ARENA", 38, UIPalette.NavyDeep);
+            iStart.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 26;
             SetRect((RectTransform)iStart.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -82), new Vector2(460, 112));
             iGo.SetActive(false);
 
-            var closeBtn = CreateCleanButton("CloseButton", box.transform, RawBtnSecondary, RawBorderSubtle, "CLOSE", 30, UIPalette.Ivory);
-            SetRect((RectTransform)closeBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 26), new Vector2(320, 96));
+            // Footer Buttons: Skip & Later/Close
+            var skipBtn = CreateCleanButton("SkipButton", box.transform, RawBtnSecondary, RawBorderGold, "SKIP REWARD", 36, UIPalette.GoldLight);
+            var skipLbl = skipBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+            skipLbl.fontSizeMin = 24;
+            SetRect((RectTransform)skipBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-180, 26), new Vector2(360, 98));
+
+            var closeBtn = CreateCleanButton("CloseButton", box.transform, RawBtnSecondary, RawBorderSubtle, "LATER", 32, UIPalette.Ivory);
+            var closeLbl = closeBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+            closeLbl.fontSizeMin = 24;
+            SetRect((RectTransform)closeBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(190, 26), new Vector2(300, 98));
 
             var ctrl = root.gameObject.AddComponent<NodeModalController>();
             ctrl.WireRefs(cg, box.rectTransform, title, sub, rGo, rCards, cGo, healBtn, remBtn, iGo, iStart, closeBtn);
+            ctrl.WireRunRefs(pwrBtns, pwrNames, pwrTriggers, pwrSummaries, healDetail, remDetail, pGo, pContentRt, pickerPool, pBackBtn, skipBtn, skipLbl, closeLbl);
             return ctrl;
+        }
+
+        private static void EnforceMinTmpFont(Transform root, float minPt)
+        {
+            var tmps = root.GetComponentsInChildren<TMPro.TextMeshProUGUI>(true);
+            for (int i = 0; i < tmps.Length; i++)
+            {
+                if (tmps[i].enableAutoSizing)
+                    tmps[i].fontSizeMin = Mathf.Max(tmps[i].fontSizeMin, minPt);
+                else
+                    tmps[i].fontSize = Mathf.Max(tmps[i].fontSize, minPt);
+            }
         }
 
         private static ResultModalController BuildUI09_ResultModal(Transform parent)

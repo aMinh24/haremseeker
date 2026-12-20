@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 
 namespace Game.Core.Run
 {
@@ -664,9 +665,11 @@ namespace Game.Core.Run
             }
 
             var squadSlots = new DeploymentSlot[_squad.Count];
+            var hpOverrides = new Dictionary<string, int>(_squad.Count, StringComparer.Ordinal);
             for (int i = 0; i < _squad.Count; i++)
             {
                 squadSlots[i] = new DeploymentSlot(_squad[i].Definition.Id, _squad[i].DeploymentCoord);
+                hpOverrides[_squad[i].Definition.Id] = _squad[i].CurrentHp;
             }
 
             var deckCards = new DualPurposeCardDefinition[_deck.Count];
@@ -675,12 +678,23 @@ namespace Game.Core.Run
                 deckCards[i] = _deck[i].Definition;
             }
 
+            string[] activePowerIds = _acquiredPowers.Count > 0
+                ? new string[_acquiredPowers.Count]
+                : Array.Empty<string>();
+            for (int i = 0; i < _acquiredPowers.Count; i++)
+            {
+                activePowerIds[i] = _acquiredPowers[i].PowerId;
+            }
+
             ulong battleSeed = unchecked(Seed ^ ((ulong)(ActiveNodeIndex + 1) * 0x9E3779B97F4A7C15UL));
-            return node.Encounter.CreateBattleConfig(
+            BattleConfig config = node.Encounter.CreateBattleConfig(
                 battleSeed,
                 squadSlots,
                 deckCards,
                 _activeConfig.HeroCatalogMap);
+            config.ActivePowerIds = activePowerIds;
+            config.InitialAllyHpOverrides = new ReadOnlyDictionary<string, int>(hpOverrides);
+            return config;
         }
 
         private bool ValidateCampRemovePreconditions(out RunActionResult failure)

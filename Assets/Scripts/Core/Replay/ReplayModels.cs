@@ -282,6 +282,8 @@ namespace Game.Core.Replay
         public IReadOnlyDictionary<string, EnemyDefinition> EnemyCatalogOverride { get; }
         public IReadOnlyList<HexCoord> ExcludedTowerCoords { get; }
         public ReplayRunContext RunContext { get; }
+        public IReadOnlyList<string> ActivePowerIds { get; }
+        public IReadOnlyDictionary<string, int> InitialAllyHpOverrides { get; }
 
         public ReplayInitialConfig(
             ReplayBattleMode mode,
@@ -301,7 +303,9 @@ namespace Game.Core.Replay
             IReadOnlyDictionary<string, HeroDefinition> heroCatalogOverride = null,
             IReadOnlyDictionary<string, EnemyDefinition> enemyCatalogOverride = null,
             IReadOnlyList<HexCoord> excludedTowerCoords = null,
-            ReplayRunContext runContext = null)
+            ReplayRunContext runContext = null,
+            IReadOnlyList<string> activePowerIds = null,
+            IReadOnlyDictionary<string, int> initialAllyHpOverrides = null)
         {
             Mode = mode;
             Seed = seed;
@@ -322,6 +326,8 @@ namespace Game.Core.Replay
             EnemyCatalogOverride = CloneEnemyCatalog(enemyCatalogOverride);
             ExcludedTowerCoords = Array.AsReadOnly(CopyArray(excludedTowerCoords));
             RunContext = runContext;
+            ActivePowerIds = Array.AsReadOnly(CopyArray(activePowerIds));
+            InitialAllyHpOverrides = CloneHpOverrides(initialAllyHpOverrides);
         }
 
         /// <summary>
@@ -368,12 +374,14 @@ namespace Game.Core.Replay
                 config.HeroCatalogOverride,
                 config.EnemyCatalogOverride,
                 excluded,
-                runContext);
+                runContext,
+                config.ActivePowerIds,
+                config.InitialAllyHpOverrides);
         }
 
         /// <summary>
         /// Builds a <see cref="BattleConfig"/> from an active combat node in <paramref name="run"/>,
-        /// optionally applying each hero's carried-over Run HP via <see cref="BattleConfig.HeroCatalogOverride"/>.
+        /// optionally applying each hero's carried-over Run HP via <see cref="BattleConfig.InitialAllyHpOverrides"/>.
         /// </summary>
         public static BattleConfig CreateRunBattleConfig(IRunController run, bool carryOverHeroHp = true)
         {
@@ -387,39 +395,28 @@ namespace Game.Core.Replay
 
             if (!carryOverHeroHp)
             {
+                config.InitialAllyHpOverrides = null;
                 return config;
             }
 
-            RunStateSnapshot runSnap = run.GetSnapshot();
-            IReadOnlyDictionary<string, HeroDefinition> baseCatalog = config.HeroCatalogOverride ?? HeroCatalog.ById;
-            var overriddenCatalog = new Dictionary<string, HeroDefinition>(baseCatalog.Count, StringComparer.Ordinal);
-            foreach (KeyValuePair<string, HeroDefinition> kvp in baseCatalog)
+            if (config.InitialAllyHpOverrides == null)
             {
-                overriddenCatalog[kvp.Key] = CloneHeroDefinition(kvp.Value);
-            }
-
-            if (runSnap != null && runSnap.Squad != null)
-            {
-                for (int i = 0; i < runSnap.Squad.Count; i++)
+                RunStateSnapshot runSnap = run.GetSnapshot();
+                if (runSnap != null && runSnap.Squad != null)
                 {
-                    RunHeroSnapshot heroSnap = runSnap.Squad[i];
-                    if (heroSnap == null || string.IsNullOrEmpty(heroSnap.HeroId)) continue;
-
-                    HeroDefinition baseDef = heroSnap.Definition;
-                    if (baseDef == null && overriddenCatalog.TryGetValue(heroSnap.HeroId, out HeroDefinition found))
+                    var hpOverrides = new Dictionary<string, int>(runSnap.Squad.Count, StringComparer.Ordinal);
+                    for (int i = 0; i < runSnap.Squad.Count; i++)
                     {
-                        baseDef = found;
+                        RunHeroSnapshot heroSnap = runSnap.Squad[i];
+                        if (heroSnap != null && !string.IsNullOrEmpty(heroSnap.HeroId))
+                        {
+                            hpOverrides[heroSnap.HeroId] = Math.Max(0, heroSnap.CurrentHp);
+                        }
                     }
-
-                    if (baseDef != null)
-                    {
-                        int carriedHp = Math.Max(1, heroSnap.CurrentHp);
-                        overriddenCatalog[heroSnap.HeroId] = CloneHeroDefinitionWithMaxHp(baseDef, carriedHp);
-                    }
+                    config.InitialAllyHpOverrides = new ReadOnlyDictionary<string, int>(hpOverrides);
                 }
             }
 
-            config.HeroCatalogOverride = new ReadOnlyDictionary<string, HeroDefinition>(overriddenCatalog);
             return config;
         }
 
@@ -529,7 +526,9 @@ namespace Game.Core.Replay
                 DeckCards = CloneCardDefinitions(DeckCards),
                 HeroCatalogOverride = CloneHeroCatalog(HeroCatalogOverride),
                 EnemyCatalogOverride = CloneEnemyCatalog(EnemyCatalogOverride),
-                ExcludedTowerCoords = CopyArray(ExcludedTowerCoords)
+                ExcludedTowerCoords = CopyArray(ExcludedTowerCoords),
+                ActivePowerIds = CopyArray(ActivePowerIds),
+                InitialAllyHpOverrides = CloneHpOverrides(InitialAllyHpOverrides)
             };
         }
 
@@ -783,6 +782,21 @@ namespace Game.Core.Replay
                 }
             }
             return new ReadOnlyDictionary<string, HeroDefinition>(dict);
+        }
+
+        private static IReadOnlyDictionary<string, int> CloneHpOverrides(IReadOnlyDictionary<string, int> source)
+        {
+            if (source == null) return null;
+
+            var dict = new Dictionary<string, int>(source.Count, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, int> kvp in source)
+            {
+                if (!string.IsNullOrEmpty(kvp.Key))
+                {
+                    dict[kvp.Key] = kvp.Value;
+                }
+            }
+            return new ReadOnlyDictionary<string, int>(dict);
         }
 
         internal static HeroDefinition CloneHeroDefinition(HeroDefinition h)

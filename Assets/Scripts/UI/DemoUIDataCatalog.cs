@@ -19,7 +19,8 @@ namespace HaremSeeker.UI
     {
         RewardSelect,
         CampChoice,
-        RunIntro
+        RunIntro,
+        DeckInspect
     }
 
     [Serializable]

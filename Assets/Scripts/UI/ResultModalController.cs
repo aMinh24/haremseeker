@@ -1,10 +1,11 @@
 using Game.Core;
+using Game.Core.Run;
 using UnityEngine;
 
 namespace HaremSeeker.UI
 {
     /// <summary>
-    /// UI-09 Battle & Run Result Modal with Victory/Defeat stats and Continue / Rematch / Lobby actions.
+    /// UI-09 Battle & Run Result Modal with Victory/Defeat/Run Summary stats and Continue / New Run / Rematch / Replay / Lobby actions.
     /// </summary>
     public class ResultModalController : MonoBehaviour
     {
@@ -13,12 +14,14 @@ namespace HaremSeeker.UI
         [SerializeField] private TMPro.TextMeshProUGUI bannerText;
         [SerializeField] private TMPro.TextMeshProUGUI statsText;
         [SerializeField] private UnityEngine.UI.Button continueButton;
+        [SerializeField] private TMPro.TextMeshProUGUI continueButtonLabel;
         [SerializeField] private UnityEngine.UI.Button rematchButton;
         [SerializeField] private UnityEngine.UI.Button replayButton;
         [SerializeField] private UnityEngine.UI.Button lobbyButton;
 
         private UINavigationController _nav;
         private bool _isOpen;
+        private bool _isRunTerminal;
 
         public bool IsOpen => _isOpen && canvasGroup != null && canvasGroup.gameObject.activeSelf;
 
@@ -30,6 +33,8 @@ namespace HaremSeeker.UI
             canvasGroup = cg; cardBox = box; bannerText = banner; statsText = stats;
             continueButton = cont; rematchButton = rematch; lobbyButton = lobby;
             replayButton = replay;
+            if (continueButton != null)
+                continueButtonLabel = continueButton.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
         }
 
         public void Initialize(UINavigationController nav)
@@ -38,7 +43,7 @@ namespace HaremSeeker.UI
             if (continueButton != null)
             {
                 continueButton.onClick.RemoveAllListeners();
-                continueButton.onClick.AddListener(() => { Close(); _nav?.ShowScreen(UIScreenId.UI06_SkyMap); });
+                continueButton.onClick.AddListener(OnContinueClicked);
             }
             if (rematchButton != null)
             {
@@ -67,29 +72,67 @@ namespace HaremSeeker.UI
         public void OpenOutcome(BattleOutcome outcome, int turns, int cardsPlayed, string detailSummary, bool isRunBattle = false)
         {
             _isOpen = true;
+            _isRunTerminal = false;
+
+            IRunController run = _nav?.RunController;
+            RunStatus runStatus = isRunBattle && run != null ? run.Status : RunStatus.InProgress;
+            bool isRunEnd = isRunBattle && (runStatus == RunStatus.Victory || runStatus == RunStatus.Defeat);
+            _isRunTerminal = isRunEnd;
+
             if (bannerText != null)
             {
-                switch (outcome)
+                if (isRunBattle && runStatus == RunStatus.Victory)
                 {
-                    case BattleOutcome.Victory:
-                        bannerText.text = "VICTORY";
-                        bannerText.color = UIPalette.GoldLight;
-                        break;
-                    case BattleOutcome.Draw:
-                        bannerText.text = "DRAW";
-                        bannerText.color = UIPalette.CyanLight;
-                        break;
-                    default:
-                        bannerText.text = "DEFEAT";
-                        bannerText.color = UIPalette.DangerSoft;
-                        break;
+                    bannerText.text = "RUN VICTORY!";
+                    bannerText.color = UIPalette.GoldLight;
+                }
+                else if (isRunBattle && runStatus == RunStatus.Defeat)
+                {
+                    bannerText.text = "RUN DEFEAT";
+                    bannerText.color = UIPalette.DangerSoft;
+                }
+                else
+                {
+                    switch (outcome)
+                    {
+                        case BattleOutcome.Victory:
+                            bannerText.text = "VICTORY";
+                            bannerText.color = UIPalette.GoldLight;
+                            break;
+                        case BattleOutcome.Draw:
+                            bannerText.text = "DRAW";
+                            bannerText.color = UIPalette.CyanLight;
+                            break;
+                        default:
+                            bannerText.text = "DEFEAT";
+                            bannerText.color = UIPalette.DangerSoft;
+                            break;
+                    }
                 }
             }
-            bool showContinue = isRunBattle && outcome == BattleOutcome.Victory;
-            if (continueButton != null) continueButton.gameObject.SetActive(showContinue);
+
+            bool hasReplay = replayButton != null && _nav != null && _nav.HasLastMatchReplay;
+            bool showContinue = isRunBattle && (outcome == BattleOutcome.Victory || isRunEnd);
+            if (continueButton != null)
+            {
+                continueButton.gameObject.SetActive(showContinue);
+                if (continueButtonLabel != null)
+                    continueButtonLabel.text = isRunEnd ? "NEW RUN" : "CONTINUE MAP";
+                var crt = continueButton.transform as RectTransform;
+                if (crt != null)
+                {
+                    crt.anchoredPosition = new Vector2(hasReplay ? -202f : 0f, 166f);
+                    crt.sizeDelta = new Vector2(hasReplay ? 380f : 480f, 104f);
+                }
+            }
+
+            if (rematchButton != null)
+            {
+                rematchButton.gameObject.SetActive(!isRunBattle);
+            }
+
             if (replayButton != null)
             {
-                bool hasReplay = _nav != null && _nav.HasLastMatchReplay;
                 replayButton.gameObject.SetActive(hasReplay);
                 replayButton.interactable = hasReplay;
                 var rt = replayButton.transform as RectTransform;
@@ -99,6 +142,17 @@ namespace HaremSeeker.UI
                     rt.sizeDelta = new Vector2(showContinue ? 380f : 480f, 104f);
                 }
             }
+
+            if (lobbyButton != null)
+            {
+                var lrt = lobbyButton.transform as RectTransform;
+                if (lrt != null)
+                {
+                    lrt.anchoredPosition = new Vector2(isRunBattle ? 0f : 202f, 42f);
+                    lrt.sizeDelta = new Vector2(isRunBattle ? 480f : 380f, 104f);
+                }
+            }
+
             if (statsText != null)
             {
                 statsText.text = string.IsNullOrEmpty(detailSummary)
@@ -106,6 +160,25 @@ namespace HaremSeeker.UI
                     : detailSummary;
             }
             UITweenHelper.PopInModal(canvasGroup, cardBox, 0.28f);
+        }
+
+        private void OnContinueClicked()
+        {
+            Close();
+            if (_nav == null) return;
+
+            if (_isRunTerminal)
+            {
+                _nav.StartNewRun();
+                _nav.ShowScreen(UIScreenId.UI06_SkyMap);
+                return;
+            }
+
+            _nav.ShowScreen(UIScreenId.UI06_SkyMap);
+            if (_nav.RunController != null && _nav.RunController.PendingChoice != null)
+            {
+                _nav.OpenRunPendingChoiceModal();
+            }
         }
 
         public void Close()

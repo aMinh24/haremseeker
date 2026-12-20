@@ -36,8 +36,10 @@ namespace HaremSeeker.UI
 
         private CardDef _card;
         private CardInstanceSnapshot _snapshot;
+        private DualPurposeCardDefinition _coreDef;
         private Action<CardDef> _onClick;
         private Action<CardInstanceSnapshot> _onSnapshotClick;
+        private Action<DualPurposeCardDefinition> _onCoreDefClick;
         private Action<DualCardView, PointerEventData> _onBeginDrag;
         private Action<DualCardView, PointerEventData> _onDrag;
         private Action<DualCardView, PointerEventData> _onEndDrag;
@@ -56,6 +58,7 @@ namespace HaremSeeker.UI
 
         public CardDef Card => _card;
         public CardInstanceSnapshot Snapshot => _snapshot;
+        public DualPurposeCardDefinition CoreDefinition => _coreDef;
         public RectTransform RootRect => rootRect != null ? rootRect : (RectTransform)transform;
 
         private void Awake()
@@ -106,8 +109,10 @@ namespace HaremSeeker.UI
         {
             _card = card;
             _snapshot = null;
+            _coreDef = null;
             _onClick = onClick;
             _onSnapshotClick = null;
+            _onCoreDefClick = null;
             _forceShowTitle = false;
             ClearDragHandlers();
 
@@ -140,6 +145,42 @@ namespace HaremSeeker.UI
                 compact);
         }
 
+        public void BindCoreDefinition(
+            DualPurposeCardDefinition def,
+            UIAtlasRefs atlas,
+            Action<DualPurposeCardDefinition> onClick,
+            bool compact = false)
+        {
+            _coreDef = def;
+            _card = null;
+            _snapshot = null;
+            _onCoreDefClick = onClick;
+            _onClick = null;
+            _onSnapshotClick = null;
+            _forceShowTitle = true;
+            ClearDragHandlers();
+
+            if (def == null) return;
+
+            string uhKey = ResolveArtKey(def.UnitHalf?.HalfId, def.UnitHalf?.IconKey, "uh_");
+            string thKey = ResolveArtKey(def.TerrainHalf?.HalfId, def.TerrainHalf?.IconKey, "th_");
+            string elementStr = ResolveCardElement(def);
+
+            ApplyVisuals(
+                def.Title,
+                def.Stars,
+                def.EnergyCost,
+                elementStr,
+                uhKey,
+                thKey,
+                def.UnitHalf != null ? def.UnitHalf.Name : "",
+                def.UnitHalf != null ? def.UnitHalf.Description : "",
+                def.TerrainHalf != null ? def.TerrainHalf.Name : "",
+                def.TerrainHalf != null ? def.TerrainHalf.Description : "",
+                atlas,
+                compact);
+        }
+
         public void BindSnapshot(
             CardInstanceSnapshot snapshot,
             UIAtlasRefs atlas,
@@ -152,8 +193,10 @@ namespace HaremSeeker.UI
         {
             _snapshot = snapshot;
             _card = null;
+            _coreDef = null;
             _onClick = null;
             _onSnapshotClick = onSnapshotClick;
+            _onCoreDefClick = null;
             _forceShowTitle = false;
             _onBeginDrag = onBeginDrag;
             _onDrag = onDrag;
@@ -476,6 +519,7 @@ namespace HaremSeeker.UI
             UITweenHelper.PunchButton(RootRect, 0.08f, 0.16f);
             _onClick?.Invoke(_card);
             _onSnapshotClick?.Invoke(_snapshot);
+            _onCoreDefClick?.Invoke(_coreDef);
         }
     }
 }

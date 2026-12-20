@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Run;
 
 namespace Game.Core
 {
@@ -179,9 +180,11 @@ namespace Game.Core
         private readonly List<BattleLogEntry> _logEntries = new List<BattleLogEntry>();
         private readonly Dictionary<HexCoord, int> _lockedTileTurns = new Dictionary<HexCoord, int>();
         private readonly HashSet<HexCoord> _excludedTowerCoords = new HashSet<HexCoord>();
+        private readonly HashSet<string> _activePowerIds = new HashSet<string>(StringComparer.Ordinal);
 
         private int _nextLogSeq = 1;
         private int _nextSubUnitSeq = 1;
+        private bool _isResolvingVenomSpark;
 
         public ulong Seed { get; }
         public int Turn { get; private set; }
@@ -207,6 +210,11 @@ namespace Game.Core
         public int DrawPileCount => _drawPile.Count;
         public int DiscardPileCount => _discardPile.Count;
         public int BurnedPileCount => _burnedPile.Count;
+
+        public bool HasActivePower(string powerId)
+        {
+            return !string.IsNullOrEmpty(powerId) && _activePowerIds.Contains(powerId);
+        }
 
         public IReadOnlyList<CardInstanceSnapshot> Hand
         {
@@ -263,6 +271,18 @@ namespace Game.Core
                 }
             }
 
+            if (_config.ActivePowerIds != null)
+            {
+                for (int i = 0; i < _config.ActivePowerIds.Count; i++)
+                {
+                    string powerId = _config.ActivePowerIds[i];
+                    if (!string.IsNullOrWhiteSpace(powerId))
+                    {
+                        _activePowerIds.Add(powerId);
+                    }
+                }
+            }
+
             IReadOnlyDictionary<string, HeroDefinition> heroCatalog = _config.HeroCatalogOverride ?? HeroCatalog.ById;
             IReadOnlyDictionary<string, EnemyDefinition> enemyCatalog = _config.EnemyCatalogOverride ?? EnemyCatalog.ById;
 
@@ -282,9 +302,23 @@ namespace Game.Core
                 DeploymentSlot slot = allySlots[i];
                 HeroDefinition hero = heroCatalog[slot.HeroId];
                 var unit = new UnitState(hero.Id, hero, slot.Coord);
+                if (_config.InitialAllyHpOverrides != null &&
+                    _config.InitialAllyHpOverrides.TryGetValue(unit.UnitId, out int hpOverride))
+                {
+                    int clampedHp = Math.Max(0, Math.Min(unit.BaseMaxHp, hpOverride));
+                    unit.LiveHp = clampedHp;
+                    if (unit.LiveHp <= 0)
+                    {
+                        unit.Block = 0;
+                        unit.Statuses.Clear();
+                    }
+                }
                 _allies.Add(unit);
                 _unitsById.Add(unit.UnitId, unit);
-                _board.PlaceUnit(slot.Coord, unit.UnitId);
+                if (unit.IsAlive)
+                {
+                    _board.PlaceUnit(slot.Coord, unit.UnitId);
+                }
             }
 
             // Spawn Enemies
@@ -324,8 +358,11 @@ namespace Game.Core
             var initialLogs = new List<BattleLogEntry>();
             AppendLog(initialLogs, "SYSTEM", BattleLogAction.BattleStarted, detail: $"Seed={Seed}");
 
-            ApplyBattleStartPassives(initialLogs);
-            BeginPlayerTurn(initialLogs);
+            if (!EvaluateEndCondition(initialLogs))
+            {
+                ApplyBattleStartPassives(initialLogs);
+                BeginPlayerTurn(initialLogs);
+            }
             FlushLogs(initialLogs);
         }
 
@@ -610,29 +647,55 @@ namespace Game.Core
             Energy = _config.EnergyPerTurn;
             AppendLog(logs, "PLAYER", BattleLogAction.EnergyChanged, value: Energy);
 
-            DrawCards(_config.CardsDrawnPerTurn, logs);
+            int drawCount = _config.CardsDrawnPerTurn;
+            int handLimit = _config.MaxHandSize;
+            if (Turn == 1 && HasActivePower(PowerCatalog.QuickDraw.PowerId))
+            {
+                int extra = Math.Max(1, PowerCatalog.QuickDraw.ParamValue);
+                drawCount += extra;
+                handLimit += extra;
+                AppendLog(logs, "POWER", BattleLogAction.PassiveTriggered, targetId: PowerCatalog.QuickDraw.PowerId, value: extra, detail: PowerCatalog.QuickDraw.Name);
+            }
+
+            DrawCards(drawCount, logs, handLimit);
             Phase = BattlePhase.PlayerTurn;
         }
 
         private void ApplyBattleStartPassives(List<BattleLogEntry> logs)
         {
-            if (!_config.EnableHeroPassives)
+            if (_config.EnableHeroPassives)
             {
-                return;
+                UnitState aurelia = FindLivingAllyByDefinition("HERO_01");
+                if (aurelia != null)
+                {
+                    ApplyStatus(aurelia, BattleStatusType.Cover, value: 1, durationTurns: 2, sourceId: aurelia.UnitId, logs: logs);
+                    AppendLog(logs, aurelia.UnitId, BattleLogAction.PassiveTriggered, targetId: aurelia.UnitId, value: 1, detail: "Bastion Counter (Cover)");
+                }
+
+                UnitState sylpha = FindLivingAllyByDefinition("HERO_05");
+                if (sylpha != null)
+                {
+                    ApplyStatus(sylpha, BattleStatusType.Haste, value: 30, durationTurns: 2, sourceId: sylpha.UnitId, logs: logs);
+                    AppendLog(logs, sylpha.UnitId, BattleLogAction.PassiveTriggered, targetId: sylpha.UnitId, value: 30, detail: "Gale Tempo (Haste)");
+                }
             }
 
-            UnitState aurelia = FindLivingAllyByDefinition("HERO_01");
-            if (aurelia != null)
+            if (HasActivePower(PowerCatalog.FirstShield.PowerId))
             {
-                ApplyStatus(aurelia, BattleStatusType.Cover, value: 1, durationTurns: 2, sourceId: aurelia.UnitId, logs: logs);
-                AppendLog(logs, aurelia.UnitId, BattleLogAction.PassiveTriggered, targetId: aurelia.UnitId, value: 1, detail: "Bastion Counter (Cover)");
-            }
+                int blockAmt = PowerCatalog.FirstShield.ParamValue;
+                int grantedCount = 0;
+                for (int i = 0; i < _allies.Count; i++)
+                {
+                    UnitState ally = _allies[i];
+                    if (!ally.IsAlive || ally.IsSubUnit) continue;
+                    AddBlock(ally, blockAmt, PowerCatalog.FirstShield.PowerId, logs);
+                    grantedCount++;
+                }
 
-            UnitState sylpha = FindLivingAllyByDefinition("HERO_05");
-            if (sylpha != null)
-            {
-                ApplyStatus(sylpha, BattleStatusType.Haste, value: 30, durationTurns: 2, sourceId: sylpha.UnitId, logs: logs);
-                AppendLog(logs, sylpha.UnitId, BattleLogAction.PassiveTriggered, targetId: sylpha.UnitId, value: 30, detail: "Gale Tempo (Haste)");
+                if (grantedCount > 0)
+                {
+                    AppendLog(logs, "POWER", BattleLogAction.PassiveTriggered, targetId: PowerCatalog.FirstShield.PowerId, value: blockAmt, detail: PowerCatalog.FirstShield.Name);
+                }
             }
         }
 
@@ -662,6 +725,7 @@ namespace Game.Core
                     _board.SetCellTerrain(cell.Coord, cell.Element, 2);
                     AppendLog(logs, kaira.UnitId, BattleLogAction.TerrainChanged, targetCoord: cell.Coord, value: 2, detail: $"{cell.Element} Lv2");
                     AppendLog(logs, kaira.UnitId, BattleLogAction.PassiveTriggered, targetCoord: cell.Coord, value: 2, detail: $"Fault Step (Upgrade {cell.Element} Lv2)");
+                    NotifyTerrainChanged(cell.Coord, logs);
                     return;
                 }
             }
@@ -674,6 +738,7 @@ namespace Game.Core
                     _board.SetCellTerrain(cell.Coord, ElementType.Earth, 1);
                     AppendLog(logs, kaira.UnitId, BattleLogAction.TerrainChanged, targetCoord: cell.Coord, value: 1, detail: "Earth");
                     AppendLog(logs, kaira.UnitId, BattleLogAction.PassiveTriggered, targetCoord: cell.Coord, value: 1, detail: "Fault Step (Create Earth Lv1)");
+                    NotifyTerrainChanged(cell.Coord, logs);
                     return;
                 }
             }
@@ -717,11 +782,12 @@ namespace Game.Core
             }
         }
 
-        private void DrawCards(int count, List<BattleLogEntry> logs)
+        private void DrawCards(int count, List<BattleLogEntry> logs, int maxHandLimitOverride = -1)
         {
+            int handLimit = maxHandLimitOverride > 0 ? maxHandLimitOverride : _config.MaxHandSize;
             for (int i = 0; i < count; i++)
             {
-                if (_hand.Count >= _config.MaxHandSize)
+                if (_hand.Count >= handLimit)
                 {
                     break;
                 }
@@ -1123,6 +1189,7 @@ namespace Game.Core
 
                 case UnitHalfEffectKind.StarDial:
                     TriggerHeroSkill(target, target.HeroDef.StarSkill, logs);
+                    TryTriggerDialEcho(target, logs);
                     break;
 
                 case UnitHalfEffectKind.ConjureAdjacentTerrainDamage:
@@ -1167,6 +1234,7 @@ namespace Game.Core
 
                 case UnitHalfEffectKind.SunDial:
                     TriggerHeroSkill(target, target.HeroDef.SunSkill, logs);
+                    TryTriggerDialEcho(target, logs);
                     break;
 
                 case UnitHalfEffectKind.RotCurseAoePoison:
@@ -1201,6 +1269,7 @@ namespace Game.Core
                     {
                         _board.SetCellTerrain(coord, th.TransformElement, Math.Max(1, th.ParamA));
                         AppendLog(logs, "PLAYER", BattleLogAction.TerrainChanged, targetCoord: coord, value: 1, detail: th.TransformElement.ToString());
+                        NotifyTerrainChanged(coord, logs);
                     }
                     else
                     {
@@ -1208,12 +1277,14 @@ namespace Game.Core
                         int level = shiftedElement == ElementType.None ? 0 : 1;
                         _board.SetCellTerrain(coord, shiftedElement, level);
                         AppendLog(logs, "PLAYER", BattleLogAction.TerrainChanged, targetCoord: coord, value: level, detail: shiftedElement.ToString());
+                        NotifyTerrainChanged(coord, logs);
                     }
                     break;
 
                 case TerrainActionCategory.LevelUp:
                     _board.SetCellTerrain(coord, targetCell.Element, Math.Min(2, targetCell.Level + 1));
                     AppendLog(logs, "PLAYER", BattleLogAction.TerrainChanged, targetCoord: coord, value: targetCell.Level, detail: $"{targetCell.Element} Lv{targetCell.Level}");
+                    NotifyTerrainChanged(coord, logs);
                     break;
 
                 case TerrainActionCategory.Trap:
@@ -1255,6 +1326,7 @@ namespace Game.Core
 
                     _board.SetCellTerrain(coord, ElementType.None, 0);
                     AppendLog(logs, "PLAYER", BattleLogAction.TerrainChanged, targetCoord: coord, value: 0, detail: "None");
+                    NotifyTerrainChanged(coord, logs);
                     break;
                 }
 
@@ -1311,6 +1383,7 @@ namespace Game.Core
                         {
                             _board.SetCellTerrain(cell.Coord, ElementType.Earth, 1);
                             AppendLog(logs, caster.UnitId, BattleLogAction.TerrainChanged, targetCoord: cell.Coord, value: 1, detail: "Earth");
+                            NotifyTerrainChanged(cell.Coord, logs);
                             converted++;
                         }
                     }
@@ -1870,6 +1943,7 @@ namespace Game.Core
             int targetCount = Math.Min(_config.EnvTowerTargetCount, candidates.Count);
             AppendLog(logs, "ENV_TOWER", BattleLogAction.TowerTriggered, value: targetCount, detail: $"Turn={Turn}");
 
+            bool affectedAllySide = false;
             for (int i = 0; i < targetCount; i++)
             {
                 HexCoord coord = candidates[i];
@@ -1877,6 +1951,11 @@ namespace Game.Core
 
                 if (TryGetLivingUnitAt(coord, out UnitState unit))
                 {
+                    if (coord.IsAllySide || unit.Side == BattleSide.Ally)
+                    {
+                        affectedAllySide = true;
+                    }
+
                     int roll = _rng.NextInt(3);
                     if (roll == 0)
                     {
@@ -1895,6 +1974,11 @@ namespace Game.Core
                 }
                 else if (cell.IsAvailableForSpawn)
                 {
+                    if (coord.IsAllySide)
+                    {
+                        affectedAllySide = true;
+                    }
+
                     var elemOptions = new List<ElementType>(4);
                     if (cell.Element != ElementType.Earth) elemOptions.Add(ElementType.Earth);
                     if (cell.Element != ElementType.Water) elemOptions.Add(ElementType.Water);
@@ -1903,6 +1987,25 @@ namespace Game.Core
                     ElementType nextElem = _rng.Pick(elemOptions);
                     _board.SetCellTerrain(coord, nextElem, 1);
                     AppendLog(logs, "ENV_TOWER", BattleLogAction.TerrainChanged, targetCoord: coord, value: 1, detail: nextElem.ToString());
+                    NotifyTerrainChanged(coord, logs);
+                }
+            }
+
+            if (affectedAllySide && HasActivePower(PowerCatalog.TowerSync.PowerId))
+            {
+                int warcryAtk = PowerCatalog.TowerSync.ParamValue;
+                int buffedCount = 0;
+                for (int i = 0; i < _allies.Count; i++)
+                {
+                    UnitState ally = _allies[i];
+                    if (!ally.IsAlive) continue;
+                    ApplyStatus(ally, BattleStatusType.Warcry, value: warcryAtk, durationTurns: 2, sourceId: PowerCatalog.TowerSync.PowerId, logs: logs);
+                    buffedCount++;
+                }
+
+                if (buffedCount > 0)
+                {
+                    AppendLog(logs, "POWER", BattleLogAction.PassiveTriggered, targetId: PowerCatalog.TowerSync.PowerId, value: warcryAtk, detail: PowerCatalog.TowerSync.Name);
                 }
             }
         }
@@ -2387,6 +2490,79 @@ namespace Game.Core
             }
 
             AppendLog(logs, sourceId, BattleLogAction.StatusApplied, target.UnitId, target.Coord, value, $"{type}:{durationTurns}t");
+
+            if (type == BattleStatusType.Poison && target.IsAlive && !_isResolvingVenomSpark && HasActivePower(PowerCatalog.VenomSpark.PowerId))
+            {
+                _isResolvingVenomSpark = true;
+                try
+                {
+                    int splashDmg = PowerCatalog.VenomSpark.ParamValue;
+                    var neighbors = new List<HexCoord>(_board.GetNeighbors(target.Coord, excludeLocked: false));
+                    neighbors.Sort(BattleBoardQuery.CompareCoords);
+
+                    int hitCount = 0;
+                    for (int i = 0; i < neighbors.Count; i++)
+                    {
+                        if (TryGetLivingUnitAt(neighbors[i], out UnitState neighborEnemy) &&
+                            neighborEnemy.Side == BattleSide.Enemy &&
+                            !ReferenceEquals(neighborEnemy, target))
+                        {
+                            DealDamage(null, neighborEnemy, splashDmg, ignoreElement: true, isTriggeredDamage: true, logs: logs);
+                            hitCount++;
+                        }
+                    }
+
+                    if (hitCount > 0)
+                    {
+                        AppendLog(logs, "POWER", BattleLogAction.PassiveTriggered, targetId: PowerCatalog.VenomSpark.PowerId, targetCoord: target.Coord, value: splashDmg, detail: PowerCatalog.VenomSpark.Name);
+                    }
+                }
+                finally
+                {
+                    _isResolvingVenomSpark = false;
+                }
+            }
+        }
+
+        private void NotifyTerrainChanged(HexCoord coord, List<BattleLogEntry> logs)
+        {
+            if (!HasActivePower(PowerCatalog.TerraGuard.PowerId))
+            {
+                return;
+            }
+
+            int blockAmt = PowerCatalog.TerraGuard.ParamValue;
+            var neighbors = new List<HexCoord>(_board.GetNeighbors(coord, excludeLocked: false));
+            neighbors.Sort(BattleBoardQuery.CompareCoords);
+
+            int grantedCount = 0;
+            for (int i = 0; i < neighbors.Count; i++)
+            {
+                if (TryGetLivingUnitAt(neighbors[i], out UnitState ally) &&
+                    ally.Side == BattleSide.Ally &&
+                    !ally.IsSubUnit)
+                {
+                    AddBlock(ally, blockAmt, PowerCatalog.TerraGuard.PowerId, logs);
+                    grantedCount++;
+                }
+            }
+
+            if (grantedCount > 0)
+            {
+                AppendLog(logs, "POWER", BattleLogAction.PassiveTriggered, targetId: PowerCatalog.TerraGuard.PowerId, targetCoord: coord, value: blockAmt, detail: PowerCatalog.TerraGuard.Name);
+            }
+        }
+
+        private void TryTriggerDialEcho(UnitState target, List<BattleLogEntry> logs)
+        {
+            if (target == null || !target.IsAlive || target.Side != BattleSide.Ally || !HasActivePower(PowerCatalog.DialEcho.PowerId))
+            {
+                return;
+            }
+
+            int healAmt = Math.Max(1, (int)Math.Round(target.GetEffectiveMaxHp(_board) * (PowerCatalog.DialEcho.ParamValue / 100f)));
+            HealUnit(target, healAmt, PowerCatalog.DialEcho.PowerId, logs);
+            AppendLog(logs, "POWER", BattleLogAction.PassiveTriggered, targetId: target.UnitId, value: healAmt, detail: PowerCatalog.DialEcho.Name);
         }
 
         private void CleanseDebuffs(UnitState target, string sourceId, List<BattleLogEntry> logs)

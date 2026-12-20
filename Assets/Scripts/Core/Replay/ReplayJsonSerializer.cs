@@ -455,6 +455,34 @@ namespace Game.Core.Replay
                 WriteRunContext(w, cfg.RunContext);
             }
 
+            if (cfg.ActivePowerIds != null && cfg.ActivePowerIds.Count > 0)
+            {
+                w.PropName("activePowerIds");
+                w.BeginArray();
+                for (int i = 0; i < cfg.ActivePowerIds.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(cfg.ActivePowerIds[i]))
+                    {
+                        w.String(cfg.ActivePowerIds[i]);
+                    }
+                }
+                w.EndArray();
+            }
+
+            if (cfg.InitialAllyHpOverrides != null && cfg.InitialAllyHpOverrides.Count > 0)
+            {
+                w.PropName("initialAllyHpOverrides");
+                w.BeginObject();
+                foreach (KeyValuePair<string, int> kvp in cfg.InitialAllyHpOverrides)
+                {
+                    if (!string.IsNullOrEmpty(kvp.Key))
+                    {
+                        w.PropInt(kvp.Key, kvp.Value);
+                    }
+                }
+                w.EndObject();
+            }
+
             w.EndObject();
         }
 
@@ -839,6 +867,49 @@ namespace Game.Core.Replay
                 }
             }
 
+            List<string> activePowerIds = null;
+            if (obj.TryGetValue("activePowerIds", out object rawPowerIds) && rawPowerIds != null)
+            {
+                if (!(rawPowerIds is List<object> powerIdObjs))
+                {
+                    error = "InitialConfig 'activePowerIds' must be an array.";
+                    return false;
+                }
+                activePowerIds = new List<string>(powerIdObjs.Count);
+                for (int i = 0; i < powerIdObjs.Count; i++)
+                {
+                    if (!(powerIdObjs[i] is string pId))
+                    {
+                        error = $"ActivePowerIds entry at index {i} is not a string.";
+                        return false;
+                    }
+                    if (!string.IsNullOrEmpty(pId))
+                    {
+                        activePowerIds.Add(pId);
+                    }
+                }
+            }
+
+            Dictionary<string, int> hpOverrides = null;
+            if (obj.TryGetValue("initialAllyHpOverrides", out object rawHpOverrides) && rawHpOverrides != null)
+            {
+                if (!(rawHpOverrides is Dictionary<string, object> hpObj))
+                {
+                    error = "InitialConfig 'initialAllyHpOverrides' must be an object.";
+                    return false;
+                }
+                hpOverrides = new Dictionary<string, int>(hpObj.Count, StringComparer.Ordinal);
+                foreach (KeyValuePair<string, object> kvp in hpObj)
+                {
+                    if (!TryGetInt32(hpObj, kvp.Key, out int hpVal))
+                    {
+                        error = $"InitialAllyHpOverrides entry '{kvp.Key}' is not a valid integer.";
+                        return false;
+                    }
+                    hpOverrides[kvp.Key] = hpVal;
+                }
+            }
+
             config = new ReplayInitialConfig(
                 mode,
                 seed,
@@ -857,7 +928,9 @@ namespace Game.Core.Replay
                 heroOverride,
                 enemyOverride,
                 excluded,
-                runContext);
+                runContext,
+                activePowerIds,
+                hpOverrides);
 
             error = string.Empty;
             return true;

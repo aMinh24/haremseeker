@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using Game.Core;
 using Game.Core.Replay;
+using Game.Core.Run;
 using HaremSeeker.View3D;
 using UnityEngine;
 
 namespace HaremSeeker.UI
 {
     /// <summary>
-    /// Master UI router coordinating UI-01..UI-10, shared bottom dock, 3D backdrop rig, and mock run state.
+    /// Master UI router coordinating UI-01..UI-10, shared bottom dock, 3D backdrop rig, and real Game.Core.Run.IRunController state.
     /// </summary>
     public class UINavigationController : MonoBehaviour
     {
@@ -32,15 +33,26 @@ namespace HaremSeeker.UI
         [SerializeField] private ResultModalController resultModal;
         [SerializeField] private OverlayController overlays;
 
-        private readonly List<CardDef> _runDeck = new List<CardDef>();
-        private readonly float[] _heroHpRatios = { 1f, 0.86f, 0.92f };
         private readonly LastMatchReplayStore _replayStore = new LastMatchReplayStore();
-        private int _currentFloor = 2;
+        private IRunController _runController;
+        private ulong _runSeedCounter = RunConfig.DefaultSeed;
         private bool _isRunBattleActive;
 
         public UIAtlasRefs Atlas => atlas;
-        public int CurrentFloor => _currentFloor;
-        public int DeckCount => _runDeck.Count;
+        public IRunController RunController => _runController;
+        public SkyMapScreenController SkyMapScreen => skyMapScreen;
+        public NodeModalController NodeModal => nodeModal;
+        public int CurrentFloor
+        {
+            get
+            {
+                if (_runController == null) return 1;
+                if (_runController.ActiveNodeIndex >= 0) return _runController.ActiveNodeIndex + 1;
+                if (_runController.NextAvailableNodeIndex >= 0) return _runController.NextAvailableNodeIndex + 1;
+                return RunControllerTotalNodes();
+            }
+        }
+        public int DeckCount => _runController != null ? _runController.Deck.Count : CardCatalog.DefaultCards.Count;
         public bool IsRunBattleActive => _isRunBattleActive;
         public UIScreenId ActiveScreen { get; private set; } = UIScreenId.UI01_Title;
         public LastMatchReplayStore ReplayStore => _replayStore;
@@ -56,6 +68,11 @@ namespace HaremSeeker.UI
         public OverlayController Overlays => overlays;
 
         public float GetActiveBattleTimeScale() => battleHud != null ? battleHud.CurrentSpeedScale : 1f;
+
+        private int RunControllerTotalNodes()
+        {
+            return _runController != null && _runController.Nodes != null ? _runController.Nodes.Count : 5;
+        }
 
         public void WireRefs(
             UIAtlasRefs atlasRefs, GrayboxBackdropRig rig,
@@ -77,8 +94,7 @@ namespace HaremSeeker.UI
         private void Awake()
         {
             DG.Tweening.DOTween.SetTweensCapacity(1280, 256);
-            _runDeck.Clear();
-            _runDeck.AddRange(DemoUIDataCatalog.Cards);
+            _runController = new RunController(_runSeedCounter);
 
             titleScreen?.Initialize(this);
             lobbyScreen?.Initialize(this);
@@ -111,6 +127,169 @@ namespace HaremSeeker.UI
         private void Start()
         {
             ShowScreen(UIScreenId.UI01_Title);
+        }
+
+        public void OpenSkyRunScreen()
+        {
+            if (_runController == null)
+            {
+                _runController = new RunController(_runSeedCounter);
+            }
+            else if (_runController.Status != RunStatus.InProgress)
+            {
+                StartNewRun();
+            }
+            ShowScreen(UIScreenId.UI06_SkyMap);
+        }
+
+        public RunActionResult StartNewRun(ulong? customSeed = null)
+        {
+            if (_runController == null)
+                _runController = new RunController(_runSeedCounter);
+
+            ulong nextSeed = customSeed ?? (++_runSeedCounter);
+            _runSeedCounter = nextSeed;
+            _isRunBattleActive = false;
+            RunActionResult res = _runController.StartNewRun(RunConfig.CreateDefault(nextSeed));
+            RefreshRunViews();
+            return res;
+        }
+
+        public RunActionResult AbandonActiveRun()
+        {
+            if (_runController == null) return null;
+            _isRunBattleActive = false;
+            RunActionResult res = _runController.AbandonRun();
+            nodeModal?.Close();
+            RefreshRunViews();
+            return res;
+        }
+
+        public RunActionResult EnterRunNode(int nodeIndex)
+        {
+            if (_runController == null) return null;
+
+            if (_runController.PendingChoice != null)
+            {
+                OpenRunPendingChoiceModal();
+                return null;
+            }
+
+            if (_runController.Status != RunStatus.InProgress)
+            {
+                RefreshRunViews();
+                return null;
+            }
+
+            // Re-entering an already active combat node (e.g. player returned to map via Pause -> Lobby)
+            if (_runController.ActiveNodeIndex == nodeIndex &&
+                nodeIndex >= 0 &&
+                nodeIndex < _runController.Nodes.Count &&
+                _runController.Nodes[nodeIndex].Status == RunNodeStatus.InProgress &&
+                _runController.Nodes[nodeIndex].Encounter != null)
+            {
+                StartRunBattle();
+                return RunActionResult.Ok(_runController.Status, enteredEncounter: _runController.Nodes[nodeIndex].Encounter);
+            }
+
+            RunActionResult res = _runController.EnterNode(nodeIndex);
+            if (!res.Success)
+            {
+                RefreshRunViews();
+                return res;
+            }
+
+            if (res.PendingChoice != null)
+            {
+                RefreshRunViews();
+                OpenRunPendingChoiceModal();
+            }
+            else if (res.EnteredEncounter != null)
+            {
+                RefreshRunViews();
+                StartRunBattle();
+            }
+            return res;
+        }
+
+        public void OpenRunPendingChoiceModal()
+        {
+            if (_runController?.PendingChoice == null) return;
+            if (_runController.PendingChoice.Kind == RunChoiceKind.Camp)
+                OpenNodeModal(NodeModalMode.CampChoice);
+            else
+                OpenNodeModal(NodeModalMode.RewardSelect);
+        }
+
+        public void OpenRunDeckModal()
+        {
+            OpenNodeModal(NodeModalMode.DeckInspect);
+        }
+
+        public RunActionResult ClaimRunReward(int choiceIndex)
+        {
+            if (_runController == null) return null;
+            RunActionResult res = _runController.ClaimReward(choiceIndex);
+            RefreshRunViews();
+            return res;
+        }
+
+        public RunActionResult ChooseRunCampHeal()
+        {
+            if (_runController == null) return null;
+            RunActionResult res = _runController.ChooseCampHeal();
+            RefreshRunViews();
+            return res;
+        }
+
+        public RunActionResult ChooseRunCampRemoveCard(string cardInstanceId)
+        {
+            if (_runController == null) return null;
+            RunActionResult res = _runController.ChooseCampRemoveCard(cardInstanceId);
+            RefreshRunViews();
+            return res;
+        }
+
+        public RunActionResult SkipRunPendingChoice()
+        {
+            if (_runController == null) return null;
+            RunActionResult res = _runController.SkipPendingChoice();
+            RefreshRunViews();
+            return res;
+        }
+
+        public RunActionResult SubmitRunBattleOutcome(BattleStateSnapshot finalSnap, int totalDamageDealt, int totalHealingDone)
+        {
+            if (_runController == null || finalSnap == null) return null;
+
+            var outcomes = new List<RunHeroBattleOutcome>(finalSnap.Allies != null ? finalSnap.Allies.Count : 0);
+            if (finalSnap.Allies != null)
+            {
+                for (int i = 0; i < finalSnap.Allies.Count; i++)
+                {
+                    BattleUnitSnapshot a = finalSnap.Allies[i];
+                    if (a == null || a.IsSubUnit) continue;
+                    outcomes.Add(new RunHeroBattleOutcome(a.DefinitionId, a.IsAlive ? a.LiveHp : 0));
+                }
+            }
+
+            bool victory = finalSnap.Outcome == BattleOutcome.Victory;
+            var runResult = new RunBattleResult(
+                victory,
+                outcomes,
+                Mathf.Max(0, finalSnap.Turn),
+                Mathf.Max(0, totalDamageDealt),
+                Mathf.Max(0, totalHealingDone));
+
+            RunActionResult res = _runController.SubmitBattleResult(runResult);
+            RefreshRunViews();
+            return res;
+        }
+
+        private void RefreshRunViews()
+        {
+            lobbyScreen?.RefreshProgress();
+            skyMapScreen?.RefreshMap();
         }
 
         public void StartQuickMatchBattle()
@@ -166,7 +345,6 @@ namespace HaremSeeker.UI
             ActiveScreen = screen;
             Time.timeScale = 1f;
 
-            // Hide all screens cleanly
             if (screen != UIScreenId.UI01_Title) titleScreen?.Hide();
             if (screen != UIScreenId.UI02_Lobby) lobbyScreen?.Hide();
             if (screen != UIScreenId.UI03_Squad) squadScreen?.Hide();
@@ -175,12 +353,10 @@ namespace HaremSeeker.UI
             if (screen != UIScreenId.UI06_SkyMap) skyMapScreen?.Hide();
             if (screen != UIScreenId.UI08_Battle) battleHud?.Hide();
 
-            // Backdrop rig mode
             if (screen == UIScreenId.UI02_Lobby) backdropRig?.ShowLobby();
             else if (screen == UIScreenId.UI08_Battle) backdropRig?.ShowBattle();
             else backdropRig?.ShowBackdropSky();
 
-            // Show bottom dock only on meta-hub screens
             bool showDock = screen == UIScreenId.UI02_Lobby ||
                             screen == UIScreenId.UI03_Squad ||
                             screen == UIScreenId.UI04_HeroDetail ||
@@ -215,29 +391,9 @@ namespace HaremSeeker.UI
 
         public float GetHeroHpRatio(int idx)
         {
-            if (idx < 0 || idx >= _heroHpRatios.Length) return 1f;
-            return _heroHpRatios[idx];
-        }
-
-        public void HealSquad(float amount)
-        {
-            for (int i = 0; i < _heroHpRatios.Length; i++)
-                _heroHpRatios[i] = Mathf.Clamp01(_heroHpRatios[i] + amount);
-            skyMapScreen?.RefreshMap();
-        }
-
-        public void AddCardToDeck(CardDef card)
-        {
-            if (card != null) _runDeck.Add(card);
-            lobbyScreen?.RefreshProgress();
-            skyMapScreen?.RefreshMap();
-        }
-
-        public void RemoveCardFromDeck()
-        {
-            if (_runDeck.Count > 6) _runDeck.RemoveAt(_runDeck.Count - 1);
-            lobbyScreen?.RefreshProgress();
-            skyMapScreen?.RefreshMap();
+            if (_runController == null || idx < 0 || idx >= _runController.Squad.Count) return 1f;
+            RunHeroSnapshot h = _runController.Squad[idx];
+            return h.IsAlive ? Mathf.Clamp01((float)h.CurrentHp / Mathf.Max(1, h.MaxHp)) : 0f;
         }
     }
 }

@@ -66,7 +66,7 @@ namespace HaremSeeker.View3D
         [SerializeField] private HexTileSlot[] hexSlots = new HexTileSlot[20];
         [SerializeField] private CellMarkerSlot[] cellMarkers = new CellMarkerSlot[20];
         [SerializeField] private UnitRigSlot[] allyUnitSlots = new UnitRigSlot[6];
-        [SerializeField] private UnitRigSlot[] enemyUnitSlots = new UnitRigSlot[3];
+        [SerializeField] private UnitRigSlot[] enemyUnitSlots = new UnitRigSlot[5];
         [SerializeField] private UnitRigSlot subUnitSlot;
 
         private readonly List<Material> _runtimeMaterials = new List<Material>();
@@ -150,6 +150,12 @@ namespace HaremSeeker.View3D
             KillTransformTweens(lobbyHeroTransforms);
             KillTransformTweens(battleAllyTransforms);
             KillTransformTweens(battleEnemyTransforms);
+            KillSlotTweens(allyUnitSlots);
+            KillSlotTweens(enemyUnitSlots);
+            foreach (var kv in _dynamicUnitSlots)
+            {
+                if (kv.Value.rootTransform != null) kv.Value.rootTransform.DOKill();
+            }
             if (towerAnchor != null)
             {
                 Transform gem = towerAnchor.Find("TowerCrystal");
@@ -164,6 +170,15 @@ namespace HaremSeeker.View3D
             for (int i = 0; i < list.Length; i++)
             {
                 if (list[i] != null) list[i].DOKill();
+            }
+        }
+
+        private static void KillSlotTweens(UnitRigSlot[] slots)
+        {
+            if (slots == null) return;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].rootTransform != null) slots[i].rootTransform.DOKill();
             }
         }
 
@@ -332,7 +347,19 @@ namespace HaremSeeker.View3D
             return true;
         }
 
-        public string BuildAlignmentReport(BattleStateSnapshot snapshot, IReadOnlyList<DeploymentSlot> deploySlots, out float maxXzOffsetRatio)
+        public string BuildAlignmentReport(
+            BattleStateSnapshot snapshot,
+            IReadOnlyList<DeploymentSlot> deploySlots,
+            out float maxXzOffsetRatio)
+        {
+            return BuildEncounterAlignmentReport(snapshot, deploySlots, null, out maxXzOffsetRatio);
+        }
+
+        public string BuildEncounterAlignmentReport(
+            BattleStateSnapshot snapshot,
+            IReadOnlyList<DeploymentSlot> deploySlots,
+            IReadOnlyList<EnemyDeploymentSlot> enemySlots,
+            out float maxXzOffsetRatio)
         {
             BuildLookupTablesIfEmpty();
             maxXzOffsetRatio = 0f;
@@ -352,9 +379,9 @@ namespace HaremSeeker.View3D
             {
                 for (int i = 0; i < deploySlots.Count; i++)
                     AppendUnitCoordReport(sb, deploySlots[i].HeroId, deploySlots[i].Coord, hexWidth, ref maxXzOffsetRatio);
-                EnemyDeploymentSlot[] enemySlots = EnemyCatalog.CreateQuickMatchSlots();
-                for (int i = 0; i < enemySlots.Length; i++)
-                    AppendUnitCoordReport(sb, enemySlots[i].EnemyId, enemySlots[i].Coord, hexWidth, ref maxXzOffsetRatio);
+                IReadOnlyList<EnemyDeploymentSlot> resolvedEnemies = enemySlots ?? EnemyCatalog.CreateQuickMatchSlots();
+                for (int i = 0; i < resolvedEnemies.Count; i++)
+                    AppendUnitCoordReport(sb, resolvedEnemies[i].EnemyId, resolvedEnemies[i].Coord, hexWidth, ref maxXzOffsetRatio);
             }
             return sb.ToString();
         }
@@ -373,7 +400,7 @@ namespace HaremSeeker.View3D
         {
             Vector3 tileTop = GetHexWorldPos(coord);
             Vector3 feet = TryGetUnitWorldAnchors(unitId, out Vector3 f, out _) ? f : tileTop;
-            bool isFlying = string.Equals(unitId, "ENM_WISP", StringComparison.Ordinal);
+            bool isFlying = !string.IsNullOrEmpty(unitId) && unitId.StartsWith("ENM_WISP", StringComparison.Ordinal);
 #if UNITY_EDITOR
             if (_unitTransformById.TryGetValue(unitId, out Transform ut) && ut != null)
                 feet = ComputeActualFeetWorldPos(ut);
@@ -392,7 +419,19 @@ namespace HaremSeeker.View3D
             sb.AppendLine($"{unitId} ({tag}) | ({coord.X},{coord.Y}) | ({tileTop.x:F3},{tileTop.y:F3},{tileTop.z:F3}) | ({feet.x:F3},{feet.y:F3},{feet.z:F3}) | {distXz:F4} | {pct:F2}%");
         }
 
-        public void SetDebugAlignmentMarkers(bool visible, BattleStateSnapshot snapshot = null, IReadOnlyList<DeploymentSlot> deploySlots = null)
+        public void SetDebugAlignmentMarkers(
+            bool visible,
+            BattleStateSnapshot snapshot = null,
+            IReadOnlyList<DeploymentSlot> deploySlots = null)
+        {
+            SetEncounterDebugAlignmentMarkers(visible, snapshot, deploySlots, null);
+        }
+
+        public void SetEncounterDebugAlignmentMarkers(
+            bool visible,
+            BattleStateSnapshot snapshot,
+            IReadOnlyList<DeploymentSlot> deploySlots,
+            IReadOnlyList<EnemyDeploymentSlot> enemySlots)
         {
             if (_debugMarkersRoot != null)
             {
@@ -417,9 +456,9 @@ namespace HaremSeeker.View3D
             {
                 for (int i = 0; i < deploySlots.Count; i++)
                     SpawnUnitMarker(_debugMarkersRoot, deploySlots[i].HeroId, deploySlots[i].Coord);
-                EnemyDeploymentSlot[] enemySlots = EnemyCatalog.CreateQuickMatchSlots();
-                for (int i = 0; i < enemySlots.Length; i++)
-                    SpawnUnitMarker(_debugMarkersRoot, enemySlots[i].EnemyId, enemySlots[i].Coord);
+                IReadOnlyList<EnemyDeploymentSlot> resolvedEnemies = enemySlots ?? EnemyCatalog.CreateQuickMatchSlots();
+                for (int i = 0; i < resolvedEnemies.Count; i++)
+                    SpawnUnitMarker(_debugMarkersRoot, resolvedEnemies[i].EnemyId, resolvedEnemies[i].Coord);
             }
         }
 
@@ -516,7 +555,7 @@ namespace HaremSeeker.View3D
             return false;
         }
 
-        public void SetDeployPreview(IReadOnlyList<DeploymentSlot> slots)
+        public void SetDeployPreview(IReadOnlyList<DeploymentSlot> slots, IReadOnlyList<EnemyDeploymentSlot> enemySlots = null)
         {
             BuildLookupTablesIfEmpty();
             if (slots == null) return;
@@ -535,6 +574,24 @@ namespace HaremSeeker.View3D
                 }
             }
 
+            IReadOnlyList<EnemyDeploymentSlot> resolvedEnemies = enemySlots ?? EnemyCatalog.CreateQuickMatchSlots();
+            var activeEnemyIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < resolvedEnemies.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(resolvedEnemies[i].EnemyId))
+                    activeEnemyIds.Add(resolvedEnemies[i].EnemyId);
+            }
+
+            if (enemyUnitSlots != null)
+            {
+                for (int i = 0; i < enemyUnitSlots.Length; i++)
+                {
+                    if (enemyUnitSlots[i].rootTransform == null) continue;
+                    bool show = activeEnemyIds.Contains(enemyUnitSlots[i].unitId);
+                    enemyUnitSlots[i].rootTransform.gameObject.SetActive(show);
+                }
+            }
+
             foreach (var kv in _dynamicUnitSlots)
                 if (kv.Value.rootTransform != null) kv.Value.rootTransform.gameObject.SetActive(false);
 
@@ -545,6 +602,17 @@ namespace HaremSeeker.View3D
                 {
                     t.gameObject.SetActive(true);
                     PlaceUnitAtHex(t, slot.Coord);
+                }
+            }
+
+            for (int i = 0; i < resolvedEnemies.Count; i++)
+            {
+                EnemyDeploymentSlot enemySlot = resolvedEnemies[i];
+                Transform t = EnsureEnemyUnitTransformById(enemySlot.EnemyId);
+                if (t != null)
+                {
+                    t.gameObject.SetActive(true);
+                    PlaceUnitAtHex(t, enemySlot.Coord);
                 }
             }
 
@@ -562,17 +630,20 @@ namespace HaremSeeker.View3D
             if (snapshot == null) return;
 
             var activeAllyIds = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < snapshot.Allies.Count; i++)
+            if (snapshot.Allies != null)
             {
-                BattleUnitSnapshot u = snapshot.Allies[i];
-                if (!u.IsAlive) continue;
-                activeAllyIds.Add(u.UnitId);
-
-                Transform t = EnsureBattleUnitTransform(u);
-                if (t != null)
+                for (int i = 0; i < snapshot.Allies.Count; i++)
                 {
-                    t.gameObject.SetActive(true);
-                    PlaceUnitAtHex(t, u.Coord);
+                    BattleUnitSnapshot u = snapshot.Allies[i];
+                    if (!u.IsAlive) continue;
+                    activeAllyIds.Add(u.UnitId);
+
+                    Transform t = EnsureBattleUnitTransform(u);
+                    if (t != null)
+                    {
+                        t.gameObject.SetActive(true);
+                        PlaceUnitAtHex(t, u.Coord);
+                    }
                 }
             }
 
@@ -584,20 +655,38 @@ namespace HaremSeeker.View3D
                         allyUnitSlots[i].rootTransform.gameObject.SetActive(false);
                 }
             }
-            foreach (var kv in _dynamicUnitSlots)
+
+            var activeEnemyIds = new HashSet<string>(StringComparer.Ordinal);
+            if (snapshot.Enemies != null)
             {
-                if (kv.Value.rootTransform != null && !activeAllyIds.Contains(kv.Key))
-                    kv.Value.rootTransform.gameObject.SetActive(false);
+                for (int i = 0; i < snapshot.Enemies.Count; i++)
+                {
+                    BattleUnitSnapshot u = snapshot.Enemies[i];
+                    if (!u.IsAlive) continue;
+                    activeEnemyIds.Add(u.UnitId);
+
+                    Transform t = EnsureEnemyUnitTransform(u);
+                    if (t != null)
+                    {
+                        t.gameObject.SetActive(true);
+                        PlaceUnitAtHex(t, u.Coord);
+                    }
+                }
             }
 
-            for (int i = 0; i < snapshot.Enemies.Count; i++)
+            if (enemyUnitSlots != null)
             {
-                BattleUnitSnapshot u = snapshot.Enemies[i];
-                if (_unitTransformById.TryGetValue(u.UnitId, out Transform t) && t != null)
+                for (int i = 0; i < enemyUnitSlots.Length; i++)
                 {
-                    t.gameObject.SetActive(u.IsAlive);
-                    if (u.IsAlive) PlaceUnitAtHex(t, u.Coord);
+                    if (enemyUnitSlots[i].rootTransform != null && !activeEnemyIds.Contains(enemyUnitSlots[i].unitId))
+                        enemyUnitSlots[i].rootTransform.gameObject.SetActive(false);
                 }
+            }
+
+            foreach (var kv in _dynamicUnitSlots)
+            {
+                if (kv.Value.rootTransform != null && !activeAllyIds.Contains(kv.Key) && !activeEnemyIds.Contains(kv.Key))
+                    kv.Value.rootTransform.gameObject.SetActive(false);
             }
 
             // Update cell terrain/lock colors and 3D status/terrain markers
@@ -620,6 +709,146 @@ namespace HaremSeeker.View3D
                         cell.HasStructure);
                 }
             }
+        }
+
+        private struct EnemyVisualSpec
+        {
+            public string fbxPath;
+            public float scale;
+            public Color bodyColor;
+            public Color eyeColor;
+            public int fallbackType;
+            public Color? fbxTint;
+            public Color? fbxEmission;
+        }
+
+        private static EnemyVisualSpec ResolveEnemyVisualSpec(string unitId, string definitionId, bool isBoss)
+        {
+            string key = !string.IsNullOrEmpty(definitionId) ? definitionId : (unitId ?? string.Empty);
+
+            if (key.StartsWith("ENM_ELITE_HEXER", StringComparison.OrdinalIgnoreCase) ||
+                key.IndexOf("HEXER", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return new EnemyVisualSpec
+                {
+                    fbxPath = "Assets/Art/Models/SM_Enemy_Knight.fbx",
+                    scale = 1.28f,
+                    bodyColor = new Color(0.18f, 0.72f, 0.52f),
+                    eyeColor = new Color(0.78f, 0.32f, 0.98f),
+                    fallbackType = 1,
+                    fbxTint = new Color(0.24f, 0.88f, 0.62f),
+                    fbxEmission = new Color(0.58f, 0.22f, 0.88f)
+                };
+            }
+
+            if (key.StartsWith("ENM_BOSS_OVERLORD", StringComparison.OrdinalIgnoreCase) ||
+                key.IndexOf("OVERLORD", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return new EnemyVisualSpec
+                {
+                    fbxPath = "Assets/Art/Models/SM_Enemy_Knight.fbx",
+                    scale = 1.44f,
+                    bodyColor = new Color(0.82f, 0.16f, 0.22f),
+                    eyeColor = new Color(1.0f, 0.82f, 0.24f),
+                    fallbackType = 1,
+                    fbxTint = new Color(0.92f, 0.20f, 0.24f),
+                    fbxEmission = new Color(1.0f, 0.78f, 0.22f)
+                };
+            }
+
+            if (key.StartsWith("ENM_WISP", StringComparison.OrdinalIgnoreCase) ||
+                key.IndexOf("WISP", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return new EnemyVisualSpec
+                {
+                    fbxPath = "Assets/Art/Models/SM_Enemy_Wisp.fbx",
+                    scale = 1.18f,
+                    bodyColor = new Color(0.66f, 0.34f, 0.94f),
+                    eyeColor = new Color(0.94f, 0.76f, 1.0f),
+                    fallbackType = 2
+                };
+            }
+
+            if (key.StartsWith("ENM_KNIGHT", StringComparison.OrdinalIgnoreCase) ||
+                key.IndexOf("KNIGHT", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return new EnemyVisualSpec
+                {
+                    fbxPath = "Assets/Art/Models/SM_Enemy_Knight.fbx",
+                    scale = 1.18f,
+                    bodyColor = new Color(0.46f, 0.32f, 0.68f),
+                    eyeColor = new Color(1.0f, 0.34f, 0.42f),
+                    fallbackType = 1
+                };
+            }
+
+            if (isBoss)
+            {
+                return new EnemyVisualSpec
+                {
+                    fbxPath = "Assets/Art/Models/SM_Enemy_Knight.fbx",
+                    scale = 1.44f,
+                    bodyColor = new Color(0.82f, 0.16f, 0.22f),
+                    eyeColor = new Color(1.0f, 0.82f, 0.24f),
+                    fallbackType = 1,
+                    fbxTint = new Color(0.92f, 0.20f, 0.24f),
+                    fbxEmission = new Color(1.0f, 0.78f, 0.22f)
+                };
+            }
+
+            return new EnemyVisualSpec
+            {
+                fbxPath = "Assets/Art/Models/SM_Enemy_Golem.fbx",
+                scale = 1.18f,
+                bodyColor = new Color(0.72f, 0.42f, 0.26f),
+                eyeColor = new Color(1.0f, 0.68f, 0.24f),
+                fallbackType = 0
+            };
+        }
+
+        private Transform EnsureEnemyUnitTransform(BattleUnitSnapshot u)
+        {
+            if (u == null || string.IsNullOrEmpty(u.UnitId)) return null;
+            return EnsureEnemyUnitTransformById(u.UnitId, u.DefinitionId, u.IsBoss);
+        }
+
+        private Transform EnsureEnemyUnitTransformById(string unitId, string definitionId = null, bool isBoss = false)
+        {
+            if (string.IsNullOrEmpty(unitId)) return null;
+            if (_unitTransformById.TryGetValue(unitId, out Transform existing) && existing != null)
+                return existing;
+            if (battleRoot == null) return null;
+
+            EnemyVisualSpec spec = ResolveEnemyVisualSpec(unitId, definitionId, isBoss);
+            GameObject go = BuildMonsterSilhouette(
+                $"Enemy_Dynamic_{unitId}",
+                battleRoot,
+                Vector3.zero,
+                spec.bodyColor,
+                spec.eyeColor,
+                spec.fallbackType);
+
+            float silhouetteScale = spec.scale / 1.18f;
+            if (Mathf.Abs(silhouetteScale - 1f) > 0.01f)
+                go.transform.localScale = Vector3.one * silhouetteScale;
+
+            AttachUnitCollider(go);
+            ComputeUnitAnchorOffsets(go.transform, out Vector3 fOff, out Vector3 hOff);
+
+            Collider col = go.GetComponent<Collider>();
+            if (col == null) col = go.GetComponentInChildren<Collider>(true);
+            if (col != null) _unitIdByCollider[col] = unitId;
+
+            var slot = new UnitRigSlot
+            {
+                unitId = unitId,
+                rootTransform = go.transform,
+                feetLocalOffset = fOff,
+                headLocalOffset = hOff
+            };
+            _dynamicUnitSlots[unitId] = slot;
+            _unitTransformById[unitId] = go.transform;
+            return go.transform;
         }
 
         private Transform EnsureBattleUnitTransform(BattleUnitSnapshot u)
@@ -859,6 +1088,20 @@ namespace HaremSeeker.View3D
                 t.DOLocalMoveY(0.08f, 1.7f + i * 0.22f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
             }
 
+            if (enemyUnitSlots != null)
+            {
+                for (int i = battleEnemyTransforms.Length; i < enemyUnitSlots.Length; i++)
+                {
+                    Transform t = enemyUnitSlots[i].rootTransform;
+                    if (t == null) continue;
+                    t.DOKill();
+                    Vector3 p = t.localPosition;
+                    p.y = 0.02f;
+                    t.localPosition = p;
+                    t.DOLocalMoveY(0.08f, 1.7f + (i % 3) * 0.22f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo).SetLink(gameObject);
+                }
+            }
+
             if (towerAnchor != null)
             {
                 Transform gem = towerAnchor.Find("TowerCrystal");
@@ -905,8 +1148,11 @@ namespace HaremSeeker.View3D
 
         public void PlayEnemyHitShake(int idx)
         {
-            if (battleEnemyTransforms == null || idx < 0 || idx >= battleEnemyTransforms.Length) return;
-            Transform t = battleEnemyTransforms[idx];
+            Transform t = null;
+            if (battleEnemyTransforms != null && idx >= 0 && idx < battleEnemyTransforms.Length)
+                t = battleEnemyTransforms[idx];
+            else if (enemyUnitSlots != null && idx >= 0 && idx < enemyUnitSlots.Length)
+                t = enemyUnitSlots[idx].rootTransform;
             if (t == null) return;
             t.DOKill(true);
             t.DOShakePosition(0.25f, new Vector3(0.22f, 0.05f, 0.16f), 14, 90f, false, true).SetUpdate(true).SetLink(gameObject);
@@ -914,8 +1160,11 @@ namespace HaremSeeker.View3D
 
         public void SetEnemyAlive(int idx, bool alive)
         {
-            if (battleEnemyTransforms == null || idx < 0 || idx >= battleEnemyTransforms.Length) return;
-            Transform t = battleEnemyTransforms[idx];
+            Transform t = null;
+            if (battleEnemyTransforms != null && idx >= 0 && idx < battleEnemyTransforms.Length)
+                t = battleEnemyTransforms[idx];
+            else if (enemyUnitSlots != null && idx >= 0 && idx < enemyUnitSlots.Length)
+                t = enemyUnitSlots[idx].rootTransform;
             if (t != null) t.gameObject.SetActive(alive);
         }
 
@@ -1096,32 +1345,44 @@ namespace HaremSeeker.View3D
             subUnitSlot = new UnitRigSlot { unitId = "SUB_HERO_04", rootTransform = subGo.transform, feetLocalOffset = sfOff, headLocalOffset = shOff };
             subGo.SetActive(false);
 
+            // Pre-build 3 QuickMatch enemies (active) + Run Elite & Boss enemies (inactive by default)
             battleEnemyTransforms = new Transform[3];
-            enemyUnitSlots = new UnitRigSlot[3];
-            string[] enemyPaths = {
-                "Assets/Art/Models/SM_Enemy_Golem.fbx",
-                "Assets/Art/Models/SM_Enemy_Knight.fbx",
-                "Assets/Art/Models/SM_Enemy_Wisp.fbx"
-            };
-            Color[] enemyBody = {
-                new Color(0.72f, 0.42f, 0.26f),
-                new Color(0.46f, 0.32f, 0.68f),
-                new Color(0.66f, 0.34f, 0.94f)
-            };
-            Color[] enemyEye = {
-                new Color(1.0f, 0.68f, 0.24f),
-                new Color(1.0f, 0.34f, 0.42f),
-                new Color(0.94f, 0.76f, 1.0f)
-            };
+            enemyUnitSlots = new UnitRigSlot[5];
+            string[] enemyIds = new string[5];
+            HexCoord[] enemyDefaultCoords = new HexCoord[5];
             for (int i = 0; i < 3; i++)
             {
-                HexCoord c = defEnemies[i].Coord;
+                enemyIds[i] = defEnemies[i].EnemyId;
+                enemyDefaultCoords[i] = defEnemies[i].Coord;
+            }
+            enemyIds[3] = "ENM_ELITE_HEXER";
+            enemyDefaultCoords[3] = new HexCoord(2, 0);
+            enemyIds[4] = "ENM_BOSS_OVERLORD";
+            enemyDefaultCoords[4] = new HexCoord(2, 0);
+
+            for (int i = 0; i < 5; i++)
+            {
+                string eid = enemyIds[i];
+                HexCoord c = enemyDefaultCoords[i];
                 Vector3 pos = HexCoordToLocalPos(c) + new Vector3(0f, 0.02f, 0f);
-                GameObject go = SpawnMonsterModel($"Enemy_{i}_{defEnemies[i].EnemyId}", enemyPaths[i], parent, pos, 1.18f, 180f, enemyBody[i], enemyEye[i], i);
+                EnemyVisualSpec spec = ResolveEnemyVisualSpec(eid, eid, i == 4);
+                GameObject go = SpawnMonsterModel(
+                    $"Enemy_{i}_{eid}",
+                    spec.fbxPath,
+                    parent,
+                    pos,
+                    spec.scale,
+                    180f,
+                    spec.bodyColor,
+                    spec.eyeColor,
+                    spec.fallbackType,
+                    spec.fbxTint,
+                    spec.fbxEmission);
                 AttachUnitCollider(go);
-                battleEnemyTransforms[i] = go.transform;
+                if (i < 3) battleEnemyTransforms[i] = go.transform;
                 ComputeUnitAnchorOffsets(go.transform, out Vector3 fOff, out Vector3 hOff);
-                enemyUnitSlots[i] = new UnitRigSlot { unitId = defEnemies[i].EnemyId, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
+                enemyUnitSlots[i] = new UnitRigSlot { unitId = eid, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
+                go.SetActive(i < 3);
             }
         }
 
@@ -1303,7 +1564,7 @@ namespace HaremSeeker.View3D
             return BuildHeroineSilhouette(name, parent, pos, outfit, skin, weaponFallback, yaw);
         }
 
-        private GameObject SpawnMonsterModel(string name, string fbxPath, Transform parent, Vector3 pos, float scale, float yaw, Color body, Color eye, int typeFallback)
+        private GameObject SpawnMonsterModel(string name, string fbxPath, Transform parent, Vector3 pos, float scale, float yaw, Color body, Color eye, int typeFallback, Color? fbxTint = null, Color? fbxEmission = null)
         {
 #if UNITY_EDITOR
             GameObject prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
@@ -1320,11 +1581,53 @@ namespace HaremSeeker.View3D
                 go.transform.localRotation = Quaternion.identity;
                 go.transform.localScale = Vector3.one * scale;
                 EnsureUrpMaterials(go);
+                if (fbxTint.HasValue)
+                    ApplyModelTint(go, fbxTint.Value, fbxEmission);
                 CenterChildModelXZ(holder.transform, go.transform);
                 return holder;
             }
 #endif
-            return BuildMonsterSilhouette(name, parent, pos, body, eye, typeFallback);
+            GameObject silhouette = BuildMonsterSilhouette(name, parent, pos, body, eye, typeFallback);
+            float silhouetteScale = scale / 1.18f;
+            if (Mathf.Abs(silhouetteScale - 1f) > 0.01f)
+                silhouette.transform.localScale = Vector3.one * silhouetteScale;
+            return silhouette;
+        }
+
+        private void ApplyModelTint(GameObject root, Color tintColor, Color? emissionTint = null)
+        {
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                Material[] src = r.sharedMaterials;
+                Material[] dst = new Material[src.Length];
+                for (int i = 0; i < src.Length; i++)
+                {
+                    Material m = src[i];
+                    Color baseCol = Color.white;
+                    Texture mainTex = null;
+                    if (m != null)
+                    {
+                        baseCol = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : (m.HasProperty("_Color") ? m.color : Color.white);
+                        if (m.HasProperty("_BaseMap")) mainTex = m.GetTexture("_BaseMap");
+                        else if (m.HasProperty("_MainTex")) mainTex = m.GetTexture("_MainTex");
+                    }
+                    Color blended = Color.Lerp(baseCol, tintColor, 0.62f);
+                    bool hasEm = emissionTint.HasValue;
+                    Material tinted = MakeMaterial(blended, hasEm);
+                    if (mainTex != null)
+                    {
+                        if (tinted.HasProperty("_BaseMap")) tinted.SetTexture("_BaseMap", mainTex);
+                        if (tinted.HasProperty("_MainTex")) tinted.SetTexture("_MainTex", mainTex);
+                    }
+                    if (hasEm && tinted.HasProperty("_EmissionColor"))
+                    {
+                        tinted.EnableKeyword("_EMISSION");
+                        tinted.SetColor("_EmissionColor", emissionTint.Value * 0.32f);
+                    }
+                    dst[i] = tinted;
+                }
+                r.sharedMaterials = dst;
+            }
         }
 
         private static void ComputeUnitAnchorOffsets(Transform unitHolder, out Vector3 feetLocal, out Vector3 headLocal)

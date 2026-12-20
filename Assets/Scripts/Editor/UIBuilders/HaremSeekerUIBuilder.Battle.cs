@@ -11,42 +11,42 @@ namespace HaremSeeker.EditorTools
         {
             var root = CreateScreenRoot("UI08_Battle", parent, out var cg);
 
-            // Top Battle Status Bar (Raw Clean UI block, 1080x1920 readable sizes)
+            // Top Battle Status Bar (Raw Clean UI block, 1080x1920 readable sizes & >=96px touch targets)
             var topBar = CreatePanelBlock("BattleTopBar", root, RawPanelBg, RawBorderSubtle, 2f, false);
-            SetRect(topBar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(-24, 124));
+            SetRect(topBar.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(-24, 132));
 
             var turnPill = CreateTMP("TurnPill", topBar.transform, "TURN 1  •  PLAYER", 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
             turnPill.enableAutoSizing = true; turnPill.fontSizeMin = 22; turnPill.fontSizeMax = 28;
             turnPill.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            SetRect(turnPill.rectTransform, new Vector2(0, 0.5f), new Vector2(0.42f, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 24), new Vector2(-18, 44));
+            SetRect(turnPill.rectTransform, new Vector2(0, 0.5f), new Vector2(0.42f, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 28), new Vector2(-18, 44));
 
             var towerBtn = CreateCleanButton("TowerButton", topBar.transform, new Color(0.08f, 0.14f, 0.26f, 0.90f), RawBorderCyan, "TOWER: 2", 24, UIPalette.CyanLight, 1.5f);
-            SetRect((RectTransform)towerBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, -24), new Vector2(220, 44));
+            SetRect((RectTransform)towerBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, -28), new Vector2(220, 54));
             var towerTxt = towerBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
             towerTxt.enableAutoSizing = true; towerTxt.fontSizeMin = 22; towerTxt.fontSizeMax = 24;
             towerTxt.alignment = TMPro.TextAlignmentOptions.Center;
 
             var spdBtn = CreateCleanButton("SpeedButton", topBar.transform, RawBtnSecondary, RawBorderGold, "x1", 28, UIPalette.GoldLight);
             spdBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
-            SetRect((RectTransform)spdBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-418, 0), new Vector2(90, 94));
+            SetRect((RectTransform)spdBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-428, 0), new Vector2(96, 98));
             var spdLbl = spdBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
 
             var csBtn = CreateCleanButton("CutsceneButton", topBar.transform, RawBtnSecondary, RawBorderCyan, "FX ON", 24, UIPalette.CyanLight);
             csBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
-            SetRect((RectTransform)csBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-312, 0), new Vector2(98, 94));
+            SetRect((RectTransform)csBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-322, 0), new Vector2(98, 98));
             var csLbl = csBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
 
             var skipBtn = CreateCleanButton("SkipButton", topBar.transform, RawBtnSecondary, RawBorderCyan, "SKIP", 26, UIPalette.CyanLight);
             skipBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
-            SetRect((RectTransform)skipBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-212, 0), new Vector2(92, 94));
+            SetRect((RectTransform)skipBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-218, 0), new Vector2(96, 98));
 
             var perfBtn = CreateIconBadgeButton("PerfButton", topBar.transform, "PERF", RawBtnSecondary, RawBorderSubtle, UIPalette.Ivory, 24);
             perfBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
-            SetRect((RectTransform)perfBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-112, 0), new Vector2(92, 94));
+            SetRect((RectTransform)perfBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-114, 0), new Vector2(96, 98));
 
             var setBtn = CreateIconBadgeButton("SettingsButton", topBar.transform, "SET", RawBtnSecondary, RawBorderGold, UIPalette.GoldLight, 26);
             setBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
-            SetRect((RectTransform)setBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-12, 0), new Vector2(92, 94));
+            SetRect((RectTransform)setBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-10, 0), new Vector2(96, 98));
 
             // Floating Enemy Intent + HP + Status Bars (3) — StatusPill inside container so overlap solver sees exact bounds
             var eRoots = new GameObject[3];
@@ -283,14 +283,15 @@ namespace HaremSeeker.EditorTools
             SetRect((RectTransform)repExitBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(340, 34), new Vector2(156, 112));
             replayBar.gameObject.SetActive(false);
 
-            // 4 Large Interactive Dual-Cards (Bottom Tier: 226x316)
-            var handCards = new DualCardView[4];
-            for (int i = 0; i < 4; i++)
+            // 5 Large Interactive Dual-Cards (Bottom Tier: 226x316; 5th slot supports PWR_QUICK_DRAW)
+            var handCards = new DualCardView[5];
+            for (int i = 0; i < 5; i++)
             {
                 var cGo = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, handDock.transform);
                 cGo.name = $"HandCard_{i}";
                 SetRect((RectTransform)cGo.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1.5f) * 246f, -60f), new Vector2(226, 316));
                 handCards[i] = cGo.GetComponent<DualCardView>();
+                if (i == 4) cGo.SetActive(false);
             }
 
             // TOP ACTION STRIP (y=362..458, fits 966px at 9:20 with zero overlap)
@@ -315,7 +316,7 @@ namespace HaremSeeker.EditorTools
             var discCnt = CreateTMP("DiscCount", discBtn.transform, "0", 38, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Right);
             SetRect(discCnt.rectTransform, new Vector2(0.55f, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(0, 48));
 
-            var endBtn = CreateCleanButton("EndTurnButton", handDock.transform, RawBtnPrimary, UIPalette.GoldLight, "END TURN", 34, UIPalette.NavyDeep, 3f);
+            var endBtn = CreateCleanButton("EndTurnButton", handDock.transform, RawBtnPrimary, UIPalette.GoldLight, "END TURN", 38, UIPalette.NavyDeep, 3f);
             SetRect((RectTransform)endBtn.transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-14, 362), new Vector2(276, 96));
             var endLbl = endBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
             endLbl.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
@@ -363,8 +364,8 @@ namespace HaremSeeker.EditorTools
             sr.viewport = (RectTransform)scrollGo.transform;
             sr.horizontal = false;
 
-            var pilePool = new DualCardView[12];
-            for (int i = 0; i < 12; i++)
+            var pilePool = new DualCardView[16];
+            for (int i = 0; i < 16; i++)
             {
                 var pc = (GameObject)PrefabUtility.InstantiatePrefab(cardPrefab, gridRt);
                 pc.name = $"PileCard_{i}";
