@@ -9,11 +9,11 @@
 | ID (DEMO-01 §6 / UI-07) | Tên Power / Lựa chọn | File nguồn (`ArtReview/ART-07/v01/`) | Kích thước & Alpha | Đích UI / Task tích hợp |
 |---|---|---|---|---|
 | `PWR_TERRA_GUARD` | Terra Guard | `pwr_terra_guard.png` | `384×384` RGBA | `UI-06` Top Bar Slot (`32–42px`) & `UI-07a` Power Card (`HS-07`) |
-| `VENOM_SPARK` | Venom Spark | `pwr_venom_spark.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
-| `QUICK_DRAW` | Quick Draw | `pwr_quick_draw.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
-| `DIAL_ECHO` | Dial Echo | `pwr_dial_echo.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
-| `FIRST_SHIELD` | First Shield | `pwr_first_shield.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
-| `TOWER_SYNC` | Tower Sync | `pwr_tower_sync.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
+| `PWR_VENOM_SPARK` | Venom Spark | `pwr_venom_spark.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
+| `PWR_QUICK_DRAW` | Quick Draw | `pwr_quick_draw.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
+| `PWR_DIAL_ECHO` | Dial Echo | `pwr_dial_echo.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
+| `PWR_FIRST_SHIELD` | First Shield | `pwr_first_shield.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
+| `PWR_TOWER_SYNC` | Tower Sync | `pwr_tower_sync.png` | `384×384` RGBA | `UI-06` Top Bar Slot & `UI-07a` Power Card (`HS-07`) |
 | `CAMP_HEAL` | Rest (+30% Max HP) | `camp_heal.png` | `384×384` RGBA | `UI-07b` Camp Choice Card 1 (`HS-07`) |
 | `CAMP_REMOVE` | Remove Card (-1 Deck) | `camp_remove.png` | `384×384` RGBA | `UI-07b` Camp Choice Card 2 (`HS-07`) |
 
