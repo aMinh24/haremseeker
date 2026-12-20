@@ -84,6 +84,7 @@ namespace Game.Core
         public int BaseSpd { get; }
         public int EffectiveSpd { get; }
         public bool IsAlive { get; }
+        public bool IsSubUnit { get; }
         public IReadOnlyList<StatusSnapshot> Statuses { get; }
 
         public BattleUnitSnapshot(
@@ -104,7 +105,8 @@ namespace Game.Core
             int baseSpd,
             int effectiveSpd,
             bool isAlive,
-            IReadOnlyList<StatusSnapshot> statuses)
+            IReadOnlyList<StatusSnapshot> statuses,
+            bool isSubUnit = false)
         {
             UnitId = unitId;
             DefinitionId = definitionId;
@@ -123,6 +125,7 @@ namespace Game.Core
             BaseSpd = baseSpd;
             EffectiveSpd = effectiveSpd;
             IsAlive = isAlive;
+            IsSubUnit = isSubUnit;
             Statuses = statuses;
         }
     }
@@ -140,6 +143,7 @@ namespace Game.Core
         public int Block { get; }
         public BattleStatusType? StatusToApply { get; }
         public int StatusDuration { get; }
+        public int StatusValue { get; }
         public bool IsAoe { get; }
         public string TargetUnitId { get; }
         public bool IsStunned { get; }
@@ -155,7 +159,8 @@ namespace Game.Core
             int statusDuration,
             bool isAoe,
             string targetUnitId,
-            bool isStunned)
+            bool isStunned,
+            int statusValue = 0)
         {
             EnemyUnitId = enemyUnitId;
             EnemyName = enemyName;
@@ -165,6 +170,7 @@ namespace Game.Core
             Block = block;
             StatusToApply = statusToApply;
             StatusDuration = statusDuration;
+            StatusValue = statusValue;
             IsAoe = isAoe;
             TargetUnitId = targetUnitId;
             IsStunned = isStunned;

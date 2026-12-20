@@ -25,6 +25,18 @@ namespace Game.Core
             }
         }
 
+        private readonly struct PendingBlockBonus
+        {
+            public int Amount { get; }
+            public string SourceId { get; }
+
+            public PendingBlockBonus(int amount, string sourceId)
+            {
+                Amount = amount;
+                SourceId = sourceId;
+            }
+        }
+
         private sealed class UnitState
         {
             public string UnitId { get; }
@@ -35,6 +47,7 @@ namespace Game.Core
             public ElementType Element { get; }
             public int Stars { get; }
             public bool IsBoss { get; }
+            public bool IsSubUnit { get; }
             public HexCoord Coord { get; set; }
             public int BaseMaxHp { get; }
             public int LiveHp { get; set; }
@@ -46,10 +59,11 @@ namespace Game.Core
             public HeroDefinition HeroDef { get; }
             public EnemyDefinition EnemyDef { get; }
             public Dictionary<BattleStatusType, StatusEntry> Statuses { get; } = new Dictionary<BattleStatusType, StatusEntry>();
+            public List<PendingBlockBonus> PendingCarryOverBlocks { get; } = new List<PendingBlockBonus>();
 
             public bool IsAlive => LiveHp > 0;
 
-            public UnitState(string unitId, HeroDefinition hero, HexCoord coord)
+            public UnitState(string unitId, HeroDefinition hero, HexCoord coord, bool isSubUnit = false)
             {
                 UnitId = unitId;
                 DefinitionId = hero.Id;
@@ -59,6 +73,7 @@ namespace Game.Core
                 Element = hero.Element;
                 Stars = hero.Stars;
                 IsBoss = false;
+                IsSubUnit = isSubUnit;
                 Coord = coord;
                 BaseMaxHp = Math.Max(1, hero.MaxHp);
                 LiveHp = BaseMaxHp;
@@ -68,9 +83,10 @@ namespace Game.Core
                 DefaultAction = hero.DefaultAction;
                 AttackType = hero.AttackType;
                 HeroDef = hero;
+                SyncBlockStatus(this);
             }
 
-            public UnitState(string unitId, EnemyDefinition enemy, HexCoord coord)
+            public UnitState(string unitId, EnemyDefinition enemy, HexCoord coord, bool isSubUnit = false)
             {
                 UnitId = unitId;
                 DefinitionId = enemy.Id;
@@ -80,6 +96,7 @@ namespace Game.Core
                 Element = enemy.Element;
                 Stars = enemy.Stars;
                 IsBoss = enemy.IsBoss;
+                IsSubUnit = isSubUnit;
                 Coord = coord;
                 BaseMaxHp = Math.Max(1, enemy.MaxHp);
                 LiveHp = BaseMaxHp;
@@ -89,6 +106,7 @@ namespace Game.Core
                 DefaultAction = ActionType.BasicAtk;
                 AttackType = AttackType.Single;
                 EnemyDef = enemy;
+                SyncBlockStatus(this);
             }
 
             public bool HasStatus(BattleStatusType type)
@@ -137,9 +155,10 @@ namespace Game.Core
                     spd += (int)Math.Round(BaseSpd * 0.30f);
                 }
 
-                if (HasStatus(BattleStatusType.Slow))
+                if (Statuses.TryGetValue(BattleStatusType.Slow, out StatusEntry slow))
                 {
-                    spd -= (int)Math.Round(BaseSpd * 0.30f);
+                    int pct = slow.Value > 0 ? slow.Value : 30;
+                    spd -= (int)Math.Round(BaseSpd * pct / 100f);
                 }
 
                 return Math.Max(0, spd);
@@ -367,8 +386,21 @@ namespace Game.Core
                 cellSnaps);
         }
 
+        /// <summary>
+        /// Computes a deterministic 64-bit FNV-1a checksum of the current battle state for replay verification.
+        /// </summary>
+        public ulong ComputeStateHash()
+        {
+            return BattleStateHasher.ComputeHash(GetSnapshot());
+        }
+
         public CardPlayResult CanPlayCard(CardPlayRequest request)
         {
+            if (request == null)
+            {
+                return CardPlayResult.Fail(CardPlayFailureReason.CardNotInHand, "CardPlayRequest cannot be null.", Energy, Outcome);
+            }
+
             return ValidateCardRequest(request, out _, out _, out _, out _, out CardHalfType resolvedHalf)
                 ? CardPlayResult.Ok(resolvedHalf, 0, Energy, Outcome, Array.Empty<BattleLogEntry>())
                 : ValidateOnlyFailure(request);
@@ -623,7 +655,8 @@ namespace Game.Core
                     step.StatusTurns,
                     step.IsAoe,
                     target != null ? target.UnitId : string.Empty,
-                    enemy.HasStatus(BattleStatusType.Daze));
+                    enemy.HasStatus(BattleStatusType.Daze),
+                    step.StatusValue);
 
                 _currentIntents.Add(intent);
                 AppendLog(
@@ -697,6 +730,11 @@ namespace Game.Core
 
         private CardPlayResult ValidateOnlyFailure(CardPlayRequest request)
         {
+            if (request == null)
+            {
+                return CardPlayResult.Fail(CardPlayFailureReason.CardNotInHand, "CardPlayRequest cannot be null.", Energy, Outcome);
+            }
+
             ValidateCardRequest(
                 request,
                 out _,
@@ -823,6 +861,13 @@ namespace Game.Core
             {
                 reason = CardPlayFailureReason.TargetMissingOrDead;
                 message = "UnitHalf requires a living unit on the target hex.";
+                return false;
+            }
+
+            if (targetUnit.IsSubUnit)
+            {
+                reason = CardPlayFailureReason.InvalidSourceUnit;
+                message = "UnitHalf cannot target a summoned SubUnit.";
                 return false;
             }
 
@@ -1222,8 +1267,21 @@ namespace Game.Core
                     if (target.Block > 0)
                     {
                         target.Block = Math.Max(0, target.Block - 6);
+                        SyncBlockStatus(target);
                     }
                     DealDamage(caster, target, skill.BaseDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
+                }
+                return;
+            }
+
+            if (skill.SkillId == "SK_HERO_06_SUN")
+            {
+                UnitState target = SelectDebuffedOrFrontmostLivingEnemy();
+                if (target != null)
+                {
+                    bool hasDebuff = HasAnyDebuff(target);
+                    int dmg = hasDebuff ? (int)Math.Round(skill.BaseDamage * 1.5f) : skill.BaseDamage;
+                    DealDamage(caster, target, dmg, ignoreElement: false, isTriggeredDamage: false, logs: logs);
                 }
                 return;
             }
@@ -1343,6 +1401,12 @@ namespace Game.Core
         {
             if (!hero.IsAlive) return;
 
+            if (hero.HasStatus(BattleStatusType.Daze))
+            {
+                AppendLog(logs, hero.UnitId, BattleLogAction.StatusTicked, targetId: hero.UnitId, detail: "Daze:ActionSkipped");
+                return;
+            }
+
             switch (hero.DefaultAction)
             {
                 case ActionType.Protector:
@@ -1388,12 +1452,20 @@ namespace Game.Core
 
         private void ExecuteEnemyTurn(List<BattleLogEntry> logs)
         {
-            // Clear previous turn's Enemy Block right before Enemies act
+            // Clear previous turn's Enemy Block right before Enemies act, then apply Earth Stand-on-Tile Block
             for (int i = 0; i < _enemies.Count; i++)
             {
-                if (_enemies[i].IsAlive)
+                UnitState enemyUnit = _enemies[i];
+                if (enemyUnit.IsAlive)
                 {
-                    _enemies[i].Block = 0;
+                    enemyUnit.Block = 0;
+                    SyncBlockStatus(enemyUnit);
+
+                    TerrainModifierSummary bonus = BattleBoardQuery.ComputeStandingTerrainBonus(_board, enemyUnit.Coord, enemyUnit.Stars);
+                    if (bonus.TerrainBlock > 0)
+                    {
+                        AddBlock(enemyUnit, bonus.TerrainBlock, "TERRAIN_EARTH", logs);
+                    }
                 }
             }
 
@@ -1449,7 +1521,8 @@ namespace Game.Core
                                 DealDamage(enemy, _allies[a], scaledDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
                                 if (intent.StatusToApply.HasValue && _allies[a].IsAlive)
                                 {
-                                    ApplyStatus(_allies[a], intent.StatusToApply.Value, 25, Math.Max(1, intent.StatusDuration), enemy.UnitId, logs);
+                                    int statusVal = ResolveIntentStatusValue(intent);
+                                    ApplyStatus(_allies[a], intent.StatusToApply.Value, statusVal, Math.Max(1, intent.StatusDuration), enemy.UnitId, logs);
                                 }
                             }
                         }
@@ -1462,7 +1535,7 @@ namespace Game.Core
                             DealDamage(enemy, target, scaledDamage, ignoreElement: false, isTriggeredDamage: false, logs: logs);
                             if (intent.StatusToApply.HasValue && target.IsAlive)
                             {
-                                int statusVal = intent.StatusToApply.Value == BattleStatusType.Poison ? 3 : 25;
+                                int statusVal = ResolveIntentStatusValue(intent);
                                 ApplyStatus(target, intent.StatusToApply.Value, statusVal, Math.Max(1, intent.StatusDuration), enemy.UnitId, logs);
                             }
                         }
@@ -1470,11 +1543,42 @@ namespace Game.Core
                 }
                 else if (intent.StatusToApply.HasValue)
                 {
-                    UnitState target = SelectEnemySingleTarget(enemy);
-                    if (target != null)
+                    int statusVal = ResolveIntentStatusValue(intent);
+                    int statusTurns = Math.Max(1, intent.StatusDuration);
+                    if (intent.Kind == EnemyIntentKind.Buff || !IsDebuff(intent.StatusToApply.Value))
                     {
-                        int statusVal = intent.StatusToApply.Value == BattleStatusType.Poison ? 3 : 25;
-                        ApplyStatus(target, intent.StatusToApply.Value, statusVal, Math.Max(1, intent.StatusDuration), enemy.UnitId, logs);
+                        if (intent.IsAoe)
+                        {
+                            for (int e = 0; e < _enemies.Count; e++)
+                            {
+                                if (_enemies[e].IsAlive)
+                                {
+                                    ApplyStatus(_enemies[e], intent.StatusToApply.Value, statusVal, statusTurns, enemy.UnitId, logs);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            ApplyStatus(enemy, intent.StatusToApply.Value, statusVal, statusTurns, enemy.UnitId, logs);
+                        }
+                    }
+                    else if (intent.IsAoe)
+                    {
+                        for (int a = 0; a < _allies.Count; a++)
+                        {
+                            if (_allies[a].IsAlive)
+                            {
+                                ApplyStatus(_allies[a], intent.StatusToApply.Value, statusVal, statusTurns, enemy.UnitId, logs);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        UnitState target = SelectEnemySingleTarget(enemy);
+                        if (target != null)
+                        {
+                            ApplyStatus(target, intent.StatusToApply.Value, statusVal, statusTurns, enemy.UnitId, logs);
+                        }
                     }
                 }
 
@@ -1648,13 +1752,24 @@ namespace Game.Core
                 return;
             }
 
-            // 4. Reset Ally Block & decrement all status durations
+            // 4. Reset Ally Block & decrement all status durations, then apply Watchtower/Spirit carry-over Block
             for (int i = 0; i < _allies.Count; i++)
             {
                 UnitState ally = _allies[i];
                 if (!ally.IsAlive) continue;
                 ally.Block = 0;
+                SyncBlockStatus(ally);
                 DecrementStatuses(ally, logs);
+
+                if (ally.PendingCarryOverBlocks.Count > 0)
+                {
+                    for (int b = 0; b < ally.PendingCarryOverBlocks.Count; b++)
+                    {
+                        PendingBlockBonus bonus = ally.PendingCarryOverBlocks[b];
+                        AddBlock(ally, bonus.Amount, bonus.SourceId, logs);
+                    }
+                    ally.PendingCarryOverBlocks.Clear();
+                }
             }
 
             for (int i = 0; i < _enemies.Count; i++)
@@ -1684,7 +1799,7 @@ namespace Game.Core
                 {
                     if (TryGetLivingUnitAt(neighbors[i], out UnitState ally) && ally.Side == BattleSide.Ally)
                     {
-                        AddBlock(ally, 6, "WATCHTOWER", logs);
+                        ally.PendingCarryOverBlocks.Add(new PendingBlockBonus(6, "WATCHTOWER"));
                     }
                 }
             }
@@ -1708,7 +1823,7 @@ namespace Game.Core
                 switch (spirit.Element)
                 {
                     case ElementType.Earth:
-                        if (unit.Side == BattleSide.Ally) AddBlock(unit, 6, "SPIRIT_EARTH", logs);
+                        if (unit.Side == BattleSide.Ally) unit.PendingCarryOverBlocks.Add(new PendingBlockBonus(6, "SPIRIT_EARTH"));
                         break;
                     case ElementType.Water:
                         if (unit.Side == BattleSide.Ally) HealUnit(unit, 8, "SPIRIT_WATER", logs);
@@ -1717,7 +1832,7 @@ namespace Game.Core
                         if (unit.Side == BattleSide.Enemy) DealDamage(null, unit, 10, ignoreElement: true, isTriggeredDamage: true, logs: logs);
                         break;
                     case ElementType.Wind:
-                        if (unit.Side == BattleSide.Enemy) ApplyStatus(unit, BattleStatusType.Slow, 30, 1, "SPIRIT_WIND", logs);
+                        if (unit.Side == BattleSide.Enemy) ApplyStatus(unit, BattleStatusType.Slow, 30, 2, "SPIRIT_WIND", logs);
                         break;
                 }
             }
@@ -1739,16 +1854,22 @@ namespace Game.Core
                 return;
             }
 
+            int trapDamage = trap.BaseDamage + (cell.Element == ElementType.Water ? trap.BonusElementDamage : 0);
+            if (TryGetLivingUnitAt(cell.Coord, out UnitState centerUnit))
+            {
+                DealDamage(null, centerUnit, trapDamage, ignoreElement: true, isTriggeredDamage: true, logs: logs);
+            }
+
             IReadOnlyList<HexCoord> neighbors = _board.GetNeighbors(cell.Coord, excludeLocked: false);
             for (int i = 0; i < neighbors.Count; i++)
             {
                 if (TryGetLivingUnitAt(neighbors[i], out UnitState unit))
                 {
-                    DealDamage(null, unit, trap.BaseDamage, ignoreElement: true, isTriggeredDamage: true, logs: logs);
+                    DealDamage(null, unit, trapDamage, ignoreElement: true, isTriggeredDamage: true, logs: logs);
                 }
             }
 
-            AppendLog(logs, "TRAP", BattleLogAction.TrapDetonated, targetCoord: cell.Coord, value: trap.BaseDamage, detail: trap.TrapId);
+            AppendLog(logs, "TRAP", BattleLogAction.TrapDetonated, targetCoord: cell.Coord, value: trapDamage, detail: trap.TrapId);
             cell.Trap = null;
         }
 
@@ -1770,9 +1891,10 @@ namespace Game.Core
                 UnitState unit = units[i];
                 if (!unit.IsAlive) continue;
 
-                if (unit.Statuses.ContainsKey(BattleStatusType.Regen))
+                if (unit.Statuses.TryGetValue(BattleStatusType.Regen, out StatusEntry regen))
                 {
-                    int heal = Math.Max(2, (int)Math.Round(unit.GetEffectiveMaxHp(_board) * 0.05f));
+                    int pct = regen.Value > 0 ? regen.Value : 5;
+                    int heal = Math.Max(2, (int)Math.Round(unit.GetEffectiveMaxHp(_board) * (pct / 100f)));
                     HealUnit(unit, heal, "STATUS_REGEN", logs);
                     AppendLog(logs, "STATUS_REGEN", BattleLogAction.StatusTicked, targetId: unit.UnitId, value: heal);
                 }
@@ -1801,10 +1923,31 @@ namespace Game.Core
                 }
             }
 
+            if (expired.Count == 0)
+            {
+                return;
+            }
+
+            expired.Sort();
+            bool dazeRemovedOnEnemy = false;
             for (int i = 0; i < expired.Count; i++)
             {
-                unit.Statuses.Remove(expired[i]);
-                AppendLog(logs, unit.UnitId, BattleLogAction.StatusRemoved, targetId: unit.UnitId, detail: expired[i].ToString());
+                BattleStatusType expiredType = expired[i];
+                unit.Statuses.Remove(expiredType);
+                if (expiredType == BattleStatusType.Block)
+                {
+                    unit.Block = 0;
+                }
+                if (expiredType == BattleStatusType.Daze && unit.Side == BattleSide.Enemy)
+                {
+                    dazeRemovedOnEnemy = true;
+                }
+                AppendLog(logs, unit.UnitId, BattleLogAction.StatusRemoved, targetId: unit.UnitId, detail: expiredType.ToString());
+            }
+
+            if (dazeRemovedOnEnemy)
+            {
+                RefreshEnemyIntentStunStates();
             }
         }
 
@@ -1839,6 +1982,7 @@ namespace Game.Core
                 if (BattleBoardQuery.GetResonanceChainLength(_board, attacker.Coord) >= 2)
                 {
                     dmg *= 1.15f;
+                    AppendLog(logs, attacker.UnitId, BattleLogAction.PassiveTriggered, targetId: target.UnitId, detail: "Fault Step (+15% DMG)");
                 }
             }
 
@@ -1856,6 +2000,7 @@ namespace Game.Core
             int finalRaw = Math.Max(1, (int)Math.Round(dmg));
             int absorbed = Math.Min(target.Block, finalRaw);
             target.Block -= absorbed;
+            SyncBlockStatus(target);
             int hpDamage = finalRaw - absorbed;
             target.LiveHp = Math.Max(0, target.LiveHp - hpDamage);
 
@@ -1871,12 +2016,15 @@ namespace Game.Core
             // Reflect
             if (!isTriggeredDamage && attacker != null && attacker.IsAlive && target.HasStatus(BattleStatusType.Reflect) && hpDamage > 0)
             {
-                int reflectDmg = Math.Max(1, (int)Math.Round(hpDamage * 0.30f));
+                int reflectPct = target.GetStatusValue(BattleStatusType.Reflect);
+                float reflectRate = (reflectPct > 0 ? reflectPct : 30) / 100f;
+                int reflectDmg = Math.Max(1, (int)Math.Round(hpDamage * reflectRate));
                 DealDamage(target, attacker, reflectDmg, ignoreElement: true, isTriggeredDamage: true, logs: logs);
             }
 
             // HERO_03 Passive: Fire tiles burn attackers for 5 DMG
             if (_config.EnableHeroPassives && !isTriggeredDamage && attacker != null && attacker.IsAlive &&
+                !ReferenceEquals(attacker, target) &&
                 target.DefinitionId == "HERO_03" && _board.GetCell(target.Coord).Element == ElementType.Fire)
             {
                 DealDamage(target, attacker, 5, ignoreElement: false, isTriggeredDamage: true, logs: logs);
@@ -1886,6 +2034,13 @@ namespace Game.Core
             if (!target.IsAlive)
             {
                 _board.ClearUnit(target.Coord);
+                target.Block = 0;
+                target.PendingCarryOverBlocks.Clear();
+                target.Statuses.Clear();
+                if (target.Side == BattleSide.Enemy)
+                {
+                    RefreshEnemyIntentStunStates();
+                }
                 AppendLog(logs, attacker != null ? attacker.UnitId : "ENV", BattleLogAction.UnitDied, target.UnitId, target.Coord);
             }
         }
@@ -1907,12 +2062,19 @@ namespace Game.Core
             if (target == null || !target.IsAlive || amount <= 0) return;
 
             target.Block += amount;
+            SyncBlockStatus(target);
             AppendLog(logs, sourceId, BattleLogAction.BlockAdded, target.UnitId, target.Coord, amount, $"TotalBlock={target.Block}");
         }
 
         private void ApplyStatus(UnitState target, BattleStatusType type, int value, int durationTurns, string sourceId, List<BattleLogEntry> logs)
         {
             if (target == null || !target.IsAlive) return;
+
+            if (type == BattleStatusType.Block)
+            {
+                AddBlock(target, Math.Max(1, value), sourceId, logs);
+                return;
+            }
 
             if (IsDebuff(type) && target.HasStatus(BattleStatusType.Invincible))
             {
@@ -1937,6 +2099,11 @@ namespace Game.Core
                 target.Statuses.Add(type, new StatusEntry(type, durationTurns, value));
             }
 
+            if (type == BattleStatusType.Daze && target.Side == BattleSide.Enemy)
+            {
+                RefreshEnemyIntentStunStates();
+            }
+
             AppendLog(logs, sourceId, BattleLogAction.StatusApplied, target.UnitId, target.Coord, value, $"{type}:{durationTurns}t");
         }
 
@@ -1953,10 +2120,27 @@ namespace Game.Core
                 }
             }
 
+            if (toRemove.Count == 0)
+            {
+                return;
+            }
+
+            toRemove.Sort();
+            bool dazeRemovedOnEnemy = false;
             for (int i = 0; i < toRemove.Count; i++)
             {
-                target.Statuses.Remove(toRemove[i]);
-                AppendLog(logs, sourceId, BattleLogAction.StatusRemoved, target.UnitId, target.Coord, detail: toRemove[i].ToString());
+                BattleStatusType removedType = toRemove[i];
+                target.Statuses.Remove(removedType);
+                if (removedType == BattleStatusType.Daze && target.Side == BattleSide.Enemy)
+                {
+                    dazeRemovedOnEnemy = true;
+                }
+                AppendLog(logs, sourceId, BattleLogAction.StatusRemoved, target.UnitId, target.Coord, detail: removedType.ToString());
+            }
+
+            if (dazeRemovedOnEnemy)
+            {
+                RefreshEnemyIntentStunStates();
             }
         }
 
@@ -2021,7 +2205,7 @@ namespace Game.Core
 
         private UnitState SelectEnemySingleTarget(UnitState attacker)
         {
-            // 1. Taunt override
+            // 1. Taunt override (deterministic tie-break: distance, then frontmost X desc, Y desc, UnitId)
             UnitState tauntTarget = null;
             int bestTauntDist = int.MaxValue;
             for (int i = 0; i < _allies.Count; i++)
@@ -2029,7 +2213,12 @@ namespace Game.Core
                 UnitState ally = _allies[i];
                 if (!ally.IsAlive || !ally.HasStatus(BattleStatusType.Taunt)) continue;
                 int dist = attacker.Coord.GetDistance(ally.Coord);
-                if (dist < bestTauntDist)
+                if (tauntTarget == null ||
+                    dist < bestTauntDist ||
+                    (dist == bestTauntDist && ally.Coord.X > tauntTarget.Coord.X) ||
+                    (dist == bestTauntDist && ally.Coord.X == tauntTarget.Coord.X && ally.Coord.Y > tauntTarget.Coord.Y) ||
+                    (dist == bestTauntDist && ally.Coord.X == tauntTarget.Coord.X && ally.Coord.Y == tauntTarget.Coord.Y &&
+                     string.Compare(ally.UnitId, tauntTarget.UnitId, StringComparison.Ordinal) < 0))
                 {
                     bestTauntDist = dist;
                     tauntTarget = ally;
@@ -2045,9 +2234,12 @@ namespace Game.Core
                 UnitState ally = _allies[i];
                 if (!ally.IsAlive) continue;
                 int dist = attacker.Coord.GetDistance(ally.Coord);
-                if (dist < bestDist ||
+                if (closest == null ||
+                    dist < bestDist ||
                     (dist == bestDist && ally.Coord.X > closest.Coord.X) ||
-                    (dist == bestDist && ally.Coord.X == closest.Coord.X && ally.Coord.Y > closest.Coord.Y))
+                    (dist == bestDist && ally.Coord.X == closest.Coord.X && ally.Coord.Y > closest.Coord.Y) ||
+                    (dist == bestDist && ally.Coord.X == closest.Coord.X && ally.Coord.Y == closest.Coord.Y &&
+                     string.Compare(ally.UnitId, closest.UnitId, StringComparison.Ordinal) < 0))
                 {
                     bestDist = dist;
                     closest = ally;
@@ -2056,17 +2248,24 @@ namespace Game.Core
 
             if (closest == null) return null;
 
-            // 3. Cover redirect
+            // 3. Cover redirect (deterministic frontmost Cover ally)
             if (!closest.HasStatus(BattleStatusType.Cover))
             {
+                UnitState coverAlly = null;
                 for (int i = 0; i < _allies.Count; i++)
                 {
                     UnitState ally = _allies[i];
-                    if (ally.IsAlive && ally.HasStatus(BattleStatusType.Cover))
+                    if (!ally.IsAlive || !ally.HasStatus(BattleStatusType.Cover)) continue;
+                    if (coverAlly == null ||
+                        ally.Coord.X > coverAlly.Coord.X ||
+                        (ally.Coord.X == coverAlly.Coord.X && ally.Coord.Y > coverAlly.Coord.Y) ||
+                        (ally.Coord.X == coverAlly.Coord.X && ally.Coord.Y == coverAlly.Coord.Y &&
+                         string.Compare(ally.UnitId, coverAlly.UnitId, StringComparison.Ordinal) < 0))
                     {
-                        return ally;
+                        coverAlly = ally;
                     }
                 }
+                if (coverAlly != null) return coverAlly;
             }
 
             return closest;
@@ -2074,23 +2273,81 @@ namespace Game.Core
 
         private UnitState SelectFrontmostLivingEnemy()
         {
+            UnitState tauntBest = null;
             UnitState best = null;
             for (int i = 0; i < _enemies.Count; i++)
             {
                 UnitState enemy = _enemies[i];
                 if (!enemy.IsAlive) continue;
+
+                if (enemy.HasStatus(BattleStatusType.Taunt) &&
+                    (tauntBest == null || enemy.Coord.X < tauntBest.Coord.X ||
+                     (enemy.Coord.X == tauntBest.Coord.X && enemy.Coord.Y > tauntBest.Coord.Y) ||
+                     (enemy.Coord.X == tauntBest.Coord.X && enemy.Coord.Y == tauntBest.Coord.Y &&
+                      string.Compare(enemy.UnitId, tauntBest.UnitId, StringComparison.Ordinal) < 0)))
+                {
+                    tauntBest = enemy;
+                }
+
                 if (best == null || enemy.Coord.X < best.Coord.X ||
-                    (enemy.Coord.X == best.Coord.X && enemy.Coord.Y > best.Coord.Y))
+                    (enemy.Coord.X == best.Coord.X && enemy.Coord.Y > best.Coord.Y) ||
+                    (enemy.Coord.X == best.Coord.X && enemy.Coord.Y == best.Coord.Y &&
+                     string.Compare(enemy.UnitId, best.UnitId, StringComparison.Ordinal) < 0))
                 {
                     best = enemy;
                 }
             }
-            return best;
+            return tauntBest ?? best;
+        }
+
+        private UnitState SelectDebuffedOrFrontmostLivingEnemy()
+        {
+            UnitState tauntDebuffed = null;
+            UnitState debuffedBest = null;
+            for (int i = 0; i < _enemies.Count; i++)
+            {
+                UnitState enemy = _enemies[i];
+                if (!enemy.IsAlive || !HasAnyDebuff(enemy)) continue;
+
+                if (enemy.HasStatus(BattleStatusType.Taunt) &&
+                    (tauntDebuffed == null || enemy.Coord.X < tauntDebuffed.Coord.X ||
+                     (enemy.Coord.X == tauntDebuffed.Coord.X && enemy.Coord.Y > tauntDebuffed.Coord.Y)))
+                {
+                    tauntDebuffed = enemy;
+                }
+
+                if (debuffedBest == null || enemy.Coord.X < debuffedBest.Coord.X ||
+                    (enemy.Coord.X == debuffedBest.Coord.X && enemy.Coord.Y > debuffedBest.Coord.Y))
+                {
+                    debuffedBest = enemy;
+                }
+            }
+
+            if (tauntDebuffed != null) return tauntDebuffed;
+            if (debuffedBest != null) return debuffedBest;
+            return SelectFrontmostLivingEnemy();
+        }
+
+        private static bool HasAnyDebuff(UnitState unit)
+        {
+            foreach (BattleStatusType type in unit.Statuses.Keys)
+            {
+                if (IsDebuff(type))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private int ScaleIntentDamageByStatuses(UnitState enemy, int baseIntentDamage)
         {
             float dmg = baseIntentDamage;
+            TerrainModifierSummary terrain = BattleBoardQuery.ComputeStandingTerrainBonus(_board, enemy.Coord, enemy.Stars);
+            if (terrain.BonusAtk != 0)
+            {
+                dmg += (int)Math.Round(baseIntentDamage * terrain.BonusAtk / 100f);
+            }
             if (enemy.Statuses.TryGetValue(BattleStatusType.Warcry, out StatusEntry warcry))
             {
                 dmg += warcry.Value > 0 ? warcry.Value : (int)Math.Round(baseIntentDamage * 0.25f);
@@ -2101,6 +2358,64 @@ namespace Game.Core
                 dmg *= (100 - pct) / 100f;
             }
             return Math.Max(0, (int)Math.Round(dmg));
+        }
+
+        private static int ResolveIntentStatusValue(EnemyIntentSnapshot intent)
+        {
+            if (intent.StatusValue > 0)
+            {
+                return intent.StatusValue;
+            }
+            return intent.StatusToApply == BattleStatusType.Poison ? 3 : 25;
+        }
+
+        private void RefreshEnemyIntentStunStates()
+        {
+            for (int i = 0; i < _currentIntents.Count; i++)
+            {
+                EnemyIntentSnapshot old = _currentIntents[i];
+                if (_unitsById.TryGetValue(old.EnemyUnitId, out UnitState enemy))
+                {
+                    bool stunned = enemy.IsAlive && enemy.HasStatus(BattleStatusType.Daze);
+                    if (old.IsStunned != stunned)
+                    {
+                        _currentIntents[i] = new EnemyIntentSnapshot(
+                            old.EnemyUnitId,
+                            old.EnemyName,
+                            old.Coord,
+                            old.Kind,
+                            old.Damage,
+                            old.Block,
+                            old.StatusToApply,
+                            old.StatusDuration,
+                            old.IsAoe,
+                            old.TargetUnitId,
+                            stunned,
+                            old.StatusValue);
+                    }
+                }
+            }
+        }
+
+        private static void SyncBlockStatus(UnitState target)
+        {
+            if (target.Block > 0)
+            {
+                int duration = target.Side == BattleSide.Ally ? 1 : -1;
+                if (target.Statuses.TryGetValue(BattleStatusType.Block, out StatusEntry existing))
+                {
+                    existing.Value = target.Block;
+                    existing.RemainingTurns = duration;
+                }
+                else
+                {
+                    target.Statuses[BattleStatusType.Block] = new StatusEntry(BattleStatusType.Block, duration, target.Block);
+                }
+            }
+            else
+            {
+                target.Statuses.Remove(BattleStatusType.Block);
+            }
         }
 
         private ElementType FindAdjacentHeroElement(HexCoord center)
@@ -2220,7 +2535,7 @@ namespace Game.Core
         {
             for (int i = 0; i < _allies.Count; i++)
             {
-                if (_allies[i].IsAlive) return true;
+                if (_allies[i].IsAlive && !_allies[i].IsSubUnit) return true;
             }
             return false;
         }
@@ -2229,7 +2544,7 @@ namespace Game.Core
         {
             for (int i = 0; i < _enemies.Count; i++)
             {
-                if (_enemies[i].IsAlive) return true;
+                if (_enemies[i].IsAlive && !_enemies[i].IsSubUnit) return true;
             }
             return false;
         }
@@ -2261,7 +2576,8 @@ namespace Game.Core
                 u.BaseSpd,
                 u.GetEffectiveSpd(_board),
                 u.IsAlive,
-                statuses.AsReadOnly());
+                statuses.AsReadOnly(),
+                u.IsSubUnit);
         }
 
         private void AppendLog(
