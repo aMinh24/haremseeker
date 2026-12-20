@@ -17,11 +17,13 @@ namespace HaremSeeker.EditorTools
 
             var turnPill = CreateTMP("TurnPill", topBar.transform, "TURN 1  •  PLAYER", 32, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
             turnPill.enableAutoSizing = true; turnPill.fontSizeMin = 24; turnPill.fontSizeMax = 32;
-            SetRect(turnPill.rectTransform, new Vector2(0, 0.5f), new Vector2(0.52f, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 20), new Vector2(-24, 44));
+            SetRect(turnPill.rectTransform, new Vector2(0, 0.5f), new Vector2(0.52f, 0.5f), new Vector2(0, 0.5f), new Vector2(20, 22), new Vector2(-24, 44));
 
-            var towerTxt = CreateTMP("TowerCountdown", topBar.transform, "TOWER: 3", 26, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
-            towerTxt.enableAutoSizing = true; towerTxt.fontSizeMin = 22; towerTxt.fontSizeMax = 26;
-            SetRect(towerTxt.rectTransform, new Vector2(0, 0.5f), new Vector2(0.52f, 0.5f), new Vector2(0, 0.5f), new Vector2(20, -22), new Vector2(-24, 36));
+            var towerBtn = CreateCleanButton("TowerButton", topBar.transform, new Color(0.08f, 0.14f, 0.26f, 0.90f), RawBorderCyan, "TOWER: 2", 25, UIPalette.CyanLight, 1.5f);
+            SetRect((RectTransform)towerBtn.transform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(20, -24), new Vector2(240, 44));
+            var towerTxt = towerBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
+            towerTxt.enableAutoSizing = true; towerTxt.fontSizeMin = 22; towerTxt.fontSizeMax = 25;
+            towerTxt.alignment = TMPro.TextAlignmentOptions.Center;
 
             var spdBtn = CreateCleanButton("SpeedButton", topBar.transform, RawBtnSecondary, RawBorderGold, "x1", 28, UIPalette.GoldLight);
             SetRect((RectTransform)spdBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-346, 0), new Vector2(92, 94));
@@ -37,9 +39,10 @@ namespace HaremSeeker.EditorTools
             var setBtn = CreateIconBadgeButton("SettingsButton", topBar.transform, "SET", RawBtnSecondary, RawBorderGold, UIPalette.GoldLight, 26);
             SetRect((RectTransform)setBtn.transform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-12, 0), new Vector2(96, 94));
 
-            // Floating Enemy Intent + HP Bars
+            // Floating Enemy Intent + HP + Status Bars (3) — StatusPill inside container so overlap solver sees exact bounds
             var eRoots = new GameObject[3];
             var eRects = new RectTransform[3];
+            var eBtns = new UnityEngine.UI.Button[3];
             var eHighs = new UnityEngine.UI.Image[3];
             var eFills = new UnityEngine.UI.Image[3];
             var eHpTxts = new TMPro.TextMeshProUGUI[3];
@@ -47,32 +50,36 @@ namespace HaremSeeker.EditorTools
             var eIntIcons = new UnityEngine.UI.Image[3];
             var eBlkRoots = new GameObject[3];
             var eBlkTxts = new TMPro.TextMeshProUGUI[3];
+            var eStatRoots = new GameObject[3];
             var eStatTxts = new TMPro.TextMeshProUGUI[3];
 
             for (int i = 0; i < 3; i++)
             {
-                var container = new GameObject($"EnemyBadge_{i}", typeof(RectTransform));
+                var container = new GameObject($"EnemyBadge_{i}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button), typeof(BattleBadgePointerTarget));
                 container.transform.SetParent(root, false);
                 var cRt = (RectTransform)container.transform;
-                SetRect(cRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 260f, 520f), new Vector2(246, 122));
+                SetRect(cRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 260f, 520f), new Vector2(248, 132));
+                var eHit = container.GetComponent<UnityEngine.UI.Image>();
+                eHit.color = new Color(1, 1, 1, 0.004f);
+                eHit.raycastTarget = true;
 
                 var hi = CreateImg("Highlight", container.transform, null, new Color(0.30f, 0.88f, 1f, 0.85f), false);
                 Stretch(hi.rectTransform, -5, -5, -5, -5);
                 hi.gameObject.SetActive(false);
 
                 var intentPill = CreatePanelBlock("IntentPill", container.transform, new Color(0.11f, 0.08f, 0.16f, 0.96f), RawBorderSubtle, 1.5f, false);
-                SetRect(intentPill.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(236, 44));
+                SetRect(intentPill.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(242, 42));
 
                 var intIco = CreateImg("IntentIcon", intentPill.transform, null, UIPalette.DangerRed, false);
-                SetRect(intIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(12, 26));
+                SetRect(intIco.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(12, 24));
 
-                var intTxt = CreateTMP("IntentTxt", intentPill.transform, "ATK 8", 26, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-                intTxt.enableAutoSizing = true; intTxt.fontSizeMin = 21; intTxt.fontSizeMax = 26;
+                var intTxt = CreateTMP("IntentTxt", intentPill.transform, "ATK 8", 25, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                intTxt.enableAutoSizing = true; intTxt.fontSizeMin = 22; intTxt.fontSizeMax = 25;
                 intTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-                Stretch(intTxt.rectTransform, 26, 2, 10, 2);
+                Stretch(intTxt.rectTransform, 26, 2, 8, 2);
 
                 var hpFrame = CreatePanelBlock("HpFrame", container.transform, RawBgDeep, RawBorderSubtle, 2f, false);
-                SetRect(hpFrame.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -46), new Vector2(246, 48));
+                SetRect(hpFrame.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -44), new Vector2(248, 46));
 
                 var hpFill = CreateImg("HpFill", hpFrame.transform, null, new Color(0.84f, 0.25f, 0.29f, 1f), false);
                 hpFill.type = UnityEngine.UI.Image.Type.Filled;
@@ -80,24 +87,30 @@ namespace HaremSeeker.EditorTools
                 hpFill.fillAmount = 1f;
                 Stretch(hpFill.rectTransform, 3, 3, 3, 3);
 
-                var hpTxt = CreateTMP("HpTxt", hpFrame.transform, "68/68", 28, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                var hpTxt = CreateTMP("HpTxt", hpFrame.transform, "68/68", 27, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
                 hpTxt.outlineWidth = 0.28f; hpTxt.outlineColor = new Color32(4, 10, 22, 255);
-                hpTxt.enableAutoSizing = true; hpTxt.fontSizeMin = 23; hpTxt.fontSizeMax = 28;
+                hpTxt.enableAutoSizing = true; hpTxt.fontSizeMin = 22; hpTxt.fontSizeMax = 27;
                 hpTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
                 Stretch(hpTxt.rectTransform, 8, 2, 8, 2);
 
                 var blkShield = CreatePanelBlock("BlockShield", hpFrame.transform, UIPalette.CyanDark, UIPalette.CyanLight, 1.5f, false);
-                SetRect(blkShield.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-10, 0), new Vector2(60, 44));
-                var blkTxt = CreateTMP("BlockTxt", blkShield.transform, "0", 26, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                SetRect(blkShield.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-4, 0), new Vector2(58, 42));
+                var blkTxt = CreateTMP("BlockTxt", blkShield.transform, "0", 25, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                blkTxt.enableAutoSizing = true; blkTxt.fontSizeMin = 22; blkTxt.fontSizeMax = 25;
                 Stretch(blkTxt.rectTransform, 2, 0, 2, 0);
                 blkShield.gameObject.SetActive(false);
 
-                var statTxt = CreateTMP("StatusTxt", container.transform, "", 22, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-                statTxt.outlineWidth = 0.24f; statTxt.outlineColor = new Color32(4, 10, 22, 255);
-                SetRect(statTxt.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, -28), new Vector2(0, 28));
+                var statPill = CreatePanelBlock("StatusPill", container.transform, RawBgDeep, RawBorderSubtle, 1.5f, false);
+                SetRect(statPill.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(242, 38));
+                var statTxt = CreateTMP("StatusTxt", statPill.transform, "", 23, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                statTxt.enableAutoSizing = true; statTxt.fontSizeMin = 22; statTxt.fontSizeMax = 23;
+                statTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                Stretch(statTxt.rectTransform, 6, 2, 6, 2);
+                statPill.gameObject.SetActive(false);
 
                 eRoots[i] = container;
                 eRects[i] = cRt;
+                eBtns[i] = container.GetComponent<UnityEngine.UI.Button>();
                 eHighs[i] = hi;
                 eFills[i] = hpFill;
                 eHpTxts[i] = hpTxt;
@@ -105,35 +118,38 @@ namespace HaremSeeker.EditorTools
                 eIntIcons[i] = intIco;
                 eBlkRoots[i] = blkShield.gameObject;
                 eBlkTxts[i] = blkTxt;
+                eStatRoots[i] = statPill.gameObject;
                 eStatTxts[i] = statTxt;
             }
 
-            // Floating Ally HP + Block Bars
-            var aRects = new RectTransform[3];
-            var aBtns = new UnityEngine.UI.Button[3];
-            var aHighs = new UnityEngine.UI.Image[3];
-            var aHpFills = new UnityEngine.UI.Image[3];
-            var aHpTxts = new TMPro.TextMeshProUGUI[3];
-            var aBlkRoots = new GameObject[3];
-            var aBlkTxts = new TMPro.TextMeshProUGUI[3];
-            var aStatTxts = new TMPro.TextMeshProUGUI[3];
+            // Floating Ally HP + Block + Status Bars (4: 3 main Heroes + 1 optional SubUnit)
+            var aRoots = new GameObject[4];
+            var aRects = new RectTransform[4];
+            var aBtns = new UnityEngine.UI.Button[4];
+            var aHighs = new UnityEngine.UI.Image[4];
+            var aHpFills = new UnityEngine.UI.Image[4];
+            var aHpTxts = new TMPro.TextMeshProUGUI[4];
+            var aBlkRoots = new GameObject[4];
+            var aBlkTxts = new TMPro.TextMeshProUGUI[4];
+            var aStatRoots = new GameObject[4];
+            var aStatTxts = new TMPro.TextMeshProUGUI[4];
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
-                var container = new GameObject($"AllyBadge_{i}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button));
+                var container = new GameObject($"AllyBadge_{i}", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button), typeof(BattleBadgePointerTarget));
                 container.transform.SetParent(root, false);
                 var cRt = (RectTransform)container.transform;
-                SetRect(cRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 260f, -440f), new Vector2(246, 62));
+                SetRect(cRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((i - 1) * 260f, -440f), new Vector2(248, 92));
                 var hit = container.GetComponent<UnityEngine.UI.Image>();
                 hit.color = new Color(1, 1, 1, 0.004f);
                 hit.raycastTarget = true;
 
                 var hi = CreateImg("Highlight", container.transform, null, new Color(0.30f, 0.88f, 1f, 0.88f), false);
-                Stretch(hi.rectTransform, -4, -4, -4, -4);
+                SetRect(hi.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, 4), new Vector2(256, 54));
                 hi.gameObject.SetActive(false);
 
                 var hpFrame = CreatePanelBlock("HpFrame", container.transform, RawBgDeep, RawBorderSubtle, 2f, false);
-                SetRect(hpFrame.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(246, 48));
+                SetRect(hpFrame.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(248, 46));
 
                 var hpF = CreateImg("HpFill", hpFrame.transform, null, new Color(0.24f, 0.72f, 0.44f, 1f), false);
                 hpF.type = UnityEngine.UI.Image.Type.Filled;
@@ -141,21 +157,29 @@ namespace HaremSeeker.EditorTools
                 hpF.fillAmount = 1f;
                 Stretch(hpF.rectTransform, 3, 3, 3, 3);
 
-                var hpTxt = CreateTMP("HpTxt", hpFrame.transform, "140/140", 28, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                var hpTxt = CreateTMP("HpTxt", hpFrame.transform, "140/140", 27, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
                 hpTxt.outlineWidth = 0.28f; hpTxt.outlineColor = new Color32(4, 10, 22, 255);
-                hpTxt.enableAutoSizing = true; hpTxt.fontSizeMin = 23; hpTxt.fontSizeMax = 28;
+                hpTxt.enableAutoSizing = true; hpTxt.fontSizeMin = 22; hpTxt.fontSizeMax = 27;
                 hpTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
                 Stretch(hpTxt.rectTransform, 8, 2, 8, 2);
 
                 var blkShield = CreatePanelBlock("BlockShield", hpFrame.transform, UIPalette.CyanDark, UIPalette.CyanLight, 1.5f, false);
-                SetRect(blkShield.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-10, 0), new Vector2(60, 44));
-                var blkTxt = CreateTMP("BlockTxt", blkShield.transform, "8", 26, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                SetRect(blkShield.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-4, 0), new Vector2(58, 42));
+                var blkTxt = CreateTMP("BlockTxt", blkShield.transform, "8", 25, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                blkTxt.enableAutoSizing = true; blkTxt.fontSizeMin = 22; blkTxt.fontSizeMax = 25;
                 Stretch(blkTxt.rectTransform, 2, 0, 2, 0);
 
-                var st = CreateTMP("AllyStat", container.transform, "", 22, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-                st.outlineWidth = 0.24f; st.outlineColor = new Color32(4, 10, 22, 255);
-                SetRect(st.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), new Vector2(0, -28), new Vector2(0, 28));
+                var statPill = CreatePanelBlock("StatusPill", container.transform, RawBgDeep, RawBorderCyan, 1.5f, false);
+                SetRect(statPill.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -50), new Vector2(242, 38));
+                var st = CreateTMP("AllyStat", statPill.transform, "", 23, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+                st.enableAutoSizing = true; st.fontSizeMin = 22; st.fontSizeMax = 23;
+                st.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+                Stretch(st.rectTransform, 6, 2, 6, 2);
+                statPill.gameObject.SetActive(false);
 
+                if (i == 3) container.SetActive(false); // SubUnit badge hidden until summoned
+
+                aRoots[i] = container;
                 aRects[i] = cRt;
                 aBtns[i] = container.GetComponent<UnityEngine.UI.Button>();
                 aHighs[i] = hi;
@@ -163,8 +187,20 @@ namespace HaremSeeker.EditorTools
                 aHpTxts[i] = hpTxt;
                 aBlkRoots[i] = blkShield.gameObject;
                 aBlkTxts[i] = blkTxt;
+                aStatRoots[i] = statPill.gameObject;
                 aStatTxts[i] = st;
             }
+
+            // Skill / Tower / Trap Callout Banner below TopBar
+            var skillBanner = CreatePanelBlock("SkillBannerPill", root, RawPanelAlt, RawBorderGold, 2f, false);
+            SetRect(skillBanner.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -144), new Vector2(880, 56));
+            var skillGrp = skillBanner.gameObject.AddComponent<CanvasGroup>();
+            skillGrp.alpha = 0f;
+            var skillTxt = CreateTMP("SkillBannerText", skillBanner.transform, "", 28, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            skillTxt.enableAutoSizing = true; skillTxt.fontSizeMin = 22; skillTxt.fontSizeMax = 28;
+            skillTxt.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            Stretch(skillTxt.rectTransform, 18, 2, 18, 2);
+            skillBanner.gameObject.SetActive(false);
 
             // Transient Toast Log
             var logPill = CreatePanelBlock("LogPill", root, RawPanelBg, RawBorderSubtle, 1.5f, false);
@@ -188,19 +224,25 @@ namespace HaremSeeker.EditorTools
             var handDock = CreatePanelBlock("BottomBattleDock", root, new Color(0.04f, 0.07f, 0.13f, 0.95f), RawBorderSubtle, 2f, false);
             SetRect(handDock.rectTransform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(0, 470));
 
-            // Pre-Battle Deploy Bar (centered in bottom tier)
+            // Pre-Battle Deploy Bar (centered in bottom tier) with Swap Hero (6 heroes), Reset, and Ready
             var deployBar = CreatePanelBlock("DeployBar", handDock.transform, RawPanelBg, RawBorderCyan, 2f, true);
-            SetRect(deployBar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -58), new Vector2(880, 272));
+            SetRect(deployBar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -58), new Vector2(900, 272));
 
             var depHint = CreateTMP("DeployHint", deployBar.transform, "DEPLOY HERO  •  Tap Ally hex or READY", 30, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            depHint.enableAutoSizing = true; depHint.fontSizeMin = 24; depHint.fontSizeMax = 32;
-            SetRect(depHint.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(-36, 76));
+            depHint.enableAutoSizing = true; depHint.fontSizeMin = 23; depHint.fontSizeMax = 30;
+            SetRect(depHint.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -22), new Vector2(-36, 76));
 
-            var resetDepBtn = CreateCleanButton("ResetDeployButton", deployBar.transform, RawBtnSecondary, RawBorderSubtle, "RESET", 34, UIPalette.Ivory);
-            SetRect((RectTransform)resetDepBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-210, 32), new Vector2(340, 114));
+            var swapHeroBtn = CreateCleanButton("SwapHeroButton", deployBar.transform, RawBtnSecondary, RawBorderCyan, "SWAP HERO", 28, UIPalette.CyanLight);
+            SetRect((RectTransform)swapHeroBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-286, 30), new Vector2(272, 108));
+            swapHeroBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
 
-            var readyBtn = CreateCleanButton("ReadyButton", deployBar.transform, RawBtnPrimary, UIPalette.GoldLight, "READY", 42, UIPalette.NavyDeep, 3f);
-            SetRect((RectTransform)readyBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(198, 30), new Vector2(420, 118));
+            var resetDepBtn = CreateCleanButton("ResetDeployButton", deployBar.transform, RawBtnSecondary, RawBorderSubtle, "RESET", 28, UIPalette.Ivory);
+            SetRect((RectTransform)resetDepBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-12, 30), new Vector2(232, 108));
+            resetDepBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 22;
+
+            var readyBtn = CreateCleanButton("ReadyButton", deployBar.transform, RawBtnPrimary, UIPalette.GoldLight, "READY", 38, UIPalette.NavyDeep, 3f);
+            SetRect((RectTransform)readyBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(272, 30), new Vector2(296, 112));
+            readyBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>().fontSizeMin = 26;
 
             // 4 Large Interactive Dual-Cards (Bottom Tier: 226x316)
             var handCards = new DualCardView[4];
@@ -330,6 +372,63 @@ namespace HaremSeeker.EditorTools
             SetRect(detHint.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 28), new Vector2(540, 50));
             detRoot.SetActive(false);
 
+            // BATTLE INSPECT TOOLTIP (Unit / Hex / Status / Tower details, clamped & scrollable, >= 22pt)
+            var inspRoot = new GameObject("BattleInspectTooltip", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.Button), typeof(BattleInspectTooltip));
+            inspRoot.transform.SetParent(root, false);
+            Stretch((RectTransform)inspRoot.transform, 0, 0, 0, 0);
+            var inspScrim = inspRoot.GetComponent<UnityEngine.UI.Image>();
+            inspScrim.color = new Color(0.02f, 0.04f, 0.09f, 0.72f);
+            inspScrim.raycastTarget = true;
+            var inspScrimBtn = inspRoot.GetComponent<UnityEngine.UI.Button>();
+
+            var inspBox = CreatePanelBlock("InspectBox", inspRoot.transform, RawPanelBg, RawBorderCyan, 2.5f, true);
+            SetRect(inspBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(880, 840));
+
+            var inspTitle = CreateTMP("InspectTitle", inspBox.transform, "UNIT INSPECT", 34, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            inspTitle.enableAutoSizing = true; inspTitle.fontSizeMin = 24; inspTitle.fontSizeMax = 34;
+            inspTitle.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            SetRect(inspTitle.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(-48, -22), new Vector2(-148, 56));
+
+            var inspClose = CreateCleanButton("CloseButton", inspBox.transform, RawBtnSecondary, RawBorderGold, "X", 34, UIPalette.GoldLight);
+            SetRect((RectTransform)inspClose.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -14), new Vector2(96, 96));
+
+            var inspSub = CreateTMP("InspectSubtitle", inspBox.transform, "HP 140/140  •  BLK 32", 26, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            inspSub.enableAutoSizing = true; inspSub.fontSizeMin = 22; inspSub.fontSizeMax = 26;
+            inspSub.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            SetRect(inspSub.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -86), new Vector2(-56, 44));
+
+            var inspDivider = CreateImg("Divider", inspBox.transform, null, RawBorderSubtle, false);
+            SetRect(inspDivider.rectTransform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -138), new Vector2(-52, 2));
+
+            var inspScrollGo = new GameObject("BodyScroll", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(UnityEngine.UI.RectMask2D), typeof(UnityEngine.UI.ScrollRect));
+            inspScrollGo.transform.SetParent(inspBox.transform, false);
+            Stretch((RectTransform)inspScrollGo.transform, 24, 24, 24, 152);
+            inspScrollGo.GetComponent<UnityEngine.UI.Image>().color = new Color(0, 0, 0, 0.02f);
+
+            var inspBodyGo = new GameObject("InspectBody", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI), typeof(UnityEngine.UI.ContentSizeFitter));
+            inspBodyGo.transform.SetParent(inspScrollGo.transform, false);
+            var inspBodyRt = (RectTransform)inspBodyGo.transform;
+            inspBodyRt.anchorMin = new Vector2(0, 1); inspBodyRt.anchorMax = new Vector2(1, 1); inspBodyRt.pivot = new Vector2(0.5f, 1);
+            inspBodyRt.anchoredPosition = Vector2.zero; inspBodyRt.sizeDelta = new Vector2(-12, 400);
+            var inspBody = inspBodyGo.GetComponent<TMPro.TextMeshProUGUI>();
+            if (_defaultFont != null) inspBody.font = _defaultFont;
+            inspBody.fontSize = 26;
+            inspBody.enableAutoSizing = false;
+            inspBody.color = UIPalette.Ivory;
+            inspBody.alignment = TMPro.TextAlignmentOptions.TopLeft;
+            inspBody.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            inspBody.lineSpacing = 8f;
+            inspBody.raycastTarget = false;
+            inspBodyGo.GetComponent<UnityEngine.UI.ContentSizeFitter>().verticalFit = UnityEngine.UI.ContentSizeFitter.FitMode.PreferredSize;
+            var inspSr = inspScrollGo.GetComponent<UnityEngine.UI.ScrollRect>();
+            inspSr.content = inspBodyRt;
+            inspSr.viewport = (RectTransform)inspScrollGo.transform;
+            inspSr.horizontal = false;
+
+            var inspTooltip = inspRoot.GetComponent<BattleInspectTooltip>();
+            inspTooltip.WireRefs(inspRoot, inspBox.rectTransform, inspTitle, inspSub, inspBody, inspScrimBtn, inspClose);
+            inspRoot.SetActive(false);
+
             var ctrl = root.gameObject.AddComponent<BattleHudController>();
             ctrl.WireRefs(cg, turnPill, towerTxt, logTxt, spdBtn, spdLbl, csBtn, csLbl, perfBtn, setBtn, endBtn,
                 deployBar.gameObject, depHint, readyBtn, resetDepBtn,
@@ -340,6 +439,9 @@ namespace HaremSeeker.EditorTools
                 pileRoot, pileTitle, pileEmpty, pileClose, gridRt, pilePool,
                 detRoot, detCardView, detClose, logGrp,
                 detUhName, detUhDesc, detThName, detThDesc);
+            ctrl.WireHs05Refs(
+                towerBtn, swapHeroBtn, skillGrp, skillTxt,
+                eBtns, eStatRoots, aRoots, aStatRoots, inspTooltip);
             return ctrl;
         }
     }

@@ -50,11 +50,12 @@ namespace HaremSeeker.EditorTools
             Stretch(elemCode.rectTransform, 0, 0, 0, 0);
 
             var title = CreateTMP("TitleText", root.transform, "Card Title", 25, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
-            SetAnchorBand(title.rectTransform, 0.04f, 0.69f, 0.96f, 0.82f);
+            SetAnchorBand(title.rectTransform, 0.06f, 0.69f, 0.94f, 0.82f);
             title.enableAutoSizing = true;
-            title.fontSizeMin = 19;
+            title.fontSizeMin = 20;
             title.fontSizeMax = 25;
             title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            title.overflowMode = TMPro.TextOverflowModes.Ellipsis;
 
             // Upper Half: Unit Half Block
             var uhIcon = CreatePanelBlock("UhIcon", root.transform, new Color(0.11f, 0.21f, 0.36f, 1f), RawBorderCyan, 1.5f, false);
@@ -63,15 +64,15 @@ namespace HaremSeeker.EditorTools
             var uhLabel = CreateTMP("UhLabel", uhIcon.transform, "U: Guard", 24, UIPalette.CyanLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             SetAnchorBand(uhLabel.rectTransform, 0.04f, 0.48f, 0.96f, 0.96f);
             uhLabel.enableAutoSizing = true;
-            uhLabel.fontSizeMin = 19;
+            uhLabel.fontSizeMin = 20;
             uhLabel.fontSizeMax = 24;
             uhLabel.textWrappingMode = TMPro.TextWrappingModes.Normal;
 
-            var uhDesc = CreateTMP("UhDesc", uhIcon.transform, "+10 Block", 20, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            var uhDesc = CreateTMP("UhDesc", uhIcon.transform, "+10 Block", 22, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
             SetAnchorBand(uhDesc.rectTransform, 0.04f, 0.04f, 0.96f, 0.50f);
             uhDesc.enableAutoSizing = true;
-            uhDesc.fontSizeMin = 16;
-            uhDesc.fontSizeMax = 20;
+            uhDesc.fontSizeMin = 20;
+            uhDesc.fontSizeMax = 22;
             uhDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
 
             // Lower Half: Terrain Half Block
@@ -81,15 +82,15 @@ namespace HaremSeeker.EditorTools
             var thLabel = CreateTMP("ThLabel", thIcon.transform, "T: Earth Hex", 24, UIPalette.GoldLight, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             SetAnchorBand(thLabel.rectTransform, 0.04f, 0.48f, 0.96f, 0.96f);
             thLabel.enableAutoSizing = true;
-            thLabel.fontSizeMin = 19;
+            thLabel.fontSizeMin = 20;
             thLabel.fontSizeMax = 24;
             thLabel.textWrappingMode = TMPro.TextWrappingModes.Normal;
 
-            var thDesc = CreateTMP("ThDesc", thIcon.transform, "Set Earth tile", 20, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
+            var thDesc = CreateTMP("ThDesc", thIcon.transform, "Set Earth tile", 22, UIPalette.Ivory, TMPro.FontStyles.Normal, TMPro.TextAlignmentOptions.Center);
             SetAnchorBand(thDesc.rectTransform, 0.04f, 0.04f, 0.96f, 0.50f);
             thDesc.enableAutoSizing = true;
-            thDesc.fontSizeMin = 16;
-            thDesc.fontSizeMax = 20;
+            thDesc.fontSizeMin = 20;
+            thDesc.fontSizeMax = 22;
             thDesc.textWrappingMode = TMPro.TextWrappingModes.Normal;
 
             var view = root.GetComponent<DualCardView>();

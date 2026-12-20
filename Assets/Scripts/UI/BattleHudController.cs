@@ -21,6 +21,7 @@ namespace HaremSeeker.UI
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private TMPro.TextMeshProUGUI turnPillText;
         [SerializeField] private TMPro.TextMeshProUGUI towerText;
+        [SerializeField] private UnityEngine.UI.Button towerButton;
         [SerializeField] private TMPro.TextMeshProUGUI combatLogText;
         [SerializeField] private UnityEngine.UI.Button speedButton;
         [SerializeField] private TMPro.TextMeshProUGUI speedLabel;
@@ -29,12 +30,15 @@ namespace HaremSeeker.UI
         [SerializeField] private UnityEngine.UI.Button perfButton;
         [SerializeField] private UnityEngine.UI.Button settingsButton;
         [SerializeField] private UnityEngine.UI.Button endTurnButton;
+        [SerializeField] private CanvasGroup skillBannerGroup;
+        [SerializeField] private TMPro.TextMeshProUGUI skillBannerText;
 
         [Header("Deploy Bar")]
         [SerializeField] private GameObject deployBarRoot;
         [SerializeField] private TMPro.TextMeshProUGUI deployHintText;
         [SerializeField] private UnityEngine.UI.Button readyButton;
         [SerializeField] private UnityEngine.UI.Button resetDeployButton;
+        [SerializeField] private UnityEngine.UI.Button swapHeroButton;
 
         [Header("Deck & Energy")]
         [SerializeField] private TMPro.TextMeshProUGUI energyText;
@@ -52,6 +56,7 @@ namespace HaremSeeker.UI
         [Header("Enemy HUDs (3)")]
         [SerializeField] private GameObject[] enemyHudRoots = new GameObject[3];
         [SerializeField] private RectTransform[] enemyBadgeRects = new RectTransform[3];
+        [SerializeField] private UnityEngine.UI.Button[] enemyBadgeButtons = new UnityEngine.UI.Button[3];
         [SerializeField] private UnityEngine.UI.Image[] enemyBadgeHighlights = new UnityEngine.UI.Image[3];
         [SerializeField] private UnityEngine.UI.Image[] enemyHpFills = new UnityEngine.UI.Image[3];
         [SerializeField] private TMPro.TextMeshProUGUI[] enemyHpTexts = new TMPro.TextMeshProUGUI[3];
@@ -59,17 +64,23 @@ namespace HaremSeeker.UI
         [SerializeField] private UnityEngine.UI.Image[] enemyIntentIcons = new UnityEngine.UI.Image[3];
         [SerializeField] private GameObject[] enemyBlockRoots = new GameObject[3];
         [SerializeField] private TMPro.TextMeshProUGUI[] enemyBlockTexts = new TMPro.TextMeshProUGUI[3];
+        [SerializeField] private GameObject[] enemyStatusRoots = new GameObject[3];
         [SerializeField] private TMPro.TextMeshProUGUI[] enemyStatusTexts = new TMPro.TextMeshProUGUI[3];
 
-        [Header("Ally HUDs (3)")]
-        [SerializeField] private RectTransform[] allyBadgeRects = new RectTransform[3];
-        [SerializeField] private UnityEngine.UI.Button[] allyBadgeButtons = new UnityEngine.UI.Button[3];
-        [SerializeField] private UnityEngine.UI.Image[] allyBadgeHighlights = new UnityEngine.UI.Image[3];
-        [SerializeField] private UnityEngine.UI.Image[] allyHpFills = new UnityEngine.UI.Image[3];
-        [SerializeField] private TMPro.TextMeshProUGUI[] allyHpTexts = new TMPro.TextMeshProUGUI[3];
-        [SerializeField] private GameObject[] allyBlockRoots = new GameObject[3];
-        [SerializeField] private TMPro.TextMeshProUGUI[] allyBlockTexts = new TMPro.TextMeshProUGUI[3];
-        [SerializeField] private TMPro.TextMeshProUGUI[] allyStatusTexts = new TMPro.TextMeshProUGUI[3];
+        [Header("Ally HUDs (4: 3 Heroes + 1 SubUnit)")]
+        [SerializeField] private GameObject[] allyHudRoots = new GameObject[4];
+        [SerializeField] private RectTransform[] allyBadgeRects = new RectTransform[4];
+        [SerializeField] private UnityEngine.UI.Button[] allyBadgeButtons = new UnityEngine.UI.Button[4];
+        [SerializeField] private UnityEngine.UI.Image[] allyBadgeHighlights = new UnityEngine.UI.Image[4];
+        [SerializeField] private UnityEngine.UI.Image[] allyHpFills = new UnityEngine.UI.Image[4];
+        [SerializeField] private TMPro.TextMeshProUGUI[] allyHpTexts = new TMPro.TextMeshProUGUI[4];
+        [SerializeField] private GameObject[] allyBlockRoots = new GameObject[4];
+        [SerializeField] private TMPro.TextMeshProUGUI[] allyBlockTexts = new TMPro.TextMeshProUGUI[4];
+        [SerializeField] private GameObject[] allyStatusRoots = new GameObject[4];
+        [SerializeField] private TMPro.TextMeshProUGUI[] allyStatusTexts = new TMPro.TextMeshProUGUI[4];
+
+        [Header("Inspect Tooltip")]
+        [SerializeField] private BattleInspectTooltip inspectTooltip;
 
         [Header("Pile Viewer & Card Detail Modals")]
         [SerializeField] private GameObject pileModalRoot;
@@ -106,8 +117,14 @@ namespace HaremSeeker.UI
         private readonly List<CardInstanceSnapshot> _trackedDiscardPile = new List<CardInstanceSnapshot>();
         private int _processedLogCount;
         private float _logHideTimer;
+        private float _skillBannerTimer;
         private RectTransform _screenRootRect;
         private float _lastLayoutWidth = -1f;
+        private IReadOnlyList<DualPurposeCardDefinition> _overrideDeck;
+        private bool _boardPointerDown;
+        private float _boardPointerDownTime;
+        private bool _boardHoldFired;
+        private Vector2 _boardPointerDownPos;
 
         // Drag state
         private DualCardView _draggingCard;
@@ -125,6 +142,29 @@ namespace HaremSeeker.UI
         public IReadOnlyList<CardInstanceSnapshot> TrackedDrawPile => _trackedDrawPile;
         public IReadOnlyList<CardInstanceSnapshot> TrackedDiscardPile => _trackedDiscardPile;
         public bool IsPileModalOpen => pileModalRoot != null && pileModalRoot.activeSelf;
+        public bool IsInspectTooltipOpen => inspectTooltip != null && inspectTooltip.IsOpen;
+
+        public void WireHs05Refs(
+            UnityEngine.UI.Button twrBtn,
+            UnityEngine.UI.Button swpHeroBtn,
+            CanvasGroup sklBannerGrp,
+            TMPro.TextMeshProUGUI sklBannerTxt,
+            UnityEngine.UI.Button[] eBtns,
+            GameObject[] eStatRoots,
+            GameObject[] aRoots,
+            GameObject[] aStatRoots,
+            BattleInspectTooltip tooltip)
+        {
+            towerButton = twrBtn;
+            swapHeroButton = swpHeroBtn;
+            skillBannerGroup = sklBannerGrp;
+            skillBannerText = sklBannerTxt;
+            enemyBadgeButtons = eBtns;
+            enemyStatusRoots = eStatRoots;
+            allyHudRoots = aRoots;
+            allyStatusRoots = aStatRoots;
+            inspectTooltip = tooltip;
+        }
 
         public void WireRefs(
             CanvasGroup cg, TMPro.TextMeshProUGUI turnPill, TMPro.TextMeshProUGUI towerTxt, TMPro.TextMeshProUGUI logTxt,
@@ -222,6 +262,8 @@ namespace HaremSeeker.UI
             BindBtn(endTurnButton, OnEndTurn);
             BindBtn(readyButton, ConfirmDeployAndStart);
             BindBtn(resetDeployButton, ResetDeployPositions);
+            BindBtn(swapHeroButton, SwapSelectedDeployHero);
+            BindBtn(towerButton, InspectTower);
             BindBtn(deckButton, () => OpenPileViewer(true));
             BindBtn(discardButton, () => OpenPileViewer(false));
             BindBtn(pileCloseButton, ClosePileViewer);
@@ -240,14 +282,33 @@ namespace HaremSeeker.UI
                     {
                         allyBadgeButtons[i].onClick.RemoveAllListeners();
                         allyBadgeButtons[i].onClick.AddListener(() => OnAllyBadgeClicked(idx));
+                        var pt = allyBadgeButtons[i].GetComponent<BattleBadgePointerTarget>();
+                        if (pt != null) pt.Bind(() => InspectAllySlot(idx));
                     }
                 }
             }
 
+            if (enemyBadgeButtons != null)
+            {
+                for (int i = 0; i < enemyBadgeButtons.Length; i++)
+                {
+                    int idx = i;
+                    if (enemyBadgeButtons[i] != null)
+                    {
+                        enemyBadgeButtons[i].onClick.RemoveAllListeners();
+                        enemyBadgeButtons[i].onClick.AddListener(() => InspectEnemySlot(idx));
+                        var pt = enemyBadgeButtons[i].GetComponent<BattleBadgePointerTarget>();
+                        if (pt != null) pt.Bind(() => InspectEnemySlot(idx));
+                    }
+                }
+            }
+
+            inspectTooltip?.Initialize();
             if (pileModalRoot != null) pileModalRoot.SetActive(false);
             if (cardDetailRoot != null) cardDetailRoot.SetActive(false);
             if (dragPreviewRoot != null) dragPreviewRoot.SetActive(false);
             if (logPillGroup != null) { logPillGroup.alpha = 0f; logPillGroup.gameObject.SetActive(false); }
+            if (skillBannerGroup != null) { skillBannerGroup.alpha = 0f; skillBannerGroup.gameObject.SetActive(false); }
             _screenRootRect = transform as RectTransform;
         }
 
@@ -262,6 +323,7 @@ namespace HaremSeeker.UI
             CancelActiveDrag();
             ClosePileViewer();
             CloseCardDetail();
+            CloseInspectTooltip();
             UITweenHelper.FadeOutPanel(canvasGroup, 0.16f);
         }
 
@@ -281,24 +343,93 @@ namespace HaremSeeker.UI
                 }
             }
 
-            if (!_isDeployPhase) return;
-            if (IsPileModalOpen || (cardDetailRoot != null && cardDetailRoot.activeSelf)) return;
+            if (_skillBannerTimer > 0f && skillBannerGroup != null && skillBannerGroup.gameObject.activeSelf)
+            {
+                _skillBannerTimer -= Time.unscaledDeltaTime;
+                if (_skillBannerTimer <= 0f)
+                {
+                    skillBannerGroup.DOFade(0f, 0.25f).SetUpdate(true).OnComplete(() =>
+                    {
+                        if (skillBannerGroup != null) skillBannerGroup.gameObject.SetActive(false);
+                    });
+                }
+            }
+
+            if (IsPileModalOpen || IsInspectTooltipOpen || (cardDetailRoot != null && cardDetailRoot.activeSelf))
+                return;
+
+            if (_draggingCard != null) return;
 
             Pointer pointer = Pointer.current;
-            if (pointer != null && pointer.press.wasPressedThisFrame)
+            if (pointer == null) return;
+
+            if (pointer.press.wasPressedThisFrame)
             {
                 if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                     return;
 
-                Camera cam = Camera.main;
-                if (cam == null || _rig == null) return;
-                Vector2 screenPos = pointer.position.ReadValue();
-                Ray ray = cam.ScreenPointToRay(screenPos);
-                if (_rig.TryGetCoordAtRay(ray, out HexCoord coord, out string hitUnitId))
+                _boardPointerDown = true;
+                _boardHoldFired = false;
+                _boardPointerDownTime = Time.unscaledTime;
+                _boardPointerDownPos = pointer.position.ReadValue();
+
+                if (_isDeployPhase)
                 {
-                    HandleDeployBoardClick(coord, hitUnitId);
+                    _boardPointerDown = false;
+                    TryRayBoardHit(_boardPointerDownPos, true);
                 }
             }
+            else if (_boardPointerDown && !_isDeployPhase)
+            {
+                Vector2 curPos = pointer.position.ReadValue();
+                if ((curPos - _boardPointerDownPos).sqrMagnitude > 400f)
+                {
+                    _boardPointerDown = false;
+                }
+                else if (pointer.press.isPressed && !_boardHoldFired && Time.unscaledTime - _boardPointerDownTime >= 0.34f)
+                {
+                    _boardHoldFired = true;
+                    _boardPointerDown = false;
+                    TryRayBoardHit(curPos, false);
+                }
+                else if (pointer.press.wasReleasedThisFrame)
+                {
+                    _boardPointerDown = false;
+                    if (!_boardHoldFired)
+                        TryRayBoardHit(curPos, false);
+                }
+            }
+        }
+
+        private void TryRayBoardHit(Vector2 screenPos, bool deployMode)
+        {
+            Camera cam = Camera.main;
+            if (cam == null || _rig == null) return;
+            Ray ray = cam.ScreenPointToRay(screenPos);
+            if (!_rig.TryGetBoardRayHit(ray, out HexCoord coord, out string hitUnitId, out bool hitTower))
+                return;
+
+            if (hitTower)
+            {
+                InspectTower();
+                return;
+            }
+
+            if (deployMode)
+            {
+                if (!string.IsNullOrEmpty(hitUnitId) && !hitUnitId.StartsWith("HERO_", StringComparison.Ordinal))
+                {
+                    InspectEnemyUnit(hitUnitId);
+                    return;
+                }
+                HandleDeployBoardClick(coord, hitUnitId);
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(hitUnitId))
+                InspectUnit(hitUnitId);
+            else
+                InspectHex(coord);
         }
 
         private void LateUpdate()
@@ -323,24 +454,28 @@ namespace HaremSeeker.UI
             Rect r = _screenRootRect.rect;
             float halfW = r.width * 0.5f;
             float halfH = r.height * 0.5f;
-            float minX = -halfW + 115f;
-            float maxX = halfW - 115f;
+            float minX = -halfW + 132f;
+            float maxX = halfW - 132f;
             float enemyMinY = 60f;
             float enemyMaxY = halfH - 168f;
-            float allyMinY = -halfH + 435f;
-            float allyMaxY = -40f;
+            float allyMinY = -halfH + 478f;
+            float allyMaxY = -42f;
 
             // Project Enemy badges cleanly above enemy heads
             EnemyDeploymentSlot[] defEnemies = EnemyCatalog.CreateQuickMatchSlots();
             var eTargets = new Vector2[3];
+            var eTops = new float[3];
+            var eBots = new float[3];
             var eActive = new bool[3];
             for (int i = 0; i < 3; i++)
             {
                 string uid = null;
+                bool hasStatus = false;
                 if (_session != null && _lastSnapshot != null && i < _lastSnapshot.Enemies.Count)
                 {
                     if (!_lastSnapshot.Enemies[i].IsAlive) continue;
                     uid = _lastSnapshot.Enemies[i].UnitId;
+                    hasStatus = !string.IsNullOrEmpty(FormatStatuses(_lastSnapshot.Enemies[i].Statuses));
                 }
                 else if (_isDeployPhase && i < defEnemies.Length)
                 {
@@ -353,50 +488,62 @@ namespace HaremSeeker.UI
                     Vector3 sp = cam.WorldToScreenPoint(headWorld + new Vector3(0f, 0.72f, 0f));
                     if (sp.z > 0.1f && RectTransformUtility.ScreenPointToLocalPointInRectangle(_screenRootRect, sp, null, out Vector2 local))
                     {
-                        eTargets[i] = new Vector2(Mathf.Clamp(local.x, minX, maxX), Mathf.Clamp(local.y, enemyMinY, enemyMaxY));
+                        eTops[i] = 66f;
+                        eBots[i] = hasStatus ? -64f : -24f;
+                        eTargets[i] = new Vector2(Mathf.Clamp(local.x, minX, maxX), Mathf.Clamp(local.y, enemyMinY - eBots[i], enemyMaxY - eTops[i]));
                         eActive[i] = true;
                     }
                 }
             }
-            ResolveBadgeOverlap(eTargets, eActive, 210f, 92f);
+            ResolveBadgeOverlap(eTargets, eTops, eBots, eActive, 268f, 10f, enemyMinY, enemyMaxY, minX, maxX);
             for (int i = 0; i < 3; i++)
                 if (eActive[i] && enemyBadgeRects[i] != null)
-                    enemyBadgeRects[i].anchoredPosition = new Vector2(eTargets[i].x, Mathf.Clamp(eTargets[i].y, enemyMinY, enemyMaxY));
+                    enemyBadgeRects[i].anchoredPosition = eTargets[i];
 
-            // Project Ally badges cleanly below hero feet
-            var aTargets = new Vector2[3];
-            var aActive = new bool[3];
-            for (int i = 0; i < 3; i++)
+            // Project Ally badges cleanly below hero feet (up to 4: 3 main Heroes + 1 optional SubUnit)
+            int allyCap = allyBadgeRects != null ? Mathf.Min(4, allyBadgeRects.Length) : 0;
+            var aTargets = new Vector2[allyCap];
+            var aTops = new float[allyCap];
+            var aBots = new float[allyCap];
+            var aActive = new bool[allyCap];
+            for (int i = 0; i < allyCap; i++)
             {
                 string uid = null;
+                bool hasStatus = false;
                 if (_session != null && _lastSnapshot != null && i < _lastSnapshot.Allies.Count)
                 {
+                    if (i >= 3 && !_lastSnapshot.Allies[i].IsAlive) continue;
                     uid = _lastSnapshot.Allies[i].UnitId;
+                    hasStatus = _lastSnapshot.Allies[i].IsAlive && !string.IsNullOrEmpty(FormatStatuses(_lastSnapshot.Allies[i].Statuses));
                 }
                 else if (_isDeployPhase && _deploySlots != null && i < _deploySlots.Length)
                 {
                     uid = _deploySlots[i].HeroId;
                 }
-                if (string.IsNullOrEmpty(uid) || allyBadgeRects == null || i >= allyBadgeRects.Length || allyBadgeRects[i] == null) continue;
+                if (string.IsNullOrEmpty(uid) || allyBadgeRects[i] == null) continue;
                 if (_rig.TryGetUnitWorldAnchors(uid, out Vector3 feetWorld, out _))
                 {
                     Vector3 sp = cam.WorldToScreenPoint(feetWorld + new Vector3(0f, -0.02f, -0.40f));
                     if (sp.z > 0.1f && RectTransformUtility.ScreenPointToLocalPointInRectangle(_screenRootRect, sp, null, out Vector2 local))
                     {
-                        aTargets[i] = new Vector2(Mathf.Clamp(local.x, minX, maxX), Mathf.Clamp(local.y, allyMinY, allyMaxY));
+                        aTops[i] = 46f;
+                        aBots[i] = hasStatus ? -42f : 0f;
+                        aTargets[i] = new Vector2(Mathf.Clamp(local.x, minX, maxX), Mathf.Clamp(local.y, allyMinY - aBots[i], allyMaxY - aTops[i]));
                         aActive[i] = true;
                     }
                 }
             }
-            ResolveBadgeOverlap(aTargets, aActive, 210f, 58f);
-            for (int i = 0; i < 3; i++)
+            ResolveBadgeOverlap(aTargets, aTops, aBots, aActive, 268f, 12f, allyMinY, allyMaxY, minX, maxX);
+            for (int i = 0; i < allyCap; i++)
                 if (aActive[i] && allyBadgeRects[i] != null)
-                    allyBadgeRects[i].anchoredPosition = new Vector2(aTargets[i].x, Mathf.Clamp(aTargets[i].y, allyMinY, allyMaxY));
+                    allyBadgeRects[i].anchoredPosition = aTargets[i];
         }
 
-        private static void ResolveBadgeOverlap(Vector2[] pts, bool[] active, float minDx, float minDy)
+        private static void ResolveBadgeOverlap(
+            Vector2[] pts, float[] tops, float[] bots, bool[] active,
+            float minDx, float padY, float minY, float maxY, float minX, float maxX)
         {
-            for (int pass = 0; pass < 2; pass++)
+            for (int pass = 0; pass < 8; pass++)
             {
                 for (int i = 0; i < pts.Length; i++)
                 {
@@ -405,12 +552,38 @@ namespace HaremSeeker.UI
                     {
                         if (!active[j]) continue;
                         float dx = pts[j].x - pts[i].x;
-                        float dy = pts[j].y - pts[i].y;
-                        if (Mathf.Abs(dx) < minDx && Mathf.Abs(dy) < minDy)
+                        if (Mathf.Abs(dx) >= minDx) continue;
+
+                        float topI = pts[i].y + tops[i];
+                        float botI = pts[i].y + bots[i];
+                        float topJ = pts[j].y + tops[j];
+                        float botJ = pts[j].y + bots[j];
+                        float overlapY = Mathf.Min(topI, topJ) - Mathf.Max(botI, botJ) + padY;
+                        if (overlapY <= 0f) continue;
+
+                        bool jAbove = pts[j].y >= pts[i].y;
+                        float halfPush = overlapY * 0.55f;
+                        if (jAbove)
                         {
-                            float pushY = (dy >= 0f ? 1f : -1f) * (minDy - Mathf.Abs(dy)) * 0.52f;
-                            pts[i].y -= pushY;
-                            pts[j].y += pushY;
+                            pts[i].y -= halfPush;
+                            pts[j].y += halfPush;
+                        }
+                        else
+                        {
+                            pts[i].y += halfPush;
+                            pts[j].y -= halfPush;
+                        }
+
+                        // Clamp and push the un-clamped partner if one hit a wall
+                        pts[i].y = Mathf.Clamp(pts[i].y, minY - bots[i], maxY - tops[i]);
+                        pts[j].y = Mathf.Clamp(pts[j].y, minY - bots[j], maxY - tops[j]);
+
+                        float overlapAfter = Mathf.Min(pts[i].y + tops[i], pts[j].y + tops[j]) - Mathf.Max(pts[i].y + bots[i], pts[j].y + bots[j]) + padY;
+                        if (overlapAfter > 0.5f)
+                        {
+                            float pushX = (dx >= 0f ? 1f : -1f) * (minDx - Mathf.Abs(dx)) * 0.55f;
+                            pts[i].x = Mathf.Clamp(pts[i].x - pushX, minX, maxX);
+                            pts[j].x = Mathf.Clamp(pts[j].x + pushX, minX, maxX);
                         }
                     }
                 }
@@ -429,7 +602,9 @@ namespace HaremSeeker.UI
             _trackedDiscardPile.Clear();
             _processedLogCount = 0;
             ClosePileViewer();
+            CloseInspectTooltip();
             if (dragPreviewRoot != null) dragPreviewRoot.SetActive(false);
+            if (skillBannerGroup != null) { skillBannerGroup.alpha = 0f; skillBannerGroup.gameObject.SetActive(false); }
 
             _deploySlots = BattleConfig.CreateDefaultAllySlots();
             _selectedDeployHeroId = _deploySlots[0].HeroId;
@@ -442,7 +617,75 @@ namespace HaremSeeker.UI
             }
 
             ApplyDeployVisuals();
-            SetLog("DEPLOY: Tap a Hero badge or tile, then an Ally hex to move. Tap READY!");
+            SetLog("DEPLOY: Tap Hero, Swap (6), or Hex -> READY!");
+        }
+
+        public void SetOverrideDeck(IReadOnlyList<DualPurposeCardDefinition> customDeck)
+        {
+            _overrideDeck = customDeck;
+        }
+
+        public void SwapSelectedDeployHero()
+        {
+            if (!_isDeployPhase || _deploySlots == null || _deploySlots.Length == 0) return;
+            int slotIdx = -1;
+            for (int i = 0; i < _deploySlots.Length; i++)
+            {
+                if (string.Equals(_deploySlots[i].HeroId, _selectedDeployHeroId, StringComparison.Ordinal))
+                {
+                    slotIdx = i;
+                    break;
+                }
+            }
+            if (slotIdx < 0) slotIdx = 0;
+
+            var all = HeroCatalog.All;
+            int curCatalogIdx = -1;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (string.Equals(all[i].Id, _deploySlots[slotIdx].HeroId, StringComparison.Ordinal))
+                {
+                    curCatalogIdx = i;
+                    break;
+                }
+            }
+
+            for (int step = 1; step <= all.Count; step++)
+            {
+                HeroDefinition candidate = all[(curCatalogIdx + step) % all.Count];
+                bool inUse = false;
+                for (int s = 0; s < _deploySlots.Length; s++)
+                {
+                    if (s != slotIdx && string.Equals(_deploySlots[s].HeroId, candidate.Id, StringComparison.Ordinal))
+                    {
+                        inUse = true;
+                        break;
+                    }
+                }
+                if (!inUse)
+                {
+                    TrySetDeployHero(slotIdx, candidate.Id);
+                    return;
+                }
+            }
+        }
+
+        public bool TrySetDeployHero(int slotIndex, string heroId)
+        {
+            if (!_isDeployPhase || _deploySlots == null || slotIndex < 0 || slotIndex >= _deploySlots.Length) return false;
+            if (!HeroCatalog.TryGetById(heroId, out HeroDefinition hero)) return false;
+
+            for (int s = 0; s < _deploySlots.Length; s++)
+            {
+                if (s != slotIndex && string.Equals(_deploySlots[s].HeroId, heroId, StringComparison.Ordinal))
+                    return false;
+            }
+
+            _deploySlots[slotIndex] = new DeploymentSlot(hero.Id, _deploySlots[slotIndex].Coord);
+            _selectedDeployHeroId = hero.Id;
+            ApplyDeployVisuals();
+            SetLog($"Swapped slot {slotIndex + 1} to {hero.Name} ({hero.Role}, {hero.Element}).");
+            return true;
         }
 
         public void ResetDeployPositions()
@@ -579,6 +822,137 @@ namespace HaremSeeker.UI
             {
                 TrySelectDeployHero(_deploySlots[idx].HeroId);
             }
+            else if (!_isDeployPhase)
+            {
+                InspectAllySlot(idx);
+            }
+        }
+
+        public void InspectAllySlot(int idx)
+        {
+            if (_draggingCard != null || inspectTooltip == null) return;
+            if (_isDeployPhase)
+            {
+                if (_deploySlots != null && idx >= 0 && idx < _deploySlots.Length &&
+                    HeroCatalog.TryGetById(_deploySlots[idx].HeroId, out HeroDefinition hero))
+                {
+                    inspectTooltip.ShowDeployHero(hero, _deploySlots[idx].Coord);
+                }
+                return;
+            }
+
+            if (_lastSnapshot != null && _lastSnapshot.Allies != null && idx >= 0 && idx < _lastSnapshot.Allies.Count)
+            {
+                InspectUnit(_lastSnapshot.Allies[idx].UnitId);
+            }
+        }
+
+        public void InspectEnemySlot(int idx)
+        {
+            if (_draggingCard != null || inspectTooltip == null) return;
+            if (_isDeployPhase)
+            {
+                EnemyDeploymentSlot[] defEnemies = EnemyCatalog.CreateQuickMatchSlots();
+                if (idx >= 0 && idx < defEnemies.Length) InspectEnemyUnit(defEnemies[idx].EnemyId);
+                return;
+            }
+            if (_lastSnapshot != null && _lastSnapshot.Enemies != null && idx >= 0 && idx < _lastSnapshot.Enemies.Count)
+            {
+                InspectUnit(_lastSnapshot.Enemies[idx].UnitId);
+            }
+        }
+
+        private void InspectEnemyUnit(string enemyId)
+        {
+            if (inspectTooltip == null || !EnemyCatalog.TryGetById(enemyId, out EnemyDefinition def)) return;
+            EnemyDeploymentSlot[] defEnemies = EnemyCatalog.CreateQuickMatchSlots();
+            HexCoord coord = new HexCoord(1, 0);
+            for (int i = 0; i < defEnemies.Length; i++)
+                if (string.Equals(defEnemies[i].EnemyId, enemyId, StringComparison.Ordinal)) { coord = defEnemies[i].Coord; break; }
+
+            var previewUnit = new BattleUnitSnapshot(
+                def.Id, def.Id, def.Name, def.Role, BattleSide.Enemy, def.Element, def.Stars, def.IsBoss,
+                coord, def.MaxHp, def.MaxHp, def.StartingBlock, def.Atk, def.Atk, def.Spd, def.Spd, true,
+                Array.Empty<StatusSnapshot>());
+            EnemyIntentStep step0 = def.IntentPattern[0];
+            var previewIntent = new EnemyIntentSnapshot(
+                def.Id, def.Name, coord, step0.Kind, step0.Damage, step0.Block,
+                step0.StatusType, step0.StatusTurns, step0.IsAoe, null, false, step0.StatusValue);
+            inspectTooltip.ShowUnit(previewUnit, null, previewIntent, null);
+        }
+
+        public void InspectUnit(string unitId)
+        {
+            if (inspectTooltip == null || string.IsNullOrEmpty(unitId)) return;
+            if (_isDeployPhase)
+            {
+                if (HeroCatalog.TryGetById(unitId, out HeroDefinition hDef))
+                {
+                    for (int i = 0; i < _deploySlots.Length; i++)
+                        if (string.Equals(_deploySlots[i].HeroId, unitId, StringComparison.Ordinal))
+                        { inspectTooltip.ShowDeployHero(hDef, _deploySlots[i].Coord); return; }
+                }
+                InspectEnemyUnit(unitId);
+                return;
+            }
+            if (_lastSnapshot == null) return;
+
+            BattleUnitSnapshot unit = FindUnitSnapshot(unitId);
+            if (unit == null) return;
+            BattleCellSnapshot cell = FindCellSnapshot(unit.Coord);
+            EnemyIntentSnapshot intent = null;
+            if (unit.Side == BattleSide.Enemy && _lastSnapshot.EnemyIntents != null)
+            {
+                for (int i = 0; i < _lastSnapshot.EnemyIntents.Count; i++)
+                {
+                    if (string.Equals(_lastSnapshot.EnemyIntents[i].EnemyUnitId, unit.UnitId, StringComparison.Ordinal))
+                    {
+                        intent = _lastSnapshot.EnemyIntents[i];
+                        break;
+                    }
+                }
+            }
+            HeroCatalog.TryGetById(unit.DefinitionId, out HeroDefinition heroDef);
+            inspectTooltip.ShowUnit(unit, cell, intent, heroDef);
+        }
+
+        public void InspectHex(HexCoord coord)
+        {
+            if (inspectTooltip == null || _lastSnapshot == null) return;
+            BattleCellSnapshot cell = FindCellSnapshot(coord);
+            if (cell == null) return;
+            BattleUnitSnapshot occupant = !string.IsNullOrEmpty(cell.OccupantUnitId) ? FindUnitSnapshot(cell.OccupantUnitId) : null;
+            inspectTooltip.ShowHex(cell, occupant);
+        }
+
+        public void InspectTower()
+        {
+            if (inspectTooltip == null) return;
+            int turns = _lastSnapshot != null ? _lastSnapshot.TurnsUntilTowerTick : BattleConfig.DefaultEnvTowerIntervalTurns;
+            inspectTooltip.ShowTower(turns);
+        }
+
+        public void CloseInspectTooltip()
+        {
+            inspectTooltip?.Hide();
+        }
+
+        private BattleUnitSnapshot FindUnitSnapshot(string unitId)
+        {
+            if (_lastSnapshot == null || string.IsNullOrEmpty(unitId)) return null;
+            for (int i = 0; i < _lastSnapshot.Allies.Count; i++)
+                if (string.Equals(_lastSnapshot.Allies[i].UnitId, unitId, StringComparison.Ordinal)) return _lastSnapshot.Allies[i];
+            for (int i = 0; i < _lastSnapshot.Enemies.Count; i++)
+                if (string.Equals(_lastSnapshot.Enemies[i].UnitId, unitId, StringComparison.Ordinal)) return _lastSnapshot.Enemies[i];
+            return null;
+        }
+
+        private BattleCellSnapshot FindCellSnapshot(HexCoord coord)
+        {
+            if (_lastSnapshot == null || _lastSnapshot.Cells == null) return null;
+            for (int i = 0; i < _lastSnapshot.Cells.Count; i++)
+                if (_lastSnapshot.Cells[i].Coord.Equals(coord)) return _lastSnapshot.Cells[i];
+            return null;
         }
 
         private void ApplyDeployVisuals()
@@ -607,16 +981,22 @@ namespace HaremSeeker.UI
 
             // Show pre-battle preview HP/Block for Allies and Enemies cleanly
             var allyLookup = HeroCatalog.ById;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
-                if (i < _deploySlots.Length && allyLookup.TryGetValue(_deploySlots[i].HeroId, out HeroDefinition h))
+                bool activeSlot = i < _deploySlots.Length;
+                if (allyHudRoots != null && i < allyHudRoots.Length && allyHudRoots[i] != null)
+                    allyHudRoots[i].SetActive(activeSlot);
+                if (!activeSlot) continue;
+
+                if (allyLookup.TryGetValue(_deploySlots[i].HeroId, out HeroDefinition h))
                 {
                     if (allyHpFills[i] != null) allyHpFills[i].fillAmount = 1f;
                     if (allyHpTexts[i] != null) allyHpTexts[i].text = $"{h.MaxHp}/{h.MaxHp}";
                     if (allyBlockRoots[i] != null) allyBlockRoots[i].SetActive(h.StartingBlock > 0);
                     if (allyBlockTexts[i] != null) allyBlockTexts[i].text = h.StartingBlock.ToString();
-                    if (allyStatusTexts[i] != null)
-                        allyStatusTexts[i].text = string.Empty;
+                    if (allyStatusTexts[i] != null) allyStatusTexts[i].text = string.Empty;
+                    if (allyStatusRoots != null && i < allyStatusRoots.Length && allyStatusRoots[i] != null)
+                        allyStatusRoots[i].SetActive(false);
                     if (allyBadgeHighlights[i] != null)
                         allyBadgeHighlights[i].gameObject.SetActive(string.Equals(_deploySlots[i].HeroId, _selectedDeployHeroId, StringComparison.Ordinal));
                 }
@@ -632,14 +1012,17 @@ namespace HaremSeeker.UI
                     if (enemyHpFills[i] != null) enemyHpFills[i].fillAmount = 1f;
                     if (enemyHpTexts[i] != null) enemyHpTexts[i].text = $"{e.MaxHp}/{e.MaxHp}";
                     if (enemyBlockRoots[i] != null) enemyBlockRoots[i].SetActive(false);
-                    if (enemyIntentTexts[i] != null) enemyIntentTexts[i].text = $"ATK {e.Atk}";
+                    EnemyIntentStep step0 = e.IntentPattern[0];
+                    if (enemyIntentTexts[i] != null) enemyIntentTexts[i].text = FormatIntentStep(step0);
                     if (enemyIntentIcons[i] != null)
                     {
                         Sprite icon = _nav != null && _nav.Atlas != null ? _nav.Atlas.Get("ico_intent_atk") : null;
                         enemyIntentIcons[i].sprite = icon;
-                        enemyIntentIcons[i].color = icon != null ? Color.white : UIPalette.DangerRed;
+                        enemyIntentIcons[i].color = icon != null ? Color.white : (step0.Damage > 0 ? UIPalette.DangerRed : UIPalette.BlockCyan);
                     }
                     if (enemyStatusTexts[i] != null) enemyStatusTexts[i].text = string.Empty;
+                    if (enemyStatusRoots != null && i < enemyStatusRoots.Length && enemyStatusRoots[i] != null)
+                        enemyStatusRoots[i].SetActive(false);
                     if (enemyBadgeHighlights[i] != null) enemyBadgeHighlights[i].gameObject.SetActive(false);
                 }
             }
@@ -652,6 +1035,9 @@ namespace HaremSeeker.UI
 
         private IReadOnlyList<DualPurposeCardDefinition> BuildSessionDeck()
         {
+            if (_overrideDeck != null && _overrideDeck.Count > 0)
+                return _overrideDeck;
+
             var list = new List<DualPurposeCardDefinition>(CardCatalog.DefaultCards.Count);
             for (int i = 0; i < CardCatalog.DefaultCards.Count; i++)
             {
@@ -668,6 +1054,7 @@ namespace HaremSeeker.UI
         private void ProcessNewLogs(IReadOnlyList<BattleLogEntry> entries)
         {
             if (entries == null) return;
+            var towerCoords = new List<HexCoord>();
             for (int i = _processedLogCount; i < entries.Count; i++)
             {
                 BattleLogEntry e = entries[i];
@@ -680,8 +1067,49 @@ namespace HaremSeeker.UI
                 {
                     RemoveCardFromList(_trackedDrawPile, e.TargetId);
                 }
+                else if (e.Action == BattleLogAction.TowerTriggered)
+                {
+                    ShowSkillBanner("ENV_TOWER PULSE  •  2 Hexes Activated!");
+                }
+                else if (e.Action == BattleLogAction.TerrainChanged && string.Equals(e.ActorId, "ENV_TOWER", StringComparison.Ordinal) && e.TargetCoord.HasValue)
+                {
+                    towerCoords.Add(e.TargetCoord.Value);
+                }
+                else if (e.Action == BattleLogAction.TrapDetonated)
+                {
+                    ShowSkillBanner($"BOMB TRAP DETONATED  •  {e.Value} AoE DMG!");
+                }
+                else if (e.Action == BattleLogAction.SubUnitSummoned)
+                {
+                    ShowSkillBanner($"SUMMONED {e.Detail.ToUpperInvariant()}!");
+                }
+                else if (e.Action == BattleLogAction.PassiveTriggered && !string.IsNullOrEmpty(e.Detail))
+                {
+                    _rig?.PlayUnitActionPulse(e.ActorId);
+                    if (_cutsceneOn) ShowSkillBanner($"PASSIVE: {e.Detail}");
+                }
             }
+            if (towerCoords.Count > 0 || (entries.Count > _processedLogCount && HasTowerTrigger(entries, _processedLogCount)))
+                _rig?.PlayTowerTriggerPulse(towerCoords);
+
             _processedLogCount = entries.Count;
+        }
+
+        private static bool HasTowerTrigger(IReadOnlyList<BattleLogEntry> entries, int startIdx)
+        {
+            for (int i = startIdx; i < entries.Count; i++)
+                if (entries[i].Action == BattleLogAction.TowerTriggered) return true;
+            return false;
+        }
+
+        private void ShowSkillBanner(string msg)
+        {
+            if (skillBannerGroup == null || skillBannerText == null || string.IsNullOrEmpty(msg)) return;
+            skillBannerText.text = msg;
+            skillBannerGroup.DOKill();
+            skillBannerGroup.gameObject.SetActive(true);
+            skillBannerGroup.alpha = 1f;
+            _skillBannerTimer = 2.2f;
         }
 
         private static bool RemoveCardFromList(List<CardInstanceSnapshot> list, string instanceId)
@@ -817,14 +1245,40 @@ namespace HaremSeeker.UI
 
             if (result.PlayedHalf == CardHalfType.Unit && _lastSnapshot != null)
             {
-                for (int i = 0; i < _lastSnapshot.Allies.Count; i++)
-                    if (_lastSnapshot.Allies[i].IsAlive) { _rig?.PlayUnitActionPulse(_lastSnapshot.Allies[i].UnitId); break; }
+                // Pulse the actual casting/target Hero and any damaged Enemy
+                string pulsedUnit = null;
                 if (result.GeneratedLogs != null)
                 {
                     for (int i = 0; i < result.GeneratedLogs.Count; i++)
                     {
-                        if (result.GeneratedLogs[i].Action == BattleLogAction.DamageDealt && !string.IsNullOrEmpty(result.GeneratedLogs[i].TargetId))
-                            _rig?.PlayUnitHitShake(result.GeneratedLogs[i].TargetId);
+                        BattleLogEntry log = result.GeneratedLogs[i];
+                        if (log.Action == BattleLogAction.DamageDealt && !string.IsNullOrEmpty(log.TargetId))
+                            _rig?.PlayUnitHitShake(log.TargetId);
+                        if (pulsedUnit == null && !string.IsNullOrEmpty(log.ActorId) &&
+                            (log.ActorId.StartsWith("HERO_", StringComparison.Ordinal) || log.ActorId.StartsWith("SUB_", StringComparison.Ordinal)))
+                        {
+                            pulsedUnit = log.ActorId;
+                        }
+                    }
+                }
+                if (pulsedUnit == null)
+                {
+                    for (int i = 0; i < _lastSnapshot.Allies.Count; i++)
+                        if (_lastSnapshot.Allies[i].IsAlive) { pulsedUnit = _lastSnapshot.Allies[i].UnitId; break; }
+                }
+                if (!string.IsNullOrEmpty(pulsedUnit))
+                    _rig?.PlayUnitActionPulse(pulsedUnit);
+
+                if (card.Definition.UnitHalf != null &&
+                    (card.Definition.UnitHalf.TriggersStarSkill || card.Definition.UnitHalf.TriggersSunSkill))
+                {
+                    BattleUnitSnapshot caster = FindUnitSnapshot(pulsedUnit);
+                    string casterName = caster != null ? caster.Name.ToUpperInvariant() : "HERO";
+                    if (caster != null && HeroCatalog.TryGetById(caster.DefinitionId, out HeroDefinition hDef))
+                    {
+                        HeroSkillDefinition sk = card.Definition.UnitHalf.TriggersSunSkill ? hDef.SunSkill : hDef.StarSkill;
+                        string prefix = card.Definition.UnitHalf.TriggersSunSkill ? "ULTIMATE" : "STAR SKILL";
+                        if (sk != null) ShowSkillBanner($"{prefix}: {casterName}  •  {sk.Name.ToUpperInvariant()}!");
                     }
                 }
             }
@@ -1222,7 +1676,8 @@ namespace HaremSeeker.UI
                     : snap.Phase.ToString().ToUpperInvariant();
                 turnPillText.text = $"TURN {snap.Turn}  •  {phaseName}";
             }
-            if (towerText != null) towerText.text = $"TOWER: {snap.TurnsUntilTowerTick}";
+            if (towerText != null)
+                towerText.text = snap.TurnsUntilTowerTick <= 0 ? "TOWER: NOW" : $"TOWER: {snap.TurnsUntilTowerTick}";
             if (energyText != null) energyText.text = $"{snap.Energy}/{snap.MaxEnergy}";
             if (deckCountText != null) deckCountText.text = snap.DrawPileCount.ToString();
             if (discardCountText != null) discardCountText.text = snap.DiscardPileCount.ToString();
@@ -1254,19 +1709,15 @@ namespace HaremSeeker.UI
                 if (enemyBlockRoots[i] != null) enemyBlockRoots[i].SetActive(e.Block > 0);
                 if (enemyBlockTexts[i] != null) enemyBlockTexts[i].text = e.Block.ToString();
 
-                if (enemyStatusTexts[i] != null)
-                    enemyStatusTexts[i].text = FormatStatuses(e.Statuses);
+                string enemyStat = FormatStatuses(e.Statuses);
+                if (enemyStatusTexts[i] != null) enemyStatusTexts[i].text = enemyStat;
+                if (enemyStatusRoots != null && i < enemyStatusRoots.Length && enemyStatusRoots[i] != null)
+                    enemyStatusRoots[i].SetActive(!string.IsNullOrEmpty(enemyStat));
 
                 if (intentByEnemy.TryGetValue(e.UnitId, out EnemyIntentSnapshot intent))
                 {
                     if (enemyIntentTexts[i] != null)
-                    {
-                        if (intent.IsStunned) enemyIntentTexts[i].text = "STUN";
-                        else if (intent.Damage > 0 && intent.Block > 0) enemyIntentTexts[i].text = $"ATK {intent.Damage} +{intent.Block}B";
-                        else if (intent.Damage > 0) enemyIntentTexts[i].text = intent.IsAoe ? $"AOE {intent.Damage}" : $"ATK {intent.Damage}";
-                        else if (intent.Block > 0) enemyIntentTexts[i].text = $"BLK +{intent.Block}";
-                        else enemyIntentTexts[i].text = intent.Kind.ToString().ToUpperInvariant();
-                    }
+                        enemyIntentTexts[i].text = FormatEnemyIntent(intent);
                     if (enemyIntentIcons[i] != null)
                     {
                         string iconKey = intent.Damage > 0 ? "ico_intent_atk" : "ico_intent_blk";
@@ -1279,11 +1730,15 @@ namespace HaremSeeker.UI
                 }
             }
 
-            for (int i = 0; i < 3; i++)
+            int allyBadgeCap = allyHpFills != null ? allyHpFills.Length : 0;
+            for (int i = 0; i < allyBadgeCap; i++)
             {
                 bool hasAlly = snap.Allies != null && i < snap.Allies.Count;
                 BattleUnitSnapshot a = hasAlly ? snap.Allies[i] : null;
-                if (a == null) continue;
+                bool showSlot = a != null && (i < 3 || a.IsAlive);
+                if (allyHudRoots != null && i < allyHudRoots.Length && allyHudRoots[i] != null)
+                    allyHudRoots[i].SetActive(showSlot);
+                if (!showSlot) continue;
 
                 float ratio = a.IsAlive ? Mathf.Clamp01((float)a.LiveHp / Mathf.Max(1, a.MaxHp)) : 0f;
                 if (allyHpFills[i] != null)
@@ -1299,8 +1754,10 @@ namespace HaremSeeker.UI
                 if (allyBlockRoots[i] != null) allyBlockRoots[i].SetActive(a.IsAlive && a.Block > 0);
                 if (allyBlockTexts[i] != null) allyBlockTexts[i].text = a.Block.ToString();
 
-                if (allyStatusTexts[i] != null)
-                    allyStatusTexts[i].text = FormatStatuses(a.Statuses);
+                string allyStat = a.IsAlive ? FormatStatuses(a.Statuses) : string.Empty;
+                if (allyStatusTexts[i] != null) allyStatusTexts[i].text = allyStat;
+                if (allyStatusRoots != null && i < allyStatusRoots.Length && allyStatusRoots[i] != null)
+                    allyStatusRoots[i].SetActive(!string.IsNullOrEmpty(allyStat));
             }
 
             RefreshHandCards(snap, animate);
@@ -1375,18 +1832,54 @@ namespace HaremSeeker.UI
             return name.ToUpperInvariant();
         }
 
+        private static string FormatEnemyIntent(EnemyIntentSnapshot intent)
+        {
+            if (intent.IsStunned) return "STUN";
+            string deb = intent.StatusToApply.HasValue ? $" +{ShortIntentStatus(intent.StatusToApply.Value)}" : string.Empty;
+            if (intent.Damage > 0 && intent.Block > 0) return $"ATK {intent.Damage} +{intent.Block}B{deb}";
+            if (intent.Damage > 0) return (intent.IsAoe ? $"AOE {intent.Damage}" : $"ATK {intent.Damage}") + deb;
+            if (intent.Block > 0) return $"BLK +{intent.Block}{deb}";
+            if (intent.StatusToApply.HasValue) return $"BUFF +{ShortIntentStatus(intent.StatusToApply.Value)}";
+            return intent.Kind.ToString().ToUpperInvariant();
+        }
+
+        private static string FormatIntentStep(EnemyIntentStep step)
+        {
+            if (step == null) return "ATK";
+            string deb = step.StatusType.HasValue ? $" +{ShortIntentStatus(step.StatusType.Value)}" : string.Empty;
+            if (step.Damage > 0 && step.Block > 0) return $"ATK {step.Damage} +{step.Block}B{deb}";
+            if (step.Damage > 0) return (step.IsAoe ? $"AOE {step.Damage}" : $"ATK {step.Damage}") + deb;
+            if (step.Block > 0) return $"BLK +{step.Block}{deb}";
+            if (step.StatusType.HasValue) return $"BUFF +{ShortIntentStatus(step.StatusType.Value)}";
+            return step.Kind.ToString().ToUpperInvariant();
+        }
+
+        private static string ShortIntentStatus(BattleStatusType t)
+        {
+            switch (t)
+            {
+                case BattleStatusType.Poison: return "PSN";
+                case BattleStatusType.Weak:   return "WK";
+                case BattleStatusType.Slow:   return "SLW";
+                case BattleStatusType.Daze:   return "DAZ";
+                case BattleStatusType.Warcry: return "ATK";
+                default:                      return BattleInspectTooltip.FormatShortStatusCode(t);
+            }
+        }
+
         private static string FormatStatuses(IReadOnlyList<StatusSnapshot> statuses)
         {
             if (statuses == null || statuses.Count == 0) return string.Empty;
-            var sb = new StringBuilder();
+            var parts = new List<string>();
             for (int i = 0; i < statuses.Count; i++)
             {
                 if (statuses[i].Type == BattleStatusType.Block) continue; // Block has its own Shield badge!
-                if (sb.Length > 0) sb.Append(" · ");
-                sb.Append(statuses[i].Type.ToString().ToUpperInvariant());
-                if (statuses[i].RemainingTurns > 0) sb.Append(' ').Append(statuses[i].RemainingTurns);
+                string code = BattleInspectTooltip.FormatShortStatusCode(statuses[i].Type);
+                parts.Add(statuses[i].RemainingTurns > 0 ? $"{code} {statuses[i].RemainingTurns}" : code);
             }
-            return sb.ToString();
+            if (parts.Count == 0) return string.Empty;
+            if (parts.Count <= 2) return string.Join(" · ", parts);
+            return $"{parts[0]} · {parts[1]} +{parts.Count - 2}";
         }
 
         private void OnToggleSpeed()

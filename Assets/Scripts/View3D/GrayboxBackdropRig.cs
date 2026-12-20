@@ -44,17 +44,30 @@ namespace HaremSeeker.View3D
         private const float BattleRefVerticalFov = 38.5f;
         private const float BattleRefAspect = 9f / 16f;
 
+        [Serializable]
+        public struct CellMarkerSlot
+        {
+            public GameObject lv2Marker;
+            public GameObject lockMarker;
+            public GameObject trapMarker;
+            public GameObject spiritMarker;
+            public GameObject structureMarker;
+        }
+
         [SerializeField] private Camera targetCamera;
         [SerializeField] private GameObject battleSkyBackdrop;
         [SerializeField] private Transform lobbyRoot;
         [SerializeField] private Transform battleRoot;
         [SerializeField] private Transform towerAnchor;
+        [SerializeField] private Collider towerCollider;
         [SerializeField] private Transform[] lobbyHeroTransforms = new Transform[3];
         [SerializeField] private Transform[] battleAllyTransforms = new Transform[3];
         [SerializeField] private Transform[] battleEnemyTransforms = new Transform[3];
         [SerializeField] private HexTileSlot[] hexSlots = new HexTileSlot[20];
-        [SerializeField] private UnitRigSlot[] allyUnitSlots = new UnitRigSlot[3];
+        [SerializeField] private CellMarkerSlot[] cellMarkers = new CellMarkerSlot[20];
+        [SerializeField] private UnitRigSlot[] allyUnitSlots = new UnitRigSlot[6];
         [SerializeField] private UnitRigSlot[] enemyUnitSlots = new UnitRigSlot[3];
+        [SerializeField] private UnitRigSlot subUnitSlot;
 
         private readonly List<Material> _runtimeMaterials = new List<Material>();
         private readonly Dictionary<HexCoord, int> _hexIndexByCoord = new Dictionary<HexCoord, int>();
@@ -62,6 +75,7 @@ namespace HaremSeeker.View3D
         private readonly Dictionary<Collider, string> _unitIdByCollider = new Dictionary<Collider, string>();
         private readonly Dictionary<string, int> _unitSlotIndexById = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly Dictionary<string, Transform> _unitTransformById = new Dictionary<string, Transform>(StringComparer.Ordinal);
+        private readonly Dictionary<string, UnitRigSlot> _dynamicUnitSlots = new Dictionary<string, UnitRigSlot>(StringComparer.Ordinal);
         private Mesh _hexMesh;
         private bool _inBattleView;
         private MaterialPropertyBlock _mpb;
@@ -208,6 +222,18 @@ namespace HaremSeeker.View3D
 
             RegisterUnitSlots(allyUnitSlots, 0);
             RegisterUnitSlots(enemyUnitSlots, 100);
+            if (towerAnchor != null && towerCollider == null)
+            {
+                towerCollider = towerAnchor.GetComponent<Collider>();
+                if (towerCollider == null) towerCollider = towerAnchor.GetComponentInChildren<Collider>(true);
+            }
+            foreach (var kv in _dynamicUnitSlots)
+            {
+                if (kv.Value.rootTransform == null) continue;
+                _unitTransformById[kv.Key] = kv.Value.rootTransform;
+                Collider col = kv.Value.rootTransform.GetComponent<Collider>();
+                if (col != null) _unitIdByCollider[col] = kv.Key;
+            }
         }
 
         private void RegisterUnitSlots(UnitRigSlot[] slots, int indexOffset)
@@ -285,6 +311,13 @@ namespace HaremSeeker.View3D
             headWorldPos = Vector3.zero;
             if (string.IsNullOrEmpty(unitId) || !_unitTransformById.TryGetValue(unitId, out Transform t) || t == null)
                 return false;
+
+            if (_dynamicUnitSlots.TryGetValue(unitId, out UnitRigSlot dynSlot))
+            {
+                feetWorldPos = t.TransformPoint(dynSlot.feetLocalOffset);
+                headWorldPos = t.TransformPoint(dynSlot.headLocalOffset);
+                return true;
+            }
 
             if (_unitSlotIndexById.TryGetValue(unitId, out int slotIdx))
             {
@@ -414,14 +447,29 @@ namespace HaremSeeker.View3D
 
         public bool TryGetCoordAtRay(Ray ray, out HexCoord coord, out string hitUnitId)
         {
+            return TryGetBoardRayHit(ray, out coord, out hitUnitId, out _);
+        }
+
+        public bool TryGetBoardRayHit(Ray ray, out HexCoord coord, out string hitUnitId, out bool hitTower)
+        {
             BuildLookupTablesIfEmpty();
             coord = default;
             hitUnitId = null;
+            hitTower = false;
 
             RaycastHit[] hits = Physics.RaycastAll(ray, 80f);
             if (hits == null || hits.Length == 0) return false;
 
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                if (towerCollider != null && hits[i].collider == towerCollider)
+                {
+                    hitTower = true;
+                    return true;
+                }
+            }
 
             // Check if a unit collider was hit directly first
             for (int i = 0; i < hits.Length; i++)
@@ -472,13 +520,39 @@ namespace HaremSeeker.View3D
         {
             BuildLookupTablesIfEmpty();
             if (slots == null) return;
+
+            var activeIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < slots.Count; i++)
+                activeIds.Add(slots[i].HeroId);
+
+            if (allyUnitSlots != null)
+            {
+                for (int i = 0; i < allyUnitSlots.Length; i++)
+                {
+                    if (allyUnitSlots[i].rootTransform == null) continue;
+                    bool show = activeIds.Contains(allyUnitSlots[i].unitId);
+                    allyUnitSlots[i].rootTransform.gameObject.SetActive(show);
+                }
+            }
+
+            foreach (var kv in _dynamicUnitSlots)
+                if (kv.Value.rootTransform != null) kv.Value.rootTransform.gameObject.SetActive(false);
+
             for (int i = 0; i < slots.Count; i++)
             {
                 DeploymentSlot slot = slots[i];
                 if (_unitTransformById.TryGetValue(slot.HeroId, out Transform t) && t != null)
                 {
+                    t.gameObject.SetActive(true);
                     PlaceUnitAtHex(t, slot.Coord);
                 }
+            }
+
+            // Reset cell markers to clean pre-battle state
+            if (cellMarkers != null)
+            {
+                for (int i = 0; i < cellMarkers.Length; i++)
+                    SetCellMarkersState(i, false, false, false, false, false);
             }
         }
 
@@ -487,14 +561,33 @@ namespace HaremSeeker.View3D
             BuildLookupTablesIfEmpty();
             if (snapshot == null) return;
 
+            var activeAllyIds = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < snapshot.Allies.Count; i++)
             {
                 BattleUnitSnapshot u = snapshot.Allies[i];
-                if (_unitTransformById.TryGetValue(u.UnitId, out Transform t) && t != null)
+                if (!u.IsAlive) continue;
+                activeAllyIds.Add(u.UnitId);
+
+                Transform t = EnsureBattleUnitTransform(u);
+                if (t != null)
                 {
-                    t.gameObject.SetActive(u.IsAlive);
-                    if (u.IsAlive) PlaceUnitAtHex(t, u.Coord);
+                    t.gameObject.SetActive(true);
+                    PlaceUnitAtHex(t, u.Coord);
                 }
+            }
+
+            if (allyUnitSlots != null)
+            {
+                for (int i = 0; i < allyUnitSlots.Length; i++)
+                {
+                    if (allyUnitSlots[i].rootTransform != null && !activeAllyIds.Contains(allyUnitSlots[i].unitId))
+                        allyUnitSlots[i].rootTransform.gameObject.SetActive(false);
+                }
+            }
+            foreach (var kv in _dynamicUnitSlots)
+            {
+                if (kv.Value.rootTransform != null && !activeAllyIds.Contains(kv.Key))
+                    kv.Value.rootTransform.gameObject.SetActive(false);
             }
 
             for (int i = 0; i < snapshot.Enemies.Count; i++)
@@ -507,7 +600,7 @@ namespace HaremSeeker.View3D
                 }
             }
 
-            // Update cell terrain/lock colors
+            // Update cell terrain/lock colors and 3D status/terrain markers
             if (snapshot.Cells != null)
             {
                 for (int i = 0; i < snapshot.Cells.Count; i++)
@@ -518,6 +611,73 @@ namespace HaremSeeker.View3D
                     Color rimColor = ResolveCellRimColor(cell, hexSlots[idx].defaultRimColor);
                     ApplyRendererColor(hexSlots[idx].topRenderer, hexSlots[idx].topMatIndex, topColor, false);
                     ApplyRendererColor(hexSlots[idx].rimRenderer, hexSlots[idx].rimMatIndex, rimColor, true);
+                    SetCellMarkersState(
+                        idx,
+                        cell.Level >= 2 && !cell.IsLocked,
+                        cell.IsLocked,
+                        cell.HasTrap,
+                        cell.HasSpirit,
+                        cell.HasStructure);
+                }
+            }
+        }
+
+        private Transform EnsureBattleUnitTransform(BattleUnitSnapshot u)
+        {
+            if (u == null || string.IsNullOrEmpty(u.UnitId)) return null;
+            if (_unitTransformById.TryGetValue(u.UnitId, out Transform existing) && existing != null)
+                return existing;
+
+            if (u.IsSubUnit && subUnitSlot.rootTransform != null && battleRoot != null)
+            {
+                GameObject clone = Instantiate(subUnitSlot.rootTransform.gameObject, battleRoot, false);
+                clone.name = $"SubUnit_{u.UnitId}";
+                clone.SetActive(true);
+                Collider col = clone.GetComponent<Collider>();
+                if (col == null) col = clone.GetComponentInChildren<Collider>(true);
+                if (col != null) _unitIdByCollider[col] = u.UnitId;
+                var slot = new UnitRigSlot
+                {
+                    unitId = u.UnitId,
+                    rootTransform = clone.transform,
+                    feetLocalOffset = subUnitSlot.feetLocalOffset,
+                    headLocalOffset = subUnitSlot.headLocalOffset
+                };
+                _dynamicUnitSlots[u.UnitId] = slot;
+                _unitTransformById[u.UnitId] = clone.transform;
+                return clone.transform;
+            }
+            return null;
+        }
+
+        private void SetCellMarkersState(int idx, bool lv2, bool locked, bool trap, bool spirit, bool structure)
+        {
+            if (cellMarkers == null || idx < 0 || idx >= cellMarkers.Length) return;
+            var m = cellMarkers[idx];
+            if (m.lv2Marker != null) m.lv2Marker.SetActive(lv2);
+            if (m.lockMarker != null) m.lockMarker.SetActive(locked);
+            if (m.trapMarker != null) m.trapMarker.SetActive(trap);
+            if (m.spiritMarker != null) m.spiritMarker.SetActive(spirit);
+            if (m.structureMarker != null) m.structureMarker.SetActive(structure);
+        }
+
+        public void PlayTowerTriggerPulse(IReadOnlyList<HexCoord> affectedCoords = null)
+        {
+            if (towerAnchor != null)
+            {
+                towerAnchor.DOKill(true);
+                towerAnchor.DOPunchScale(Vector3.one * 0.22f, 0.45f, 6, 0.5f).SetUpdate(true).SetLink(gameObject);
+            }
+            if (affectedCoords != null)
+            {
+                for (int i = 0; i < affectedCoords.Count; i++)
+                {
+                    if (_hexIndexByCoord.TryGetValue(affectedCoords[i], out int idx) && hexSlots[idx].tileTransform != null)
+                    {
+                        Transform tt = hexSlots[idx].tileTransform;
+                        tt.DOKill(true);
+                        tt.DOPunchPosition(Vector3.up * 0.16f, 0.35f, 4, 0.4f).SetUpdate(true).SetLink(gameObject);
+                    }
                 }
             }
         }
@@ -827,6 +987,12 @@ namespace HaremSeeker.View3D
             }
 
             hexSlots = slots.ToArray();
+            cellMarkers = new CellMarkerSlot[hexSlots.Length];
+            for (int i = 0; i < hexSlots.Length; i++)
+            {
+                if (hexSlots[i].tileTransform != null)
+                    cellMarkers[i] = BuildCellMarkers(hexSlots[i].tileTransform);
+            }
 
             // Dedicated non-playable hex tile for ENV_TOWER at left-center (-1.5 * HexColStep, 0, +0.5 * HexRowStep),
             // adjacent to (-1,-1), (1,-1), and (2,-1).
@@ -858,35 +1024,77 @@ namespace HaremSeeker.View3D
                 CreateCylinder("TowerBase", tower.transform, new Vector3(0f, 0.4f, 0f), new Vector3(1.3f, 0.4f, 1.3f), new Color(0.26f, 0.34f, 0.50f), 6);
                 CreateCrystal("TowerCrystal", tower.transform, new Vector3(0f, 1.45f, 0f), new Vector3(0.45f, 0.85f, 0.45f), new Color(0.30f, 0.88f, 1.0f));
             }
+            var tCol = tower.AddComponent<CapsuleCollider>();
+            tCol.center = new Vector3(0f, 1.05f, 0f);
+            tCol.radius = 0.78f;
+            tCol.height = 2.2f;
+            towerCollider = tCol;
             towerAnchor = tower.transform;
 
-            // Default 3v3 Quick Match units centered cleanly on exact hex coordinates!
+            // Pre-build all 6 Hero models + SubUnit template centered cleanly on hex coordinates!
             DeploymentSlot[] defAllies = BattleConfig.CreateDefaultAllySlots();
             EnemyDeploymentSlot[] defEnemies = EnemyCatalog.CreateQuickMatchSlots();
 
-            battleAllyTransforms = new Transform[3];
-            allyUnitSlots = new UnitRigSlot[3];
+            string[] allHeroIds = {
+                HeroCatalog.Aurelia.Id, HeroCatalog.Kaira.Id, HeroCatalog.Ignis.Id,
+                HeroCatalog.Nereia.Id, HeroCatalog.Sylpha.Id, HeroCatalog.Vespera.Id
+            };
             string[] allyPaths = {
                 "Assets/Art/Models/SM_Hero_Knight.fbx",
+                "Assets/Art/Models/SM_Hero_Knight.fbx",
                 "Assets/Art/Models/SM_Hero_FlameMage.fbx",
+                "Assets/Art/Models/SM_Hero_FlameMage.fbx",
+                "Assets/Art/Models/SM_Hero_BladeDancer.fbx",
                 "Assets/Art/Models/SM_Hero_BladeDancer.fbx"
             };
             Color[] allyOutfit = {
                 new Color(0.92f, 0.76f, 0.34f),
+                new Color(0.84f, 0.52f, 0.22f),
                 new Color(0.95f, 0.38f, 0.24f),
-                new Color(0.25f, 0.84f, 0.64f)
+                new Color(0.24f, 0.68f, 0.96f),
+                new Color(0.25f, 0.84f, 0.64f),
+                new Color(0.76f, 0.24f, 0.44f)
             };
-            int[] allyWeapons = { 0, 2, 1 };
-            for (int i = 0; i < 3; i++)
+            int[] allyWeapons = { 0, 0, 2, 2, 1, 1 };
+
+            battleAllyTransforms = new Transform[3];
+            allyUnitSlots = new UnitRigSlot[6];
+            int mainIdx = 0;
+            for (int i = 0; i < 6; i++)
             {
-                HexCoord c = defAllies[i].Coord;
+                string hid = allHeroIds[i];
+                HexCoord c = new HexCoord(-1, 0);
+                bool isDefault = false;
+                for (int d = 0; d < defAllies.Length; d++)
+                {
+                    if (string.Equals(defAllies[d].HeroId, hid, StringComparison.Ordinal))
+                    {
+                        c = defAllies[d].Coord;
+                        isDefault = true;
+                        break;
+                    }
+                }
                 Vector3 pos = HexCoordToLocalPos(c) + new Vector3(0f, 0.02f, 0f);
-                GameObject go = SpawnUnitModel($"Ally_{i}_{defAllies[i].HeroId}", allyPaths[i], parent, pos, 1.18f, 0f, allyOutfit[i], new Color(0.95f, 0.85f, 0.74f), allyWeapons[i]);
+                GameObject go = SpawnUnitModel($"Ally_{i}_{hid}", allyPaths[i], parent, pos, 1.18f, 0f, allyOutfit[i], new Color(0.95f, 0.85f, 0.74f), allyWeapons[i]);
                 AttachUnitCollider(go);
-                battleAllyTransforms[i] = go.transform;
                 ComputeUnitAnchorOffsets(go.transform, out Vector3 fOff, out Vector3 hOff);
-                allyUnitSlots[i] = new UnitRigSlot { unitId = defAllies[i].HeroId, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
+                allyUnitSlots[i] = new UnitRigSlot { unitId = hid, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
+                go.SetActive(isDefault);
+                if (isDefault && mainIdx < 3)
+                    battleAllyTransforms[mainIdx++] = go.transform;
             }
+
+            // Pre-build Tide Spirit SubUnit template (hidden until Nereia Sun Skill summons it)
+            GameObject subGo = new GameObject("SubUnit_Template_SUB_HERO_04");
+            subGo.transform.SetParent(parent, false);
+            subGo.transform.localPosition = HexCoordToLocalPos(new HexCoord(-1, -1)) + new Vector3(0f, 0.02f, 0f);
+            CreateCylinder("SpiritRing", subGo.transform, new Vector3(0f, 0.02f, 0f), new Vector3(0.75f, 0.03f, 0.75f), new Color(0.28f, 0.86f, 1.0f), 12, true);
+            CreateSphere("SpiritOrb", subGo.transform, new Vector3(0f, 0.78f, 0f), new Vector3(0.55f, 0.65f, 0.55f), new Color(0.32f, 0.86f, 1.0f), true);
+            CreateCrystal("SpiritCrest", subGo.transform, new Vector3(0f, 1.28f, 0f), new Vector3(0.22f, 0.30f, 0.22f), new Color(0.72f, 0.96f, 1.0f));
+            AttachUnitCollider(subGo);
+            ComputeUnitAnchorOffsets(subGo.transform, out Vector3 sfOff, out Vector3 shOff);
+            subUnitSlot = new UnitRigSlot { unitId = "SUB_HERO_04", rootTransform = subGo.transform, feetLocalOffset = sfOff, headLocalOffset = shOff };
+            subGo.SetActive(false);
 
             battleEnemyTransforms = new Transform[3];
             enemyUnitSlots = new UnitRigSlot[3];
@@ -915,6 +1123,63 @@ namespace HaremSeeker.View3D
                 ComputeUnitAnchorOffsets(go.transform, out Vector3 fOff, out Vector3 hOff);
                 enemyUnitSlots[i] = new UnitRigSlot { unitId = defEnemies[i].EnemyId, rootTransform = go.transform, feetLocalOffset = fOff, headLocalOffset = hOff };
             }
+        }
+
+        private CellMarkerSlot BuildCellMarkers(Transform tileRoot)
+        {
+            var slot = new CellMarkerSlot();
+            // Scale compensates for SM_HexTile_Beveled (1.78, 1.15, 1.32) or fallback (1,1,1)
+            Vector3 invScale = new Vector3(
+                1f / Mathf.Max(0.1f, tileRoot.localScale.x),
+                1f / Mathf.Max(0.1f, tileRoot.localScale.y),
+                1f / Mathf.Max(0.1f, tileRoot.localScale.z));
+
+            // Lv2 marker: two crisp golden pips on front-rim so elemental tile face stays visible
+            var lv2 = new GameObject("Lv2Marker");
+            lv2.transform.SetParent(tileRoot, false);
+            lv2.transform.localScale = invScale;
+            CreateCrystal("Lv2PipL", lv2.transform, new Vector3(-0.30f, 0.22f, 0.42f), new Vector3(0.20f, 0.16f, 0.20f), new Color(1.0f, 0.90f, 0.35f));
+            CreateCrystal("Lv2PipR", lv2.transform, new Vector3(0.30f, 0.22f, 0.42f), new Vector3(0.20f, 0.16f, 0.20f), new Color(1.0f, 0.90f, 0.35f));
+            lv2.SetActive(false);
+            slot.lv2Marker = lv2;
+
+            // Lock marker: crossed dark-purple barrier bars
+            var lck = new GameObject("LockMarker");
+            lck.transform.SetParent(tileRoot, false);
+            lck.transform.localScale = invScale;
+            var barA = CreateBox("BarA", lck.transform, new Vector3(0f, 0.22f, 0f), new Vector3(1.20f, 0.16f, 0.18f), new Color(0.55f, 0.22f, 0.72f), true);
+            barA.transform.localEulerAngles = new Vector3(0f, 36f, 0f);
+            var barB = CreateBox("BarB", lck.transform, new Vector3(0f, 0.22f, 0f), new Vector3(1.20f, 0.16f, 0.18f), new Color(0.55f, 0.22f, 0.72f), true);
+            barB.transform.localEulerAngles = new Vector3(0f, -36f, 0f);
+            lck.SetActive(false);
+            slot.lockMarker = lck;
+
+            // BombTrap marker: orange/red hazard diamond
+            var trp = new GameObject("TrapMarker");
+            trp.transform.SetParent(tileRoot, false);
+            trp.transform.localScale = invScale;
+            CreateCrystal("TrapCore", trp.transform, new Vector3(0f, 0.28f, 0f), new Vector3(0.46f, 0.34f, 0.46f), new Color(1.0f, 0.38f, 0.12f));
+            trp.SetActive(false);
+            slot.trapMarker = trp;
+
+            // Spirit marker: floating cyan elemental orb
+            var spr = new GameObject("SpiritMarker");
+            spr.transform.SetParent(tileRoot, false);
+            spr.transform.localScale = invScale;
+            CreateSphere("SpiritOrb", spr.transform, new Vector3(0f, 0.62f, 0f), new Vector3(0.44f, 0.44f, 0.44f), new Color(0.32f, 0.96f, 1.0f), true);
+            spr.SetActive(false);
+            slot.spiritMarker = spr;
+
+            // Watchtower marker: gold & cyan miniature turret spire
+            var stc = new GameObject("WatchtowerMarker");
+            stc.transform.SetParent(tileRoot, false);
+            stc.transform.localScale = invScale;
+            CreateCylinder("TowerPillar", stc.transform, new Vector3(0f, 0.40f, 0f), new Vector3(0.42f, 0.48f, 0.42f), new Color(0.88f, 0.74f, 0.32f), 6);
+            CreateCrystal("TowerGem", stc.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.26f, 0.30f, 0.26f), new Color(0.32f, 0.96f, 1.0f));
+            stc.SetActive(false);
+            slot.structureMarker = stc;
+
+            return slot;
         }
 
         private static void AttachUnitCollider(GameObject go)
