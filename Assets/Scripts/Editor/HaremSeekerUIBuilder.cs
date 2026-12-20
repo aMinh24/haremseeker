@@ -284,12 +284,12 @@ namespace HaremSeeker.EditorTools
         {
             var root = CreateScreenRoot("UI01_Title", parent, out var cg);
 
-            // Shift background slightly downward so the Resonance Tower spire tip sits lower (~71.6% from bottom),
-            // leaving clean blue sky above the spire for the title lockup on both 9:16 and 9:20.
+            // Shift background slightly further downward (~70.4% spire tip height) so the title lockup enjoys
+            // both clean top breathing room (~4.2%) above the crest wings AND clear sky gap above the tower spire.
             var bgViewport = new GameObject("SkyBGViewport", typeof(RectTransform));
             bgViewport.transform.SetParent(root, false);
             var bgViewportRt = (RectTransform)bgViewport.transform;
-            SetAnchorBand(bgViewportRt, 0f, -0.10f, 1f, 1.00f);
+            SetAnchorBand(bgViewportRt, 0f, -0.115f, 1f, 0.995f);
 
             var bg = CreateImg("SkyBG", bgViewportRt, S("bg_title_portrait") ?? S("bg_sky_portrait"), Color.white, false);
             Stretch(bg.rectTransform, 0, 0, 0, 0);
@@ -298,106 +298,108 @@ namespace HaremSeeker.EditorTools
             bgFitter.aspectRatio = 1080f / 1920f;
 
             // Subtle atmospheric tint keeping the central Resonance Tower bright and clear
-            var scrim = CreateImg("SoftTint", root, null, new Color(0.03f, 0.08f, 0.18f, 0.06f), false);
+            var scrim = CreateImg("SoftTint", root, null, new Color(0.03f, 0.08f, 0.18f, 0.05f), false);
             Stretch(scrim.rectTransform, 0, 0, 0, 0);
 
-            // Smooth dark-navy bottom vignette scrim behind CTA, loading bar, 100%, and status pill.
-            // TitleScreenController replaces this with a seamless 1x128 gradient Sprite at runtime;
-            // child strips provide an edit-mode preview before Awake runs.
-            var bottomFade = CreateImg("BottomFade", root, null, Color.clear, false);
-            SetAnchorBand(bottomFade.rectTransform, 0f, 0f, 1f, 0.32f);
-            float[] stripTops = { 1.00f, 0.78f, 0.56f, 0.34f };
-            float[] stripAlphas = { 0.14f, 0.18f, 0.22f, 0.26f };
-            for (int i = 0; i < stripTops.Length; i++)
-            {
-                var strip = CreateImg($"FadeStrip_{i}", bottomFade.transform, null, new Color(0.02f, 0.045f, 0.10f, stripAlphas[i]), false);
-                SetAnchorBand(strip.rectTransform, 0f, 0f, 1f, stripTops[i]);
-            }
+            // Smooth Bayer-dithered bottom vignette sprite behind CTA, loading bar, 100%, and status pill.
+            var bottomFade = CreateImg("BottomFade", root, S("ui_bottom_fade"), Color.white, false);
+            bottomFade.preserveAspect = false;
+            SetAnchorBand(bottomFade.rectTransform, 0f, 0f, 1f, 0.37f);
 
-            // Floating upper-sky title lockup (y = 0.748..0.988, completely above the Resonance Tower spire tip)
+            // Floating upper-sky title lockup (y = 0.728..0.958): top breathing room above crest, spire clear below.
             var headerGo = new GameObject("TitleHeader", typeof(RectTransform));
             headerGo.transform.SetParent(root, false);
             var headerRt = (RectTransform)headerGo.transform;
-            SetAnchorBand(headerRt, 0.03f, 0.748f, 0.97f, 0.988f);
+            SetAnchorBand(headerRt, 0.03f, 0.728f, 0.97f, 0.958f);
 
-            var wingCrest = CreateImg("CrestEmblem", headerRt, S("crest_victory") ?? S("ico_tower"), Color.white, false);
+            var wingCrest = CreateImg("CrestEmblem", headerRt, S("crest_title_winged") ?? S("crest_victory") ?? S("ico_tower"), Color.white, false);
             wingCrest.preserveAspect = true;
-            SetAnchorBand(wingCrest.rectTransform, 0.08f, 0.295f, 0.92f, 1.00f);
+            SetAnchorBand(wingCrest.rectTransform, 0.07f, 0.320f, 0.93f, 1.00f);
 
-            var title = CreateTMP("TitleText", headerRt, "HAREMSEEKER", 102, Color.white, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            var title = CreateTMP("TitleText", headerRt, "HAREMSEEKER", 104, Color.white, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             title.enableAutoSizing = true;
             title.fontSizeMin = 48;
-            title.fontSizeMax = 102;
+            title.fontSizeMax = 104;
             title.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            title.characterSpacing = 2.0f;
+            title.characterSpacing = 3.0f;
             title.enableVertexGradient = true;
             title.colorGradient = new TMPro.VertexGradient(
                 new Color32(255, 246, 206, 255),
                 new Color32(255, 246, 206, 255),
                 new Color32(214, 158, 58, 255),
                 new Color32(214, 158, 58, 255));
-            title.outlineWidth = 0.28f;
+            title.outlineWidth = 0.30f;
             title.outlineColor = new Color32(6, 14, 28, 255);
-            SetAnchorBand(title.rectTransform, 0.01f, 0.075f, 0.99f, 0.305f);
+            SetAnchorBand(title.rectTransform, 0.01f, 0.085f, 0.99f, 0.325f);
 
-            var sub = CreateTMP("SubTitle", headerRt, "SHATTERED HEX SKIES", 28, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
+            var sub = CreateTMP("SubTitle", headerRt, "SHATTERED HEX SKIES", 29, new Color32(255, 245, 212, 255), TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             sub.enableAutoSizing = true;
             sub.fontSizeMin = 18;
             sub.fontSizeMax = 30;
             sub.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            sub.characterSpacing = 6.5f;
-            sub.outlineWidth = 0.22f;
-            sub.outlineColor = new Color32(6, 14, 28, 255);
-            SetAnchorBand(sub.rectTransform, 0.06f, 0.00f, 0.94f, 0.085f);
+            sub.characterSpacing = 7.0f;
+            sub.outlineWidth = 0.32f;
+            sub.outlineColor = new Color32(5, 12, 26, 255);
+            SetAnchorBand(sub.rectTransform, 0.05f, 0.00f, 0.95f, 0.095f);
 
-            // Larger, elevated dark-navy bevel CTA button with bright ivory-gold label above loading bar
-            var startBtn = CreateStyledButton("TapToStartButton", root, S("btn_navy_bevel"), "TAP TO START", 42, UIPalette.GoldLight, true);
-            startBtn.GetComponent<UnityEngine.UI.Image>().pixelsPerUnitMultiplier = 1.08f;
-            SetRect((RectTransform)startBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 222), new Vector2(624, 120));
+            // Elevated dark-navy 4-diamond CTA button using approved ART-02 Normal & Pressed SpriteSwap textures
+            var ctaNormal = S("btn_title_cta_normal") ?? S("btn_navy_bevel");
+            var ctaPressed = S("btn_title_cta_pressed") ?? ctaNormal;
+            var startBtn = CreateStyledButton("TapToStartButton", root, ctaNormal, "TAP TO START", 42, UIPalette.GoldLight, true);
+            startBtn.GetComponent<UnityEngine.UI.Image>().pixelsPerUnitMultiplier = 1.65f;
+            startBtn.transition = UnityEngine.UI.Selectable.Transition.SpriteSwap;
+            startBtn.spriteState = new UnityEngine.UI.SpriteState
+            {
+                highlightedSprite = ctaNormal,
+                pressedSprite = ctaPressed,
+                selectedSprite = ctaNormal
+            };
+            SetRect((RectTransform)startBtn.transform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 224), new Vector2(636, 128));
             var prompt = startBtn.GetComponentInChildren<TMPro.TextMeshProUGUI>();
             prompt.color = UIPalette.GoldLight;
             prompt.characterSpacing = 3.5f;
-            prompt.outlineWidth = 0.20f;
+            prompt.outlineWidth = 0.22f;
             prompt.outlineColor = new Color32(4, 10, 22, 255);
             prompt.fontSizeMin = 26;
             prompt.fontSizeMax = 44;
 
-            // Thin glowing cyan progress bar + crisp outlined percentage readout cleanly below CTA
+            // Slim glowing cyan->gold gradient progress track + crisp high-contrast percentage readout
             var barRowGo = new GameObject("LoadBarRow", typeof(RectTransform));
             barRowGo.transform.SetParent(root, false);
             var barRowRt = (RectTransform)barRowGo.transform;
-            SetRect(barRowRt, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(740, 38));
+            SetRect(barRowRt, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 128), new Vector2(746, 40));
 
-            var barBg = CreateImg("LoadBarBg", barRowRt, S("bar_bg"), Color.white, false, true);
-            barBg.pixelsPerUnitMultiplier = 3.0f;
-            SetRect(barBg.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(630, 24));
-            var barFill = CreateImg("LoadBarFill", barBg.transform, S("bar_fill_block") ?? S("bar_fill_energy"), new Color(0.78f, 0.98f, 1f, 1f), false);
+            var barBg = CreateImg("LoadBarBg", barRowRt, S("bar_track_slim") ?? S("bar_bg"), Color.white, false, true);
+            barBg.pixelsPerUnitMultiplier = 2.0f;
+            SetRect(barBg.rectTransform, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(632, 28));
+            var barFill = CreateImg("LoadBarFill", barBg.transform, S("bar_fill_title_gradient") ?? S("bar_fill_block") ?? S("bar_fill_energy"), Color.white, false);
             barFill.type = UnityEngine.UI.Image.Type.Filled;
             barFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+            barFill.fillOrigin = (int)UnityEngine.UI.Image.OriginHorizontal.Left;
             barFill.fillAmount = 1f;
-            Stretch(barFill.rectTransform, 8, 5, 8, 5);
+            Stretch(barFill.rectTransform, 10, 6, 10, 6);
 
-            var percent = CreateTMP("LoadPercent", barRowRt, "100%", 25, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
+            var percent = CreateTMP("LoadPercent", barRowRt, "100%", 27, new Color32(255, 247, 216, 255), TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Left);
             percent.enableAutoSizing = true;
-            percent.fontSizeMin = 18;
-            percent.fontSizeMax = 26;
+            percent.fontSizeMin = 19;
+            percent.fontSizeMax = 28;
             percent.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
-            percent.outlineWidth = 0.24f;
+            percent.outlineWidth = 0.32f;
             percent.outlineColor = new Color32(4, 10, 22, 255);
-            SetRect(percent.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(98, 38));
+            SetRect(percent.rectTransform, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 0), new Vector2(102, 40));
 
-            // Larger, bolder bottom status pill anchored cleanly above bottom safe area
-            var statusPill = CreateImg("StatusPill", root, S("btn_navy_bevel"), new Color(0.88f, 0.93f, 1f, 0.95f), false, true);
-            statusPill.pixelsPerUnitMultiplier = 2.0f;
-            SetRect(statusPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 38), new Vector2(440, 54));
+            // Sleek dark-navy status pill anchored cleanly above bottom safe area
+            var statusPill = CreateImg("StatusPill", root, S("pill_status_dark") ?? S("btn_navy_bevel"), Color.white, false, true);
+            statusPill.pixelsPerUnitMultiplier = 1.85f;
+            SetRect(statusPill.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 38), new Vector2(452, 56));
             var status = CreateTMP("LoadStatus", statusPill.transform, "READY  •  v0.1 DEMO", 22, UIPalette.Ivory, TMPro.FontStyles.Bold, TMPro.TextAlignmentOptions.Center);
             status.enableAutoSizing = true;
             status.fontSizeMin = 16;
             status.fontSizeMax = 24;
             status.characterSpacing = 1.5f;
-            status.outlineWidth = 0.16f;
+            status.outlineWidth = 0.18f;
             status.outlineColor = new Color32(4, 10, 22, 255);
-            Stretch(status.rectTransform, 22, 4, 22, 4);
+            Stretch(status.rectTransform, 24, 4, 24, 4);
 
             var ctrl = root.gameObject.AddComponent<TitleScreenController>();
             ctrl.WireRefs(cg, wingCrest.rectTransform, barFill, status, startBtn, prompt, percent, title, sub, bottomFade);

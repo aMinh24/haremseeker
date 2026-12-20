@@ -27,6 +27,11 @@ namespace HaremSeeker.UI
         private bool _typographyApplied;
         private Texture2D _bottomGradTex;
         private Sprite _bottomGradSprite;
+        private Font _fantasyOsFont;
+        private TMPro.TMP_FontAsset _fantasyTmpFont;
+        private Material _fantasyTmpMat;
+        private TMPro.TMP_FontAsset _packagedFallbackFont;
+        private Material _packagedFallbackMat;
 
         private void Awake()
         {
@@ -46,6 +51,21 @@ namespace HaremSeeker.UI
             {
                 Destroy(_bottomGradTex);
                 _bottomGradTex = null;
+            }
+            if (_fantasyTmpMat != null)
+            {
+                Destroy(_fantasyTmpMat);
+                _fantasyTmpMat = null;
+            }
+            if (_fantasyTmpFont != null)
+            {
+                Destroy(_fantasyTmpFont);
+                _fantasyTmpFont = null;
+            }
+            if (_fantasyOsFont != null)
+            {
+                Destroy(_fantasyOsFont);
+                _fantasyOsFont = null;
             }
         }
 
@@ -171,7 +191,22 @@ namespace HaremSeeker.UI
 
         private void EnsureBottomGradient()
         {
-            if (bottomFadeImage == null || _bottomGradTex != null || !Application.isPlaying) return;
+            if (bottomFadeImage == null || !Application.isPlaying) return;
+            // Remove any leftover edit-mode strip children if present
+            for (int i = 0; i < bottomFadeImage.transform.childCount; i++)
+                bottomFadeImage.transform.GetChild(i).gameObject.SetActive(false);
+
+            // Use the approved pre-dithered ui_bottom_fade Sprite when assigned by UIBuilder;
+            // generate runtime 1x128 gradient only as a fallback.
+            if (bottomFadeImage.sprite != null)
+            {
+                bottomFadeImage.type = UnityEngine.UI.Image.Type.Simple;
+                bottomFadeImage.preserveAspect = false;
+                bottomFadeImage.color = Color.white;
+                return;
+            }
+
+            if (_bottomGradTex != null) return;
             const int height = 128;
             _bottomGradTex = new Texture2D(1, height, TextureFormat.RGBA32, false)
             {
@@ -196,25 +231,113 @@ namespace HaremSeeker.UI
             bottomFadeImage.type = UnityEngine.UI.Image.Type.Simple;
             bottomFadeImage.preserveAspect = false;
             bottomFadeImage.color = Color.white;
-
-            for (int i = 0; i < bottomFadeImage.transform.childCount; i++)
-                bottomFadeImage.transform.GetChild(i).gameObject.SetActive(false);
         }
 
         private void ApplyTitleTypography()
         {
             if (_typographyApplied || !Application.isPlaying) return;
             _typographyApplied = true;
-            ApplyCrispTextStyle(titleText, 0.12f, 0.28f, new Color32(6, 14, 28, 255),
-                new Color(0.015f, 0.035f, 0.09f, 0.96f), 0.38f, -0.62f, 0.24f, 0.26f);
-            ApplyCrispTextStyle(subTitleText, 0.04f, 0.22f, new Color32(6, 14, 28, 255),
-                new Color(0.015f, 0.035f, 0.09f, 0.92f), 0.25f, -0.42f, 0.25f, 0.16f);
-            ApplyCrispTextStyle(tapPromptText, 0.06f, 0.20f, new Color32(4, 10, 22, 255),
-                new Color(0.01f, 0.03f, 0.08f, 0.92f), 0.22f, -0.38f, 0.24f, 0.14f);
-            ApplyCrispTextStyle(loadPercentText, 0.06f, 0.24f, new Color32(4, 10, 22, 255),
-                new Color(0.01f, 0.03f, 0.08f, 0.95f), 0.22f, -0.35f, 0.22f, 0.16f);
-            ApplyCrispTextStyle(loadStatusText, 0.04f, 0.16f, new Color32(4, 10, 22, 255),
-                new Color(0.01f, 0.03f, 0.08f, 0.88f), 0.18f, -0.30f, 0.22f, 0.10f);
+
+            if (_packagedFallbackFont == null && titleText != null)
+            {
+                _packagedFallbackFont = titleText.font;
+                _packagedFallbackMat = titleText.fontSharedMaterial;
+            }
+
+            if (TryBuildFantasySerifFont() && titleText != null)
+            {
+                _fantasyTmpMat = new Material(_fantasyTmpFont.material) { name = "FantasySerifTitleMat" };
+                _fantasyTmpMat.SetTexture(TMPro.ShaderUtilities.ID_MainTex, _fantasyTmpFont.atlasTexture);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_TextureWidth, _fantasyTmpFont.atlasWidth);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_TextureHeight, _fantasyTmpFont.atlasHeight);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_GradientScale, _fantasyTmpFont.atlasPadding + 1);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_FaceDilate, 0.08f);
+                _fantasyTmpMat.EnableKeyword("OUTLINE_ON");
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_OutlineWidth, 0.24f);
+                _fantasyTmpMat.SetColor(TMPro.ShaderUtilities.ID_OutlineColor, new Color32(6, 14, 28, 255));
+                _fantasyTmpMat.EnableKeyword("UNDERLAY_ON");
+                _fantasyTmpMat.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, new Color(0.01f, 0.025f, 0.07f, 0.98f));
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetX, 0.36f);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY, -0.58f);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness, 0.22f);
+                _fantasyTmpMat.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate, 0.22f);
+
+                titleText.enabled = false;
+                titleText.font = _fantasyTmpFont;
+                titleText.fontSharedMaterial = _fantasyTmpMat;
+                titleText.enabled = true;
+                titleText.ForceMeshUpdate(true, true);
+                Canvas.ForceUpdateCanvases();
+            }
+            else if (titleText != null && _packagedFallbackFont != null)
+            {
+                // Guaranteed mobile fallback using packaged LiberationSans SDF asset
+                titleText.font = _packagedFallbackFont;
+                if (_packagedFallbackMat != null) titleText.fontSharedMaterial = _packagedFallbackMat;
+                ApplyCrispTextStyle(titleText, 0.12f, 0.28f, new Color32(6, 14, 28, 255),
+                    new Color(0.01f, 0.025f, 0.07f, 0.98f), 0.38f, -0.62f, 0.22f, 0.26f);
+            }
+
+            ApplyCrispTextStyle(subTitleText, 0.08f, 0.32f, new Color32(5, 12, 26, 255),
+                new Color(0.01f, 0.025f, 0.07f, 0.98f), 0.30f, -0.52f, 0.20f, 0.30f);
+            ApplyCrispTextStyle(tapPromptText, 0.06f, 0.22f, new Color32(4, 10, 22, 255),
+                new Color(0.01f, 0.03f, 0.08f, 0.95f), 0.22f, -0.40f, 0.22f, 0.18f);
+            ApplyCrispTextStyle(loadPercentText, 0.08f, 0.32f, new Color32(4, 10, 22, 255),
+                new Color(0.01f, 0.025f, 0.07f, 0.98f), 0.26f, -0.44f, 0.20f, 0.30f);
+            ApplyCrispTextStyle(loadStatusText, 0.04f, 0.18f, new Color32(4, 10, 22, 255),
+                new Color(0.01f, 0.03f, 0.08f, 0.90f), 0.18f, -0.32f, 0.22f, 0.12f);
+        }
+
+        private bool TryBuildFantasySerifFont()
+        {
+            if (_fantasyTmpFont != null) return true;
+            try
+            {
+                string[] winFontCandidates =
+                {
+                    @"C:\Windows\Fonts\palab.ttf",
+                    @"C:\Windows\Fonts\constanb.ttf",
+                    @"C:\Windows\Fonts\georgiab.ttf",
+                    @"C:\Windows\Fonts\pala.ttf"
+                };
+                for (int i = 0; i < winFontCandidates.Length; i++)
+                {
+                    if (System.IO.File.Exists(winFontCandidates[i]))
+                    {
+                        _fantasyOsFont = new Font(winFontCandidates[i]);
+                        break;
+                    }
+                }
+                if (_fantasyOsFont == null)
+                {
+                    _fantasyOsFont = Font.CreateDynamicFontFromOSFont(
+                        new[] { "Palatino Linotype Bold", "Palatino Linotype", "Noto Serif", "Droid Serif", "Georgia Bold", "serif" }, 72);
+                }
+                if (_fantasyOsFont == null) return false;
+
+                var candidate = TMPro.TMP_FontAsset.CreateFontAsset(_fantasyOsFont);
+                if (candidate == null || candidate.material == null || candidate.atlasTexture == null)
+                {
+                    if (candidate != null) Destroy(candidate);
+                    return false;
+                }
+
+                string sample = titleText != null && !string.IsNullOrEmpty(titleText.text) ? titleText.text : "HAREMSEEKER";
+                if (!candidate.TryAddCharacters(sample, out string missing) || !string.IsNullOrEmpty(missing))
+                {
+                    Destroy(candidate);
+                    return false;
+                }
+
+                candidate.name = "FantasySerifDynamicTMP";
+                _fantasyTmpFont = candidate;
+                return true;
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"[TitleScreenController] Using packaged fallback font instead of OS serif: {ex.Message}");
+                return false;
+            }
         }
 
         private static void ApplyCrispTextStyle(
