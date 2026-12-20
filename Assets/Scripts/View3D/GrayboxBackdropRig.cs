@@ -82,7 +82,7 @@ namespace HaremSeeker.View3D
         {
             if (lobbyRoot != null) lobbyRoot.gameObject.SetActive(false);
             if (battleRoot != null) battleRoot.gameObject.SetActive(true);
-            ApplyCamera(new Vector3(0f, 19.8f, -12.6f), new Vector3(0f, 0.0f, -2.1f), 46f, new Color(0.24f, 0.37f, 0.58f));
+            ApplyCamera(new Vector3(0f, 16.8f, -14.0f), new Vector3(0f, 0.0f, -1.5f), 46f, new Color(0.24f, 0.37f, 0.58f));
             StartIdleBobs();
         }
 
@@ -97,19 +97,26 @@ namespace HaremSeeker.View3D
         {
             Camera cam = targetCamera != null ? targetCamera : Camera.main;
             if (cam == null) return;
+            cam.DOKill();
             cam.transform.DOKill();
             cam.fieldOfView = fov;
             cam.backgroundColor = bg;
             cam.clearFlags = CameraClearFlags.SolidColor;
+
+            Vector3 dir = lookAt - pos;
+            Quaternion targetRot = dir.sqrMagnitude > 0.0001f
+                ? Quaternion.LookRotation(dir.normalized, Vector3.up)
+                : cam.transform.rotation;
+
             if (Application.isPlaying)
             {
                 cam.transform.DOMove(pos, 0.45f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
-                cam.transform.DOLookAt(lookAt, 0.45f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
+                cam.transform.DORotateQuaternion(targetRot, 0.45f).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(gameObject);
             }
             else
             {
                 cam.transform.position = pos;
-                cam.transform.LookAt(lookAt);
+                cam.transform.rotation = targetRot;
             }
         }
 
