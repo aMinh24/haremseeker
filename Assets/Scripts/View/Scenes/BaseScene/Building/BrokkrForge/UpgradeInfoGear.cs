@@ -140,19 +140,24 @@ public class UpgradeInfoGear : MonoBehaviour
 
    private void UpdateUpgradeData()
    {
-      var gearValidateItem = GetGearValidateDelegate(GearId);
+      var gearValidateItem = GetGearValidateDelegate?.Invoke(GearId);
+      if (gearValidateItem == null || gearValidateItem.gear == null) return;
       _gear = gearValidateItem.gear;
       unitConfig = gearValidateItem.unitConfig;
       _level = gearValidateItem.level;
       var gearUpgradeInfo = gearValidateItem.gearUpgradeInfo;
 
-      wrapperImg.sprite = (gearValidateItem.level >= 0 && gearValidateItem.level <= gearFrameList.Count)
-         ? gearFrameList[gearValidateItem.level]
-         : gearFrameList[0];
+      if (wrapperImg != null && gearFrameList != null && gearFrameList.Count > 0)
+      {
+         wrapperImg.sprite = (gearValidateItem.level >= 0 && gearValidateItem.level < gearFrameList.Count)
+            ? gearFrameList[gearValidateItem.level]
+            : gearFrameList[0];
+      }
 
       GetValues(_level);
-        var statFrom = _level < 1 ? 0 : _gear.levels[_level - 1];
-        var statTo = _gear.levels[Math.Min(_level, _gear.levels.Count - 1)];
+        var hasLevels = _gear.levels != null && _gear.levels.Count > 0;
+        var statFrom = (!hasLevels || _level < 1) ? 0 : _gear.levels[Math.Min(_level - 1, _gear.levels.Count - 1)];
+        var statTo = !hasLevels ? 0 : _gear.levels[Math.Min(Math.Max(0, _level), _gear.levels.Count - 1)];
 
         nameGear.text = _gear.name;
         levelValTMP.text = _level.ToString();
@@ -242,8 +247,8 @@ public class UpgradeInfoGear : MonoBehaviour
    
    private int GetValue(int gearLevel = 0, int defaultValue = 0)
    {
-      if (gearLevel == 0) return 0;
-      return gearLevel < _gear.levels.Count ? _gear.levels[gearLevel-1] : defaultValue;
+      if (gearLevel <= 0 || _gear?.levels == null || _gear.levels.Count == 0) return 0;
+      return gearLevel <= _gear.levels.Count ? _gear.levels[gearLevel - 1] : defaultValue;
    }
 
    [Button()]
@@ -298,32 +303,34 @@ public class UpgradeInfoGear : MonoBehaviour
       
      _throttle.Run(async () =>
      {
-        upgradeBtn.interactable = false;
+            upgradeBtn.interactable = false;
         try
         {
            var upgradedLevel = await ServerController.Instance.Rpc.UpgradeGearLevel(Common.gameConfig.Session, unitConfig.resource.Id,
               _gear.id);
+           if (this == null) return;
            Logger.NotificationInfo("Upgrade result" ,upgradedLevel.ToString());
            var success = upgradedLevel > _level;
            ShowUpgradeResult(success); 
            upgradeBtn.interactable = true;
            // Tutorial
-           Common.gameConfig.Tutorial.Do("NV6_2");
+           Common.gameConfig.Tutorial?.Do("NV6_2");
         }
         catch (Exception e)
         {
            print(e);
            SkipResult();
-           ModalController.Instance.ShowError(message: $"Something went wrong!!\n {e.Message}");
+           ModalController.Instance?.ShowError(message: $"Something went wrong!!\n {e.Message}");
            _isUpgrading = false;
-           upgradeBtn.interactable = false;
+           if (upgradeBtn != null) upgradeBtn.interactable = false;
         }
          //update data to Database
         await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>()
            {ResourceCategories.GearLevel,ResourceCategories.Resource, ResourceCategories.Blueprint }); 
+        if (this == null) return;
         //Update UI of this gear update
-        brokkContorller.RenderItemGear(_gearId);
-        upgradeBtn.interactable = true;
+        brokkContorller?.RenderItemGear(_gearId);
+        if (upgradeBtn != null) upgradeBtn.interactable = true;
      }, 1);
    }
    
@@ -331,12 +338,17 @@ public class UpgradeInfoGear : MonoBehaviour
    {
       OnUpgrade?.Invoke();
 
-      var gearValidateItem = GetGearValidateDelegate(GearId);
+      var gearValidateItem = GetGearValidateDelegate?.Invoke(GearId);
+      if (gearValidateItem == null)
+      {
+         _isUpgrading = false;
+         return;
+      }
       
-      SoundManager.Instance.PlaySfx(SfxClips.ClickMain);
+      SoundManager.Instance?.PlaySfx(SfxClips.ClickMain);
       StartCoroutine(SpawnFx(success ? SuccessFx : FailedFx, () =>
       {
-         skipBtn.gameObject.SetActive(true);
+         if (skipBtn != null) skipBtn.gameObject.SetActive(true);
          _isUpgrading = false;
       }));
       successInfoGO.SetActive(success);
@@ -347,21 +359,15 @@ public class UpgradeInfoGear : MonoBehaviour
       var upgradedLevelResult = gearValidateItem.level;
       print("upgradedLevelResult before " + upgradedLevelResult);
 
-      if (gearValidateItem.level >= 0 && gearValidateItem.level <= gearFrameList.Count)
+      if (gearFrameList != null && gearFrameList.Count > 0)
       {
          if (success)
          {
             upgradedLevelResult += 1;
          }
+         upgradedLevelResult = Mathf.Clamp(upgradedLevelResult, 0, gearFrameList.Count - 1);
+         upgradedGearBackground.sprite = gearFrameList[upgradedLevelResult];
       }
-      else
-      {
-         upgradedLevelResult = 0;
-      }
-      
-      print("upgradedLevelResult after " + upgradedLevelResult);
-
-      upgradedGearBackground.sprite = gearFrameList[upgradedLevelResult];
       
       mainStatAfterUpgrade.text = nameMainStatUpgrade;
       valueMainStatAfterUpgrade.text = valMainStatUpgrade.ToString();

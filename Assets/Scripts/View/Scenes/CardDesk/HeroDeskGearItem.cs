@@ -61,17 +61,20 @@ public class HeroDeskGearItem : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
         LevelBadge.SetActive(gearValidateItem.level > 0);
         // _levelBadgeText.text = !canUpgrade ? "MAX" :  gearValidateItem.level.ToString();
-        levelBadge.sprite = (gearValidateItem.level >= 0 && gearValidateItem.level <= gearLevelList.Count)
-            ? gearLevelList[gearValidateItem.level]
-            : gearLevelList[0];
+        levelBadge.sprite = (gearLevelList != null && gearLevelList.Count > 0)
+            ? ((gearValidateItem.level >= 0 && gearValidateItem.level < gearLevelList.Count) ? gearLevelList[gearValidateItem.level] : gearLevelList[0])
+            : null;
         
         
         // var btnImg = GetComponent<Image>();
         print("gearValidateItem.level " + gearValidateItem.level.ToString());
         
-        Wrapper.GetComponent<Image>().sprite = (gearValidateItem.level >= 0 && gearValidateItem.level <= gearFrameList.Count)
-            ? gearFrameList[gearValidateItem.level]
-            : gearFrameList[0];
+        if (Wrapper != null && gearFrameList != null && gearFrameList.Count > 0)
+        {
+            Wrapper.GetComponent<Image>().sprite = (gearValidateItem.level >= 0 && gearValidateItem.level < gearFrameList.Count)
+                ? gearFrameList[gearValidateItem.level]
+                : gearFrameList[0];
+        }
         
         AlertIcon.gameObject.SetActive(isUpgradable);
 
@@ -105,18 +108,21 @@ public class HeroDeskGearItem : MonoBehaviour, IPointerEnterHandler, IPointerExi
         //     gum.RenderGear();
         // });
 
-        if (!CardDesk.Instance.IsValidCardEql()) return;
+        if (CardDesk.Instance != null && !CardDesk.Instance.IsValidCardEql()) return;
 
         // Common.LoadScene(
         //     GameScenes.BrokkForgeUI
         // );
 
+        if (ModalController.Instance == null || BrokkForgeModal == null) return;
         ModalController.Instance.CloseModal();
         ModalController.Instance.OpenModal(BrokkForgeModal,
             modal =>
             {
-                modal.GetComponent<BrokkrForgeController>().gearId = gearId;
-                modal.GetComponent<BrokkrForgeController>().unitId = unitId;
+                var ctrl = modal != null ? modal.GetComponent<BrokkrForgeController>() : null;
+                if (ctrl == null) return;
+                ctrl.gearId = gearId;
+                ctrl.unitId = unitId;
             });
     }
 

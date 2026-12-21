@@ -15,6 +15,89 @@ namespace HaremSeeker.Offline
         public const string DefaultAvatarUrl = "0";
         public const int DefaultAvatarFrame = 0;
 
+        public sealed class TowerBotProfile
+        {
+            public string UserId;
+            public string Username;
+            public string DisplayName;
+            public string AvatarUrl;
+            public int AvatarFrame;
+            public int Level;
+            public int Rank;
+            public int Power;
+            public string[] UnitResourceIds;
+            public string[] UnitInstanceIds;
+        }
+
+        public static readonly TowerBotProfile[] SeededTowerBots =
+        {
+            new TowerBotProfile
+            {
+                UserId = "tower-bot-001",
+                Username = "VanguardBoss",
+                DisplayName = "Astra Vanguard",
+                AvatarUrl = "1",
+                AvatarFrame = 3,
+                Level = 12,
+                Rank = 1,
+                Power = 4800,
+                UnitResourceIds = new[] { "U-01", "U-02", "U-03" },
+                UnitInstanceIds = new[] { "tower-bot-001-u1", "tower-bot-001-u2", "tower-bot-001-u3" }
+            },
+            new TowerBotProfile
+            {
+                UserId = "tower-bot-002",
+                Username = "FrostWarden",
+                DisplayName = "Frost Warden",
+                AvatarUrl = "2",
+                AvatarFrame = 2,
+                Level = 9,
+                Rank = 2,
+                Power = 3600,
+                UnitResourceIds = new[] { "U-03", "U-07", "U-12" },
+                UnitInstanceIds = new[] { "tower-bot-002-u1", "tower-bot-002-u2", "tower-bot-002-u3" }
+            },
+            new TowerBotProfile
+            {
+                UserId = "tower-bot-003",
+                Username = "IronCentaur",
+                DisplayName = "Iron Centaur",
+                AvatarUrl = "3",
+                AvatarFrame = 1,
+                Level = 6,
+                Rank = 3,
+                Power = 2600,
+                UnitResourceIds = new[] { "U-02", "U-05", "U-06" },
+                UnitInstanceIds = new[] { "tower-bot-003-u1", "tower-bot-003-u2", "tower-bot-003-u3" }
+            },
+            new TowerBotProfile
+            {
+                UserId = "tower-bot-004",
+                Username = "ScoutInitiate",
+                DisplayName = "Scout Initiate",
+                AvatarUrl = "0",
+                AvatarFrame = 0,
+                Level = 3,
+                Rank = 4,
+                Power = 1600,
+                UnitResourceIds = new[] { "U-01", "U-05", "U-11" },
+                UnitInstanceIds = new[] { "tower-bot-004-u1", "tower-bot-004-u2", "tower-bot-004-u3" }
+            }
+        };
+
+        public static TowerBotProfile FindTowerBot(string userId)
+        {
+            if (string.IsNullOrEmpty(userId)) return null;
+            for (int i = 0; i < SeededTowerBots.Length; i++)
+            {
+                if (string.Equals(SeededTowerBots[i].UserId, userId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return SeededTowerBots[i];
+                }
+            }
+            return null;
+        }
+
         private static readonly Lazy<OfflineAuthProvider> _default =
             new Lazy<OfflineAuthProvider>(() => new OfflineAuthProvider(OfflineStorageRepository.Default));
 
@@ -84,6 +167,21 @@ namespace HaremSeeker.Offline
             if (string.Equals(userId, account.User.Id, StringComparison.OrdinalIgnoreCase))
             {
                 return account.User;
+            }
+            var bot = FindTowerBot(userId);
+            if (bot != null)
+            {
+                return new ApiUser
+                {
+                    Id = bot.UserId,
+                    Username = bot.Username,
+                    DisplayName = bot.DisplayName,
+                    AvatarUrl = bot.AvatarUrl,
+                    AvatarFrameUrl = bot.AvatarFrame.ToString(),
+                    LangTag = "en",
+                    Metadata = JsonConvert.SerializeObject(new { avatar_frame_url = bot.AvatarFrame }),
+                    Online = false
+                };
             }
             return null;
         }

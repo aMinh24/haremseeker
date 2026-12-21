@@ -40,25 +40,41 @@ namespace Game.Modals.BrokkrForge
  
         public void Exit() {
 
-            ModalController.Instance.CloseModal();
+            if (ModalController.Instance != null)
+            {
+                ModalController.Instance.CloseModal();
+            }
+            else
+            {
+                Common.LoadScene(GameScenes.BaseScene);
+            }
           //  Common.LoadScene(GameScenes.BaseScene);
         }
 
         private void Awake()
         {
-            var infoPopupCanvas = InfoPopup.AddComponent<Canvas>();
-            infoPopupCanvas.overrideSorting = true;
-            infoPopupCanvas.sortingLayerName = "Modals";
-            infoPopupCanvas.sortingOrder = 5;
+            if (InfoPopup != null)
+            {
+                var infoPopupCanvas = InfoPopup.GetComponent<Canvas>();
+                if (infoPopupCanvas == null) infoPopupCanvas = InfoPopup.AddComponent<Canvas>();
+                infoPopupCanvas.overrideSorting = true;
+                infoPopupCanvas.sortingLayerName = "Modals";
+                infoPopupCanvas.sortingOrder = 5;
+            }
         }
 
-        private void Start()
-        { 
-            RenderUnits();
-           SetDataInitUpgradeGear();
-           GameStorage.AddRefreshEvent(HandleOnStorageRefreshed); //Event update render all UI when upgrade
-            SetCircleLightForGear();
+        private async void Start()
+        {
+            if ((Common.gameConfig?.AccountUnits == null || Common.gameConfig.AccountUnits.Count == 0) && GQLController.Instance != null)
+            {
+                await GQLController.Instance.InitAuth();
+                if (this == null) return;
+            }
 
+            RenderUnits();
+            SetDataInitUpgradeGear();
+            GameStorage.AddRefreshEvent(HandleOnStorageRefreshed); //Event update render all UI when upgrade
+            SetCircleLightForGear();
         }
     
  
@@ -116,7 +132,10 @@ namespace Game.Modals.BrokkrForge
             if ( !categories.Contains(ResourceCategories.GearLevel) ) return;
             if (_reloader != null) StopCoroutine(_reloader);
             _reloader = StartCoroutine(IE_Reload());
-            _unitEquipItems[0].FirstGear.showCircle = false;
+            if (_unitEquipItems.Count > 0 && _unitEquipItems[0].FirstGear != null)
+            {
+                _unitEquipItems[0].FirstGear.showCircle = false;
+            }
             
         }
 
@@ -144,9 +163,11 @@ namespace Game.Modals.BrokkrForge
 /// <param name="gearId"></param>
         public void RenderItemGear(string gearId)
         {
+                if (Common.gameConfig?.AccountUnits == null) return;
                 foreach (var unit in Common.gameConfig.AccountUnits)
                 {
-                    var unitGearUpgrade = _unitEquipItems.FirstOrDefault(i => i.UnitConfig.unitInfo.id == unit.unitInfo.id);
+                    var unitGearUpgrade = _unitEquipItems.FirstOrDefault(i => i.UnitConfig?.unitInfo.id == unit.unitInfo.id);
+                    if (unitGearUpgrade == null) continue;
                     try
                     {
                         foreach (var item in unitGearUpgrade.gears)
@@ -155,22 +176,23 @@ namespace Game.Modals.BrokkrForge
                             {
                                 Debug.Log("Render gear : "+item.GearId+"Of unit : "+unit.unitInfo.LocaleDisplayData.name);
                                 unitGearUpgrade.RenderGears();
+                                break;
                             }
                         }
                     }
                     catch (Exception e)
                     {
-                        Debug.Log("FAIL TO RENDER GEAR : "+ gearId);
-                        throw;
+                        Debug.Log("FAIL TO RENDER GEAR : "+ gearId + " " + e.Message);
                     }
                 }
             
         }
         private void RenderUnits()
         {
+            if (Common.gameConfig?.AccountUnits == null || unitEquipItemTemplate == null || gearListRTF == null) return;
             foreach (var unit in Common.gameConfig.AccountUnits)
             {
-                var item = _unitEquipItems.FirstOrDefault(i => i.UnitConfig.unitInfo.id == unit.unitInfo.id);
+                var item = _unitEquipItems.FirstOrDefault(i => i.UnitConfig?.unitInfo.id == unit.unitInfo.id);
                 if (item == null)
                 {
                     item = Instantiate(unitEquipItemTemplate, gearListRTF.transform);
@@ -185,7 +207,7 @@ namespace Game.Modals.BrokkrForge
                 // Fill first available upgradable gear item
                 if (_firstUpgradableGear != null) continue;
                 _firstUpgradableGear = item.FirstUpgradableGear;
-                if (_firstUpgradableGear == null) continue;
+                if (_firstUpgradableGear == null || upgradeInfoGear == null) continue;
                 upgradeInfoGear.FirstUpdatableGear = _firstUpgradableGear;
             }
 
@@ -198,62 +220,49 @@ namespace Game.Modals.BrokkrForge
            //update ValidateGearUpgrade(available iron,gold . . .) each item gear of unit
            foreach (var unit in _unitEquipItems)
            {
+               if (this == null) return;
+               if (unit == null) continue;
                foreach (var item in unit.gears)
                {
-                   unit.UpdateValidateGearUpgrade(item);
+                   if (item != null) unit.UpdateValidateGearUpgrade(item);
                }
                await Task.Delay(60);
+               if (this == null) return;
            }
           //validate status of gear (icon can upgrade...)
            foreach (var unit2 in _unitEquipItems)
            {
+               if (unit2 == null) continue;
                foreach (var item in unit2.gears)
                {
-                   item.Validate();
+                   if (item != null) item.Validate();
                }
            }
         }
         
         public void SetCircleLightForGear()
         {
-            if (gearId != "")
+            if (_unitEquipItems.Count == 0) return;
+            if (!string.IsNullOrEmpty(gearId))
             {
-                _unitEquipItems[0].FirstGear.showCircle = false;
+                if (_unitEquipItems[0].FirstGear != null) _unitEquipItems[0].FirstGear.showCircle = false;
                 
                 var indextUnitEquipItem = GetUnitEquipItemIndexByID(unitId);
                 
                 print("indexEquipItem: " + indextUnitEquipItem);
-                var distance = 240; 
-               
-              
-
-                // contentTransform.offsetMax = new Vector2(0f, indextUnitEquipItem * distance  );
-             
                 var gear = GetEquipGearItemByID(gearId);
+                if (gear == null) return;
                 unitEquipItemCircleLight = gear;
                 gear.showCircle = true;
 
                 var unitEquipItem = GetUnitEquipItemByID(unitId);
-                ScrollToItemIndex(indextUnitEquipItem);
+                if (indextUnitEquipItem >= 0) ScrollToItemIndex(indextUnitEquipItem);
 
-                // contentTransform.anchoredPosition = new Vector2(
-                //  0 , 180
-                //
-                // );
-
-                print("Unit ---  ID: "+ unitEquipItem.unitId);
-                print("Local position: " + contentTransform.transform.localPosition.y);
-                print("Unit ---  Index: " + GetUnitEquipItemIndexByID(unitId));
-                // unitEquipItem.GetComponent<RectTransform>().transform.localPosition
-
-
-
+                if (unitEquipItem != null) print("Unit ---  ID: "+ unitEquipItem.unitId);
             }
-            else
+            else if (_unitEquipItems[0].FirstGear != null)
             {
-    
                 _unitEquipItems[0].FirstGear.showCircle = true;
-
             }
         }
         
@@ -309,7 +318,10 @@ namespace Game.Modals.BrokkrForge
        
         private void HandleOnGearSelected(EquipGearItem gear)
         {
-            _unitEquipItems[0].FirstGear.showCircle = false;
+            if (_unitEquipItems.Count > 0 && _unitEquipItems[0].FirstGear != null)
+            {
+                _unitEquipItems[0].FirstGear.showCircle = false;
+            }
             if (unitEquipItemCircleLight != null)
             {
                 unitEquipItemCircleLight.showCircle = false;
@@ -320,14 +332,18 @@ namespace Game.Modals.BrokkrForge
                 unitEquipItemCircleLight.showCircle = true;
             }
             
-            upgradeInfoGear.GetGearValidateDelegate = gear.GetGearValidateDelegate;
-            upgradeInfoGear.GearId = gear.GearId;
-            DeactivateUpgradeInfo();
+            if (upgradeInfoGear != null && gear != null)
+            {
+                upgradeInfoGear.GetGearValidateDelegate = gear.GetGearValidateDelegate;
+                upgradeInfoGear.GearId = gear.GearId;
+                DeactivateUpgradeInfo();
+            }
         }
 
         private void PrepareGearUpgradeInformation()
         {
             var gear = GetEquipGearItemByID(gearId);
+            if (gear == null || upgradeInfoGear == null) return;
             upgradeInfoGear.GetGearValidateDelegate = gear.GetGearValidateDelegate;
             upgradeInfoGear.GearId = gear.GearId;
             DeactivateUpgradeInfo();
@@ -335,18 +351,17 @@ namespace Game.Modals.BrokkrForge
         
         private void SetDataInitUpgradeGear()
         {
-            if (gearId != "")
+            if (upgradeInfoGear == null || _unitEquipItems.Count == 0) return;
+            if (!string.IsNullOrEmpty(gearId))
             {
                 PrepareGearUpgradeInformation();
             }
-            else
+            else if (_unitEquipItems[0].FirstGear != null)
             {
                 upgradeInfoGear.GetGearValidateDelegate = _unitEquipItems[0].FirstGear.GetGearValidateDelegate;
                 upgradeInfoGear.GearId = _unitEquipItems[0].FirstGear.GearId;
                 DeactivateUpgradeInfo();
-
             }
-  
         }
         
         private void ToggleGearHover(bool isHovering, EquipGearItem gear)

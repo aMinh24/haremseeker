@@ -341,7 +341,7 @@ public class DraggableItem :
 
 	private IEnumerator IE_HoverCardTween(float posY, Vector2 itemPos, Vector3 scale)
 	{
-		yield return new WaitForEndOfFrame();
+		yield return null;
 		Vector2 newPos = itemPos;
 		newPos.y = itemPos.y + posY;
 		//currentTransform.DOAnchorPos(newPos, 2f)
@@ -349,7 +349,7 @@ public class DraggableItem :
 		//	.WaitForCompletion();
 		currentTransform.DOScale(scale, 0.2f);
 		//currentTransform.anchoredPosition = newPos;
-		yield return new WaitForEndOfFrame();
+		yield return null;
 	}
 	
 	#region Input Events
@@ -821,7 +821,7 @@ public class DraggableItem :
 			StartCoroutine(IE_CardAnim(rtNext, rtNextPos));
 		}
 
-		yield return new WaitForEndOfFrame();
+		yield return null;
 	}
 
 	private IEnumerator IE_AnimCardGroups(DraggableItem currentCard, DraggableItem prevCard)
@@ -836,7 +836,7 @@ public class DraggableItem :
 		Vector3 rtPos = rtFirstPos;
 		StartCoroutine(IE_CardAnim(rt, rtPos));
 
-		yield return new WaitForEndOfFrame();
+		yield return null;
 
 	}
 
@@ -879,7 +879,7 @@ public class DraggableItem :
 			img.material = isEnable ? card.motionBurMaterialSmall : null;
 		}
 
-		yield return new WaitForEndOfFrame();
+		yield return null;
 		// card.CanDrag = true;
 	}
 

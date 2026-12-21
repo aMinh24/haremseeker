@@ -267,6 +267,8 @@ namespace HaremSeeker.PlayModeTests
             public RenderMode RenderMode;
             public Camera WorldCamera;
             public float PlaneDistance;
+            public int SortingLayerID;
+            public int SortingOrder;
         }
 
         #region Reflection Helpers
@@ -1045,11 +1047,20 @@ namespace HaremSeeker.PlayModeTests
             public Camera Camera;
             public RenderTexture TargetTexture;
             public CameraClearFlags ClearFlags;
+            public Component UrpData;
+            public object RenderType;
         }
 
         private sealed class StackAddition
         {
             public IList Stack;
+            public Camera OverlayCamera;
+        }
+
+        private sealed class StackRemoval
+        {
+            public IList Stack;
+            public int Index;
             public Camera OverlayCamera;
         }
 
@@ -1071,6 +1082,7 @@ namespace HaremSeeker.PlayModeTests
             var canvasSnapshots = new List<CanvasSnapshot>();
             var cameraRestores = new List<CameraRestoreState>();
             var stackAdditions = new List<StackAddition>();
+            var stackRemovals = new List<StackRemoval>();
             var camLog = new StringBuilder();
             var canvasLog = new StringBuilder();
 
@@ -1101,6 +1113,9 @@ namespace HaremSeeker.PlayModeTests
                 }
 
                 float defaultPlaneDistance = ResolveCanvasPlaneDistance(topBaseCamera);
+                float minExistingPlaneDistance = defaultPlaneDistance;
+                var overlayCanvasesToSwitch = new List<Canvas>();
+                var overlayCamCanvasTargets = new HashSet<Camera>();
 
                 Canvas[] canvases = UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 for (int i = 0; i < canvases.Length; i++)
@@ -1112,23 +1127,110 @@ namespace HaremSeeker.PlayModeTests
                     }
 
                     stats.canvasCount++;
-                    if (canvas.isRootCanvas && canvas.gameObject.activeInHierarchy && canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                    if (!canvas.isRootCanvas || !canvas.gameObject.activeInHierarchy)
                     {
-                        canvasSnapshots.Add(new CanvasSnapshot
-                        {
-                            Canvas = canvas,
-                            RenderMode = canvas.renderMode,
-                            WorldCamera = canvas.worldCamera,
-                            PlaneDistance = canvas.planeDistance
-                        });
-
-                        canvas.renderMode = RenderMode.ScreenSpaceCamera;
-                        canvas.worldCamera = topBaseCamera;
-                        canvas.planeDistance = defaultPlaneDistance;
-                        stats.overlayCanvasesSwitched++;
-
-                        canvasLog.Append($"[{canvas.name} layer='{canvas.sortingLayerName}' order={canvas.sortingOrder} plane={defaultPlaneDistance:F1}] ");
+                        continue;
                     }
+
+                    if (canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                    {
+                        overlayCanvasesToSwitch.Add(canvas);
+                    }
+                    else if (canvas.renderMode == RenderMode.ScreenSpaceCamera && canvas.worldCamera != null)
+                    {
+                        if (canvas.worldCamera == topBaseCamera)
+                        {
+                            minExistingPlaneDistance = Mathf.Min(minExistingPlaneDistance, canvas.planeDistance);
+                        }
+                        else if (!baseCameras.Contains(canvas.worldCamera) &&
+                                 canvas.name.IndexOf("ModalSpawner", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                                 CountActiveDirectChildren(canvas.transform) > 0)
+                        {
+                            overlayCamCanvasTargets.Add(canvas.worldCamera);
+                        }
+
+                        canvasLog.Append($"[SSC:{canvas.name} cam='{canvas.worldCamera.name}' layer='{canvas.sortingLayerName}' order={canvas.sortingOrder} plane={canvas.planeDistance:F1}] ");
+                    }
+                }
+
+                // Promote stacked URP Overlay cameras that host active ScreenSpaceCamera canvases (e.g., ModalViewingCamera -> ModalSpawner)
+                // into standalone Base passes rendered after topBaseCamera so Unity 6 URP renders both SpriteRenderers and UI Canvas Graphics.
+                Type urpCamDataType = FindType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
+                Type urpRenderTypeEnum = FindType("UnityEngine.Rendering.Universal.CameraRenderType");
+                if (overlayCamCanvasTargets.Count > 0 && urpCamDataType != null && urpRenderTypeEnum != null)
+                {
+                    object baseRenderTypeVal = Enum.Parse(urpRenderTypeEnum, "Base");
+                    foreach (Camera baseCam in baseCameras.ToList())
+                    {
+                        if (!camStacks.TryGetValue(baseCam, out IList stack) || stack == null)
+                        {
+                            continue;
+                        }
+
+                        for (int s = stack.Count - 1; s >= 0; s--)
+                        {
+                            if (!(stack[s] is Camera stackedCam) || stackedCam == null || !overlayCamCanvasTargets.Contains(stackedCam))
+                            {
+                                continue;
+                            }
+
+                            Component overlayData = stackedCam.GetComponent(urpCamDataType);
+                            if (overlayData == null || !TryGetMemberValue(overlayData, "renderType", out object origRenderType))
+                            {
+                                continue;
+                            }
+
+                            stackRemovals.Add(new StackRemoval { Stack = stack, Index = s, OverlayCamera = stackedCam });
+                            stack.RemoveAt(s);
+
+                            cameraRestores.Add(new CameraRestoreState
+                            {
+                                Camera = stackedCam,
+                                TargetTexture = stackedCam.targetTexture,
+                                ClearFlags = stackedCam.clearFlags,
+                                UrpData = overlayData,
+                                RenderType = origRenderType
+                            });
+
+                            SetMemberValue(overlayData, "renderType", baseRenderTypeVal);
+                            camTypeLabels[stackedCam] = "PromotedOverlay";
+                            baseCameras.Add(stackedCam);
+                        }
+                    }
+                }
+
+                // Sort ScreenSpaceOverlay canvases ascending by (sortingLayerValue, sortingOrder) and place them strictly in front of existing canvases.
+                overlayCanvasesToSwitch.Sort((a, b) =>
+                {
+                    int layerCmp = SortingLayer.GetLayerValueFromID(a.sortingLayerID).CompareTo(SortingLayer.GetLayerValueFromID(b.sortingLayerID));
+                    if (layerCmp != 0) return layerCmp;
+                    return a.sortingOrder.CompareTo(b.sortingOrder);
+                });
+
+                float minClip = Mathf.Max(0.01f, topBaseCamera.nearClipPlane + 0.1f);
+                float maxClip = Mathf.Max(minClip, topBaseCamera.farClipPlane - 0.1f);
+                float frontPlaneStart = Mathf.Clamp(minExistingPlaneDistance - 1f, minClip, maxClip);
+
+                for (int i = 0; i < overlayCanvasesToSwitch.Count; i++)
+                {
+                    Canvas canvas = overlayCanvasesToSwitch[i];
+                    canvasSnapshots.Add(new CanvasSnapshot
+                    {
+                        Canvas = canvas,
+                        RenderMode = canvas.renderMode,
+                        WorldCamera = canvas.worldCamera,
+                        PlaneDistance = canvas.planeDistance,
+                        SortingLayerID = canvas.sortingLayerID,
+                        SortingOrder = canvas.sortingOrder
+                    });
+
+                    float assignedPlane = Mathf.Clamp(frontPlaneStart - (i * 0.5f), minClip, maxClip);
+                    canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    canvas.worldCamera = topBaseCamera;
+                    canvas.planeDistance = assignedPlane;
+                    stats.overlayCanvasesSwitched++;
+
+                    canvasLog.Append($"[SSO:{canvas.name} layer='{canvas.sortingLayerName}' order={canvas.sortingOrder} plane={assignedPlane:F1}] ");
                 }
 
                 Canvas.ForceUpdateCanvases();
@@ -1144,12 +1246,16 @@ namespace HaremSeeker.PlayModeTests
                         continue;
                     }
 
-                    cameraRestores.Add(new CameraRestoreState
+                    bool alreadyRecorded = cameraRestores.Any(r => r.Camera == cam);
+                    if (!alreadyRecorded)
                     {
-                        Camera = cam,
-                        TargetTexture = cam.targetTexture,
-                        ClearFlags = cam.clearFlags
-                    });
+                        cameraRestores.Add(new CameraRestoreState
+                        {
+                            Camera = cam,
+                            TargetTexture = cam.targetTexture,
+                            ClearFlags = cam.clearFlags
+                        });
+                    }
 
                     string urpLabel = camTypeLabels.TryGetValue(cam, out string lbl) ? lbl : "NonURP";
                     int stackCount = camStacks.TryGetValue(cam, out IList st) && st != null ? st.Count : 0;
@@ -1165,7 +1271,7 @@ namespace HaremSeeker.PlayModeTests
                     cam.Render();
                 }
 
-                Debug.Log($"[PlayModeTestHarness] Capture '{relativeOutputPath}' screen={Screen.width}x{Screen.height} cameras={camLog}overlayCanvases={canvasLog}");
+                Debug.Log($"[PlayModeTestHarness] Capture '{relativeOutputPath}' screen={Screen.width}x{Screen.height} cameras={camLog}canvases={canvasLog}");
 
                 RenderTexture.active = rt;
                 tex = new Texture2D(width, height, TextureFormat.RGB24, false);
@@ -1231,6 +1337,27 @@ namespace HaremSeeker.PlayModeTests
                         restore.Camera.targetTexture = restore.TargetTexture;
                         restore.Camera.clearFlags = restore.ClearFlags;
                     }
+                    if (restore.UrpData != null && restore.RenderType != null)
+                    {
+                        try
+                        {
+                            SetMemberValue(restore.UrpData, "renderType", restore.RenderType);
+                        }
+                        catch
+                        {
+                            // Best-effort restore of URP camera renderType.
+                        }
+                    }
+                }
+
+                for (int i = stackRemovals.Count - 1; i >= 0; i--)
+                {
+                    StackRemoval removed = stackRemovals[i];
+                    if (removed.Stack != null && removed.OverlayCamera != null && !removed.Stack.Contains(removed.OverlayCamera))
+                    {
+                        int insertIdx = Mathf.Clamp(removed.Index, 0, removed.Stack.Count);
+                        removed.Stack.Insert(insertIdx, removed.OverlayCamera);
+                    }
                 }
 
                 for (int i = stackAdditions.Count - 1; i >= 0; i--)
@@ -1252,6 +1379,8 @@ namespace HaremSeeker.PlayModeTests
                         snap.Canvas.renderMode = snap.RenderMode;
                         snap.Canvas.worldCamera = snap.WorldCamera;
                         snap.Canvas.planeDistance = snap.PlaneDistance;
+                        snap.Canvas.sortingLayerID = snap.SortingLayerID;
+                        snap.Canvas.sortingOrder = snap.SortingOrder;
                     }
                 }
 

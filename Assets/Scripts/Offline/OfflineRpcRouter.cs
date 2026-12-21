@@ -95,6 +95,48 @@ namespace HaremSeeker.Offline
                     var state = _storage.LoadOrCreateState();
                     list = FilterResources(state.Resources, cat, itemSets);
                 }
+
+                // Game catalog RPC returns template IDs (e.g. R-01, R-29) rather than instance IDs (res-r01, res-r29),
+                // which BuildingProduct.FromProductRecipe() and Common.GetResourceName() match against item.Id.
+                if (cat == "resource" || cat == "blueprint")
+                {
+                    foreach (var item in list)
+                    {
+                        if (!string.IsNullOrEmpty(item.ResourceId))
+                        {
+                            item.Id = item.ResourceId;
+                        }
+                    }
+
+                    if (cat == "resource")
+                    {
+                        var catalogEggs = new[]
+                        {
+                            ("R-29", "Hero Egg"),
+                            ("R-35", "Fire Egg"),
+                            ("R-36", "Earth Egg"),
+                            ("R-37", "Water Egg"),
+                            ("R-38", "Wind Egg")
+                        };
+                        foreach (var egg in catalogEggs)
+                        {
+                            if (list.Any(x => string.Equals(x.Id, egg.Item1, StringComparison.OrdinalIgnoreCase))) continue;
+                            list.Add(new RpcResource
+                            {
+                                Id = egg.Item1,
+                                ResourceId = egg.Item1,
+                                Name = egg.Item2,
+                                Category = "resource",
+                                Properties = "{}",
+                                Count = 1,
+                                Star = 1,
+                                Rarity = 1,
+                                StartTime = now,
+                                UpdateTime = now
+                            });
+                        }
+                    }
+                }
             }
 
             return Task.FromResult<IEnumerable<RpcResource>>(list);
@@ -140,26 +182,31 @@ namespace HaremSeeker.Offline
             {
                 var slots = new[] { "weapon", "armor", "ring", "talisman" };
                 var mainStats = new[] { "ATK", "HP", "SPD", "RF" };
-                var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Gears");
-                if (!string.IsNullOrEmpty(raw))
+
+                // Prefer full gear catalog (E-01..E-61) from Resources/Jsons/Units.json
+                var unitsRaw = OfflineStorageRepository.TryLoadResourceText("Jsons/Units");
+                if (!string.IsNullOrEmpty(unitsRaw))
                 {
                     try
                     {
-                        var gears = JObject.Parse(raw)["gears"] as JArray;
+                        var gears = JObject.Parse(unitsRaw)["gears"] as JArray;
                         if (gears != null)
                         {
                             for (int i = 0; i < gears.Count; i++)
                             {
                                 var g = gears[i];
-                                var id = g["id"]?.ToString() ?? $"E-0{i + 1}";
+                                var id = g["id"]?.ToString();
+                                if (string.IsNullOrEmpty(id)) continue;
+                                var levels = g["levels"]?.ToObject<int[]>() ?? new[] { 1, 2, 3, 4, 5 };
+                                var maxLevel = g["max_level"]?.Value<int>() ?? levels.Length;
                                 var props = new
                                 {
                                     id,
                                     name = g["name"]?.ToString() ?? id,
-                                    slot = slots[i % slots.Length],
-                                    mainstat = mainStats[i % mainStats.Length],
-                                    levels = new[] { 1, 2, 3, 4, 5 },
-                                    max_level = 5
+                                    slot = g["slot"]?.ToString() ?? slots[i % slots.Length],
+                                    mainstat = g["mainstat"]?.ToString() ?? mainStats[i % mainStats.Length],
+                                    levels,
+                                    max_level = maxLevel
                                 };
                                 list.Add(new RpcResourceShard
                                 {
@@ -170,7 +217,43 @@ namespace HaremSeeker.Offline
                             }
                         }
                     }
-                    catch { /* Return empty or fallback */ }
+                    catch { /* Fallback to Gears.json below */ }
+                }
+
+                if (list.Count == 0)
+                {
+                    var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Gears");
+                    if (!string.IsNullOrEmpty(raw))
+                    {
+                        try
+                        {
+                            var gears = JObject.Parse(raw)["gears"] as JArray;
+                            if (gears != null)
+                            {
+                                for (int i = 0; i < gears.Count; i++)
+                                {
+                                    var g = gears[i];
+                                    var id = g["id"]?.ToString() ?? $"E-0{i + 1}";
+                                    var props = new
+                                    {
+                                        id,
+                                        name = g["name"]?.ToString() ?? id,
+                                        slot = slots[i % slots.Length],
+                                        mainstat = mainStats[i % mainStats.Length],
+                                        levels = new[] { 1, 2, 3, 4, 5 },
+                                        max_level = 5
+                                    };
+                                    list.Add(new RpcResourceShard
+                                    {
+                                        Id = id,
+                                        Category = "gear",
+                                        Properties = JsonConvert.SerializeObject(props)
+                                    });
+                                }
+                            }
+                        }
+                        catch { /* Return empty or fallback */ }
+                    }
                 }
 
                 if (list.Count == 0)
@@ -248,23 +331,44 @@ namespace HaremSeeker.Offline
                 if (building == null) return Task.FromResult(false);
 
                 building.PendingResources ??= new Dictionary<string, int>();
+                var collectedAny = false;
                 if (building.PendingResources.Count > 0)
                 {
-                    foreach (var kv in building.PendingResources.ToList())
+                    var keysToCollect = position > 0
+                        ? building.PendingResources.Keys.Where(k => k.EndsWith($".{position}", StringComparison.Ordinal) || !k.Contains(".")).ToList()
+                        : building.PendingResources.Keys.ToList();
+
+                    foreach (var key in keysToCollect)
                     {
-                        AddResource(state, kv.Key, Math.Max(0, kv.Value));
+                        var value = Math.Max(0, building.PendingResources[key]);
+                        var baseId = key.Split('.')[0];
+                        if (baseId.StartsWith("U-", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var unitCount = Math.Max(1, value);
+                            for (int i = 0; i < unitCount; i++)
+                            {
+                                AddUnitResource(state, baseId);
+                            }
+                        }
+                        else if (value > 0)
+                        {
+                            AddResource(state, baseId, value);
+                        }
+                        building.PendingResources.Remove(key);
+                        collectedAny = true;
                     }
-                    building.PendingResources.Clear();
                 }
-                else
+
+                if (!collectedAny && building.PendingResources.Count == 0 && !string.Equals(building.ResourceId, "BD-08", StringComparison.OrdinalIgnoreCase))
                 {
                     // Collect baseline yield for completed job / idle mine
                     AddResource(state, "R-01", 100);
+                    collectedAny = true;
                 }
 
                 building.UpdateTime = DateTime.UtcNow.ToString("O");
                 _storage.SaveState(state);
-                return Task.FromResult(true);
+                return Task.FromResult(collectedAny);
             }
         }
 
@@ -376,7 +480,13 @@ namespace HaremSeeker.Offline
                 var qty = Math.Max(1, quantity);
                 var now = DateTime.UtcNow;
                 var end = useInstant ? now : now.AddMinutes(5 * qty);
-                var key = string.IsNullOrEmpty(property) ? $"pos_{position}" : property;
+                var key = BuildTaskKey(property, position);
+
+                // Validate & deduct recipe inputs (never drop below 0)
+                if (!TryConsumeProduceInputs(state, building, property, qty))
+                {
+                    return Task.FromResult(false);
+                }
 
                 building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
                 building.Resources[key] = new RpcResourceOnTask
@@ -393,7 +503,10 @@ namespace HaremSeeker.Offline
                 if (useInstant && !string.IsNullOrEmpty(property))
                 {
                     building.PendingResources ??= new Dictionary<string, int>();
-                    building.PendingResources[property] = (building.PendingResources.TryGetValue(property, out var cur) ? cur : 0) + qty;
+                    var pendingKey = IsUnitEggKey(property)
+                        ? $"{RollUnitIdForEgg(property, _randomDouble)}.{position}"
+                        : key;
+                    building.PendingResources[pendingKey] = (building.PendingResources.TryGetValue(pendingKey, out var cur) ? cur : 0) + qty;
                 }
 
                 building.UpdateTime = now.ToString("O");
@@ -411,8 +524,10 @@ namespace HaremSeeker.Offline
                 if (building == null) return Task.FromResult(false);
 
                 building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
-                var key = string.IsNullOrEmpty(property) ? $"pos_{position}" : property;
+                var key = BuildTaskKey(property, position);
                 building.Resources.Remove(key);
+                if (!string.IsNullOrEmpty(property)) building.Resources.Remove(property);
+                building.Resources.Remove($"pos_{position}");
                 building.UpdateTime = DateTime.UtcNow.ToString("O");
                 _storage.SaveState(state);
                 return Task.FromResult(true);
@@ -436,16 +551,20 @@ namespace HaremSeeker.Offline
                 if (building != null)
                 {
                     var now = DateTime.UtcNow.ToString("O");
-                    var key = string.IsNullOrEmpty(property) ? $"pos_{position}" : property;
+                    var taskKey = BuildTaskKey(property, position);
                     building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
-                    if (building.Resources.TryGetValue(key, out var task))
+                    var existingKey = FindTaskKey(building.Resources, property, position);
+                    if (existingKey != null && building.Resources.TryGetValue(existingKey, out var task))
                     {
                         task.EndTime = now;
                     }
                     if (!string.IsNullOrEmpty(property) && quantity > 0)
                     {
                         building.PendingResources ??= new Dictionary<string, int>();
-                        building.PendingResources[property] = (building.PendingResources.TryGetValue(property, out var cur) ? cur : 0) + quantity;
+                        var pendingKey = IsUnitEggKey(property)
+                            ? $"{RollUnitIdForEgg(property, _randomDouble)}.{position}"
+                            : taskKey;
+                        building.PendingResources[pendingKey] = (building.PendingResources.TryGetValue(pendingKey, out var cur) ? cur : 0) + quantity;
                     }
                     building.UpdateTime = now;
                 }
@@ -624,7 +743,7 @@ namespace HaremSeeker.Offline
                     return entry.Level;
                 }
 
-                // Check all resource requirements before spending
+                // Check all resource requirements (including blueprint when > 0) before spending
                 foreach (var req in upgradeCfg.Resources ?? Enumerable.Empty<RpcResourceQuantity>())
                 {
                     if (req.Quantity > 0 && GetResourceCount(state, req.Id) < req.Quantity)
@@ -633,9 +752,32 @@ namespace HaremSeeker.Offline
                     }
                 }
 
+                string blueprintToSpend = null;
+                if (upgradeCfg.Blueprint > 0)
+                {
+                    var specificBp = $"BP|{gearId}";
+                    var universalBp = GetUniversalBlueprintIdForGear(gearId);
+                    if (GetResourceCount(state, specificBp) >= upgradeCfg.Blueprint)
+                    {
+                        blueprintToSpend = specificBp;
+                    }
+                    else if (!string.IsNullOrEmpty(universalBp) && GetResourceCount(state, universalBp) >= upgradeCfg.Blueprint)
+                    {
+                        blueprintToSpend = universalBp;
+                    }
+                    else
+                    {
+                        return entry.Level;
+                    }
+                }
+
                 foreach (var req in upgradeCfg.Resources ?? Enumerable.Empty<RpcResourceQuantity>())
                 {
                     if (req.Quantity > 0) TrySpendResource(state, req.Id, req.Quantity);
+                }
+                if (!string.IsNullOrEmpty(blueprintToSpend) && upgradeCfg.Blueprint > 0)
+                {
+                    TrySpendResource(state, blueprintToSpend, upgradeCfg.Blueprint);
                 }
 
                 var roll = _randomDouble() * 100.0;
@@ -1141,12 +1283,14 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 var state = _storage.LoadOrCreateState();
-                var owner = state.TowerEntries.FirstOrDefault(e => e.UserId == _auth.GetSession().UserId)
-                            ?? new RpcTowerClimb { UserId = _auth.GetSession().UserId, Rank = 1, Metadata = state.TowerOwnerMetadata };
+                var userId = _auth.GetSession().UserId;
+                var owner = state.TowerEntries.FirstOrDefault(e => e.UserId == userId)
+                            ?? new RpcTowerClimb { UserId = userId, Rank = Math.Max(1, state.TowerEntries.Count + 1), Metadata = state.TowerOwnerMetadata };
+                var ordered = state.TowerEntries.OrderBy(e => e.Rank).ToArray();
                 return Task.FromResult(new RpcResponseClimb
                 {
                     OwnerData = CloneJson(owner),
-                    Data = CloneJson(state.TowerEntries.ToArray())
+                    Data = CloneJson(ordered)
                 });
             }
         }
@@ -1159,12 +1303,14 @@ namespace HaremSeeker.Offline
             {
                 var state = _storage.LoadOrCreateState();
                 var userId = _auth.GetSession().UserId;
-                var meta = payload != null ? JsonConvert.SerializeObject(payload) : "{}";
+                var meta = payload != null ? JsonConvert.SerializeObject(payload) : state.TowerOwnerMetadata;
+                if (string.IsNullOrEmpty(meta)) meta = "{}";
                 state.TowerOwnerMetadata = meta;
                 var existing = state.TowerEntries.FirstOrDefault(e => e.UserId == userId);
                 if (existing == null)
                 {
-                    state.TowerEntries.Add(new RpcTowerClimb { UserId = userId, Rank = 1, Metadata = meta });
+                    var nextRank = state.TowerEntries.Count > 0 ? state.TowerEntries.Max(e => e.Rank) + 1 : 1;
+                    state.TowerEntries.Add(new RpcTowerClimb { UserId = userId, Rank = nextRank, Metadata = meta });
                 }
                 else
                 {
@@ -1183,11 +1329,28 @@ namespace HaremSeeker.Offline
             {
                 var state = _storage.LoadOrCreateState();
                 var userId = _auth.GetSession().UserId;
-                var existing = state.TowerEntries.FirstOrDefault(e => e.UserId == userId);
-                if (existing == null)
+                var owner = state.TowerEntries.FirstOrDefault(e => e.UserId == userId);
+                if (owner == null)
                 {
-                    state.TowerEntries.Add(new RpcTowerClimb { UserId = userId, Rank = 1, Metadata = state.TowerOwnerMetadata });
+                    var nextRank = state.TowerEntries.Count > 0 ? state.TowerEntries.Max(e => e.Rank) + 1 : 1;
+                    owner = new RpcTowerClimb { UserId = userId, Rank = nextRank, Metadata = state.TowerOwnerMetadata };
+                    state.TowerEntries.Add(owner);
                 }
+
+                if (!string.IsNullOrEmpty(opponentId))
+                {
+                    var opponent = state.TowerEntries.FirstOrDefault(e => string.Equals(e.UserId, opponentId, StringComparison.OrdinalIgnoreCase));
+                    if (opponent != null && owner.Rank > opponent.Rank)
+                    {
+                        var oldOwnerRank = owner.Rank;
+                        owner.Rank = opponent.Rank;
+                        opponent.Rank = oldOwnerRank;
+                        owner.Metadata = SyncMetadataRank(owner.Metadata, owner.Rank);
+                        opponent.Metadata = SyncMetadataRank(opponent.Metadata, opponent.Rank);
+                        state.TowerOwnerMetadata = owner.Metadata;
+                    }
+                }
+
                 _storage.SaveState(state);
                 return Task.FromResult(true);
             }
@@ -1257,6 +1420,23 @@ namespace HaremSeeker.Offline
                     AvatarFrameUrl = account.User.AvatarFrameUrl,
                     Level = _storage.LoadOrCreateState().Hero.Level
                 });
+            }
+            if (ids != null)
+            {
+                foreach (var id in ids)
+                {
+                    var bot = OfflineAuthProvider.FindTowerBot(id);
+                    if (bot == null) continue;
+                    list.Add(new RpcUserInfo
+                    {
+                        Id = bot.UserId,
+                        UserName = bot.Username,
+                        DisplayName = bot.DisplayName,
+                        AvatarUrl = bot.AvatarUrl,
+                        AvatarFrameUrl = bot.AvatarFrame.ToString(),
+                        Level = bot.Level
+                    });
+                }
             }
             return Task.FromResult<IEnumerable<RpcUserInfo>>(list);
         }
@@ -1416,6 +1596,12 @@ namespace HaremSeeker.Offline
 
         public Task<RpcResponseOpponentData> GetOpponentData2(ISession session, string userId)
         {
+            var bot = OfflineAuthProvider.FindTowerBot(userId);
+            if (bot != null)
+            {
+                return Task.FromResult(BuildTowerBotOpponentData(bot));
+            }
+
             _guard.RecordBlocked("GetOpponentData2");
             return Task.FromResult(new RpcResponseOpponentData
             {
@@ -1592,6 +1778,176 @@ namespace HaremSeeker.Offline
             return true;
         }
 
+        private static string BuildTaskKey(string property, int position)
+        {
+            if (string.IsNullOrEmpty(property)) return $"pos_{position}";
+            return property.Contains(".") ? property : $"{property}.{position}";
+        }
+
+        private static string FindTaskKey(Dictionary<string, RpcResourceOnTask> tasks, string property, int position)
+        {
+            if (tasks == null) return null;
+            var dotted = BuildTaskKey(property, position);
+            if (tasks.ContainsKey(dotted)) return dotted;
+            if (!string.IsNullOrEmpty(property) && tasks.ContainsKey(property)) return property;
+            var posKey = $"pos_{position}";
+            if (tasks.ContainsKey(posKey)) return posKey;
+            return null;
+        }
+
+        private static bool IsUnitEggKey(string property)
+        {
+            return !string.IsNullOrEmpty(property) &&
+                   property.StartsWith("UNIT-", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string MapUnitEggToResourceId(string unitEggId)
+        {
+            switch ((unitEggId ?? string.Empty).ToUpperInvariant())
+            {
+                case "UNIT-1": return "R-36";
+                case "UNIT-2": return "R-37";
+                case "UNIT-3": return "R-35";
+                case "UNIT-4": return "R-38";
+                default: return "R-29";
+            }
+        }
+
+        private static string RollUnitIdForEgg(string unitEggId, Func<double> rng)
+        {
+            string[] pool;
+            switch ((unitEggId ?? string.Empty).ToUpperInvariant())
+            {
+                case "UNIT-1": pool = new[] { "U-02", "U-05", "U-06", "U-19" }; break; // Earth
+                case "UNIT-2": pool = new[] { "U-03", "U-07", "U-14" }; break;         // Water
+                case "UNIT-3": pool = new[] { "U-12", "U-17" }; break;                 // Fire
+                case "UNIT-4": pool = new[] { "U-01", "U-11", "U-18" }; break;         // Wind
+                default:
+                    pool = new[] { "U-01", "U-02", "U-03", "U-05", "U-06", "U-07", "U-11", "U-12", "U-14", "U-17", "U-18", "U-19" };
+                    break;
+            }
+            var roll = rng != null ? Math.Max(0.0, Math.Min(0.999999, rng())) : 0.0;
+            var idx = (int)(roll * pool.Length) % pool.Length;
+            return pool[idx];
+        }
+
+        private static void AddUnitResource(OfflineBackendState state, string unitResourceId)
+        {
+            state.NextSequenceId++;
+            var now = DateTime.UtcNow.ToString("O");
+            state.Resources.Add(new RpcResource
+            {
+                Id = $"unit-{state.NextSequenceId}",
+                ResourceId = unitResourceId,
+                Name = LookupUnitName(unitResourceId),
+                Category = "unit",
+                Count = 1,
+                Star = 1,
+                Rarity = 1,
+                Properties = "{}",
+                Units = new List<string>(),
+                ItemSets = new List<string>(),
+                Resources = new Dictionary<string, RpcResourceOnTask>(),
+                PendingResources = new Dictionary<string, int>(),
+                PendingFailResources = new Dictionary<string, int>(),
+                StartTime = now,
+                UpdateTime = now
+            });
+        }
+
+        private static string LookupUnitName(string unitResourceId)
+        {
+            var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Units");
+            if (!string.IsNullOrEmpty(raw))
+            {
+                try
+                {
+                    var units = JObject.Parse(raw)["unit"] as JArray;
+                    var match = units?.FirstOrDefault(u => string.Equals(u["id"]?.ToString(), unitResourceId, StringComparison.OrdinalIgnoreCase));
+                    var name = match?["name"]?.ToString();
+                    if (!string.IsNullOrEmpty(name)) return name;
+                }
+                catch { /* Fallback below */ }
+            }
+            return unitResourceId;
+        }
+
+        private static bool TryConsumeProduceInputs(OfflineBackendState state, RpcResource building, string property, int qty)
+        {
+            if (string.IsNullOrEmpty(property) || qty <= 0) return true;
+            var costs = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrEmpty(building?.Properties))
+            {
+                try
+                {
+                    var reqs = JObject.Parse(building.Properties)["product_recipes"]?[property]?["input"]?["default"]?["resources"] as JArray;
+                    if (reqs != null)
+                    {
+                        foreach (var r in reqs)
+                        {
+                            var rid = r["id"]?.ToString();
+                            var amount = r["quantity"]?.Value<int>() ?? 0;
+                            if (!string.IsNullOrEmpty(rid) && amount > 0)
+                            {
+                                costs[rid] = (costs.TryGetValue(rid, out var prev) ? prev : 0) + amount * qty;
+                            }
+                        }
+                    }
+                }
+                catch { /* Ignore malformed recipe JSON */ }
+            }
+
+            if (IsUnitEggKey(property))
+            {
+                var eggId = MapUnitEggToResourceId(property);
+                if (!costs.ContainsKey(eggId))
+                {
+                    costs[eggId] = qty;
+                }
+            }
+
+            // Validate ALL costs before spending any resource (atomic non-negative guard)
+            foreach (var kv in costs)
+            {
+                if (GetResourceCount(state, kv.Key) < kv.Value)
+                {
+                    return false;
+                }
+            }
+
+            foreach (var kv in costs)
+            {
+                TrySpendResource(state, kv.Key, kv.Value);
+            }
+            return true;
+        }
+
+        private static string GetUniversalBlueprintIdForGear(string gearId)
+        {
+            string slot = null;
+            var unitsRaw = OfflineStorageRepository.TryLoadResourceText("Jsons/Units");
+            if (!string.IsNullOrEmpty(unitsRaw))
+            {
+                try
+                {
+                    var gears = JObject.Parse(unitsRaw)["gears"] as JArray;
+                    var match = gears?.FirstOrDefault(g => string.Equals(g["id"]?.ToString(), gearId, StringComparison.OrdinalIgnoreCase));
+                    slot = match?["slot"]?.ToString()?.Trim().ToLowerInvariant();
+                }
+                catch { /* Fallback below */ }
+            }
+
+            switch (slot)
+            {
+                case "weapon": return "R-20";
+                case "armor": return "R-21";
+                case "ring": return "R-22";
+                case "talisman": return "R-23";
+                default: return "R-20";
+            }
+        }
+
         private static void EnsureDailyTicketsReset(OfflineBackendState state)
         {
             var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
@@ -1636,6 +1992,92 @@ namespace HaremSeeker.Offline
                 catch { /* Keep defaults */ }
             }
             return rewards;
+        }
+
+        private static string SyncMetadataRank(string metadataJson, long rank)
+        {
+            if (string.IsNullOrWhiteSpace(metadataJson))
+            {
+                return JsonConvert.SerializeObject(new { rank });
+            }
+            try
+            {
+                var obj = JObject.Parse(metadataJson);
+                obj["rank"] = rank;
+                return obj.ToString(Formatting.None);
+            }
+            catch
+            {
+                return metadataJson;
+            }
+        }
+
+        private static RpcResponseOpponentData BuildTowerBotOpponentData(OfflineAuthProvider.TowerBotProfile bot)
+        {
+            var now = DateTime.UtcNow.ToString("O");
+            var units = new List<RpcResource>();
+            var cards = new List<RpcResource>();
+            var unitCards = new List<RpcResourceUnitCard>();
+            var gearLevels = new List<RpcGearLevel>();
+            var cardPool = new[] { "UC-01|HC-01", "UC-02|HC-02", "UC-03|HC-03" };
+
+            for (int i = 0; i < bot.UnitResourceIds.Length; i++)
+            {
+                var unitResId = bot.UnitResourceIds[i];
+                var unitInstId = (bot.UnitInstanceIds != null && i < bot.UnitInstanceIds.Length)
+                    ? bot.UnitInstanceIds[i]
+                    : $"{bot.UserId}-u{i + 1}";
+                var cardKey = cardPool[i % cardPool.Length];
+                var cardInstId = $"{bot.UserId}-c{i + 1}";
+
+                units.Add(new RpcResource
+                {
+                    Id = unitInstId,
+                    ResourceId = unitResId,
+                    Name = LookupUnitName(unitResId),
+                    Category = "unit",
+                    Count = 1,
+                    Star = Math.Max(1, Math.Min(5, 5 - bot.Rank + 1)),
+                    Rarity = 1,
+                    Properties = "{}",
+                    Units = new List<string>(),
+                    ItemSets = new List<string>(),
+                    Resources = new Dictionary<string, RpcResourceOnTask>(),
+                    PendingResources = new Dictionary<string, int>(),
+                    PendingFailResources = new Dictionary<string, int>(),
+                    StartTime = now,
+                    UpdateTime = now
+                });
+
+                cards.Add(new RpcResource
+                {
+                    Id = cardInstId,
+                    ResourceId = cardKey,
+                    Name = cardKey,
+                    Category = "card",
+                    Count = 1,
+                    Star = 1,
+                    Rarity = 1,
+                    Properties = "{}",
+                    StartTime = now,
+                    UpdateTime = now
+                });
+
+                unitCards.Add(new RpcResourceUnitCard
+                {
+                    Id = cardInstId,
+                    ResourceId = cardKey,
+                    UnitResourceId = unitInstId
+                });
+            }
+
+            return new RpcResponseOpponentData
+            {
+                Units = units,
+                Cards = cards,
+                UnitCards = unitCards,
+                GearLevels = gearLevels
+            };
         }
 
         private static T CloneJson<T>(T value)

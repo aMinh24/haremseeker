@@ -85,9 +85,9 @@ public class CardDesk : MonoBehaviour
 
         gameObject.TryGetComponent(out swipeDetector);
         
-        draggableGroups.swipeDetector = swipeDetector;
+        if (draggableGroups != null) draggableGroups.swipeDetector = swipeDetector;
         
-        Common.SetSortingLayer(Loader.gameObject,"Modals",10);
+        if (Loader != null) Common.SetSortingLayer(Loader.gameObject,"Modals",10);
     }
     
     private async void Start()
@@ -99,9 +99,17 @@ public class CardDesk : MonoBehaviour
         if (SoundManager.Instance != null) SoundManager.Instance.PlayBgMusic(BgAudios.Main);
         MouseMgr.SetCursor(0);
 
-        Loader.SetActive(true);
+        if (Loader != null) Loader.SetActive(true);
+
+        if (GQLController.Instance == null)
+        {
+            Debug.LogError("[CardDesk] GQLController.Instance is null; cannot initialize auth.");
+            if (Loader != null) Loader.SetActive(false);
+            return;
+        }
 
         var isLoggedIn = await GQLController.Instance.InitAuth();
+        if (this == null) return;
         if (!isLoggedIn)
         {
             Common.LoadScene(GameScenes.Login);
@@ -118,49 +126,58 @@ public class CardDesk : MonoBehaviour
         }
 
         // ownerName.text = Common.gameConfig.Owner.name;
-        tabGroups.OnTabChanged = HandleOnTabChanged;
+        if (tabGroups != null) tabGroups.OnTabChanged = HandleOnTabChanged;
 
         RefreshUI();
 
-        tabGroups.changeTab((int)cdtype);
+        if (tabGroups != null) tabGroups.changeTab((int)cdtype);
 
         if (cdtype == CardDeckTabType.Units)
         {
-            heroSlotGroups.SelectUnitByIndex(0);
+            if (heroSlotGroups != null && heroSlotGroups.heroSlots.Count > 0)
+            {
+                heroSlotGroups.SelectUnitByIndex(0);
 
-            heroSlotScrollRect.ScrollToTarget(heroSlotContentPanel, heroSlotGroups.heroSlots.FirstOrDefault().GetComponent<RectTransform>());
+                var firstSlot = heroSlotGroups.heroSlots.FirstOrDefault();
+                if (firstSlot != null && heroSlotScrollRect != null && heroSlotContentPanel != null)
+                {
+                    heroSlotScrollRect.ScrollToTarget(heroSlotContentPanel, firstSlot.GetComponent<RectTransform>());
+                }
+            }
         }
         else if(cdtype == CardDeckTabType.Runes)//only in tab rune -> show button recycle rune
         {
-            btnRecycleRune.SetActive(true);
+            if (btnRecycleRune != null) btnRecycleRune.SetActive(true);
         }
 
-        Loader.SetActive(false);
+        if (Loader != null) Loader.SetActive(false);
 
-        if (Common.gameConfig.getGuideView(2))
+        if (battleGuide != null)
         {
-            Destroy(battleGuide.gameObject);
-        }
-        else
-        {
-            if(Common.IsTablet)
+            if (Common.gameConfig.getGuideView(2))
             {
-                var parent = gameObject.transform.parent.gameObject;
-                var canvas = parent.GetComponent<Canvas>();
-                Common.FixObjectScaleByCanvas(canvas, new List<GameObject>() { battleGuide.gameObject });
+                Destroy(battleGuide.gameObject);
             }
-            
-            battleGuide.guideAction = BattleGuideAction;
-            battleGuide.gameObject.SetActive(true);
-            StartCoroutine(Common.delayCoroutine(0.25f, () =>
+            else
             {
-                battleGuide.NextAction(37);
-            }));
+                if(Common.IsTablet && gameObject.transform.parent != null)
+                {
+                    var parent = gameObject.transform.parent.gameObject;
+                    var canvas = parent.GetComponent<Canvas>();
+                    if (canvas != null) Common.FixObjectScaleByCanvas(canvas, new List<GameObject>() { battleGuide.gameObject });
+                }
+                
+                battleGuide.guideAction = BattleGuideAction;
+                battleGuide.gameObject.SetActive(true);
+                StartCoroutine(Common.delayCoroutine(0.25f, () =>
+                {
+                    if (battleGuide != null) battleGuide.NextAction(37);
+                }));
+            }
         }
         
         // Scroll
-        
-        heroSlotScrollRect.onValueChanged.AddListener(OnHeroSlotScroll);
+        if (heroSlotScrollRect != null) heroSlotScrollRect.onValueChanged.AddListener(OnHeroSlotScroll);
     }
 
     public event Action OnScrollEvent;
@@ -207,7 +224,10 @@ public class CardDesk : MonoBehaviour
             heroSlotGroups.ResetItems(true);
             
             // enable hero slot item fx
-            heroSlotGroups.selectedSlot.showUnitCircle = true;
+            if (heroSlotGroups.selectedSlot != null)
+            {
+                heroSlotGroups.selectedSlot.showUnitCircle = true;
+            }
             // heroSlotGroups.selectedSlot.showBg = true;
         }
     }
@@ -287,7 +307,14 @@ public class CardDesk : MonoBehaviour
             return;
         }
         
-        ModalController.Instance.CloseModal(gameObject);
+        if (ModalController.Instance != null)
+        {
+            ModalController.Instance.CloseModal(gameObject);
+        }
+        else
+        {
+            Common.LoadScene(GameScenes.BaseScene);
+        }
     }
     
     public void showUpdateBox()
@@ -396,17 +423,22 @@ public class CardDesk : MonoBehaviour
     
     public List<ProductInputResource> GetRequiredMaterialList(int level)
     {
-        var levelRs = Common.gameConfig.GameStorage.unitLevelUpgradeResourceConfig.unitLevelUpgradeResource.ToList().Find(i => i.level == level.ToString());
-        return levelRs.resources.ToList();
+        var configs = Common.gameConfig?.GameStorage?.unitLevelUpgradeResourceConfig?.unitLevelUpgradeResource;
+        if (configs == null) return new List<ProductInputResource>();
+        var levelRs = configs.ToList().Find(i => i.level == level.ToString());
+        return levelRs?.resources != null ? levelRs.resources.ToList() : new List<ProductInputResource>();
     }
 
     public bool CanLevelUp(UnitConfig unitConfig)
     {
-        if (unitConfig.resource.Star > Common.gameConfig.GameStorage.unitLevelUpgradeResourceConfig.unitLevelUpgradeResource.ToList().Count) return false;
+        var configs = Common.gameConfig?.GameStorage?.unitLevelUpgradeResourceConfig?.unitLevelUpgradeResource?.ToList();
+        if (unitConfig?.resource == null || configs == null || configs.Count == 0) return false;
+        if (unitConfig.resource.Star > configs.Count) return false;
 
         var resourceList = Common.gameConfig.GameStorage.Resources;
 
-        var requiredMaterialList = CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star);
+        var requiredMaterialList = GetRequiredMaterialList(unitConfig.resource.Star);
+        if (requiredMaterialList.Count == 0) return false;
 
         var isSufficient = true;
         foreach (var resource in requiredMaterialList)
@@ -435,7 +467,7 @@ public class CardDesk : MonoBehaviour
 
     public bool ShouldAnimated()
     {
-        return !LevelUp.gameObject.activeSelf;
+        return LevelUp == null || !LevelUp.gameObject.activeSelf;
     }
 
     #region init reload resource events
@@ -444,12 +476,15 @@ public class CardDesk : MonoBehaviour
     {
         print("Card desk > refreshUI");
         cards.Clear();
-        cards.AddRange(Common.gameConfig.AccountCards.Where(x => x.unit?.unitInfo.id is null));
+        if (Common.gameConfig?.AccountCards != null)
+        {
+            cards.AddRange(Common.gameConfig.AccountCards.Where(x => x.unit?.unitInfo.id is null));
+        }
 
-        heroSlotGroups.Reload();
-        draggableGroups.Reload();
+        heroSlotGroups?.Reload();
+        draggableGroups?.Reload();
 
-        draggableGroups.SetEmptyCardScreen();
+        draggableGroups?.SetEmptyCardScreen();
     }
     
     private void OnDestroy()

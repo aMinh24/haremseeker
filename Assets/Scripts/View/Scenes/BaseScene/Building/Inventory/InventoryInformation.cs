@@ -44,63 +44,66 @@ public class InventoryInformation :
 
     private List<RpcResource> displayedAvailableItems = new List<RpcResource>();
     private List<RpcResource> displayedAvailableResources = new List<RpcResource>();
+    private List<RpcResource> displayedAvailableBlueprints = new List<RpcResource>();
     public GameObject nothingShow;
     private readonly Debounce _debounce = new Debounce();
 
     public ScrollRect scrollRect;
 
     public GameObject panelDetail;
-    private void Start()
+    private async void Start()
     {
-         
-         tableResourceBodyTrans = RenderTable(ColumnTable, LanguageKeys.InventoryResourcesCategory.Text(), LeftPanel);
-         GetStorageInfo();
-         
-         tableBodyTrans = RenderTable(ColumnTable, LanguageKeys.InventoryItemsCategory.Text(), LeftPanel);
-         GenResourceInfo( Common.gameConfig.GameStorage.Resources.Values.ToList());
-         
-         tableBlueprintBodyTrans = RenderTable(ColumnTable, LanguageKeys.BlueprintTitle.Text() , LeftPanel);
-         GenBlueprint( Common.gameConfig.GameStorage.Blueprints.Values.ToList());
+        if (ColumnTable == null || LeftPanel == null) return;
+        if ((Common.gameConfig?.GameStorage?.Resources == null || Common.gameConfig.GameStorage.Resources.Count == 0) && GQLController.Instance != null)
+        {
+            await GQLController.Instance.InitAuth();
+            if (this == null) return;
+        }
+
+        displayedAvailableItems.Clear();
+        displayedAvailableResources.Clear();
+        displayedAvailableBlueprints.Clear();
+
+        tableResourceBodyTrans = RenderTable(ColumnTable, LanguageKeys.InventoryResourcesCategory.Text(), LeftPanel);
+        GetStorageInfo();
+        
+        tableBodyTrans = RenderTable(ColumnTable, LanguageKeys.InventoryItemsCategory.Text(), LeftPanel);
+        GenResourceInfo(Common.gameConfig?.GameStorage?.Resources?.Values.ToList() ?? new List<RpcResource>());
+        
+        tableBlueprintBodyTrans = RenderTable(ColumnTable, LanguageKeys.BlueprintTitle.Text(), LeftPanel);
+        GenBlueprint(Common.gameConfig?.GameStorage?.Blueprints?.Values.ToList() ?? new List<RpcResource>());
 
         //reset value of panel detail item
-        panelDetail.GetComponent<InforPanelDetail>().ResetPanel();
+        var detailComp = panelDetail != null ? panelDetail.GetComponent<InforPanelDetail>() : null;
+        if (detailComp != null) detailComp.ResetPanel();
 
         #region init select default item
         try
         {
-            RpcResource rscFirst = displayedAvailableResources.FirstOrDefault();
-            var rowValue = $"{Common.FormatMoney(rscFirst.Count)}";
-            var resourceId = rscFirst.ResourceId;
-            
-            // if (resourceId.StartsWith("BP|E"))
-            // {
-            //     var properties = Common.jsonToDictionary(rscFirst.Properties);
-            //     var slot = properties["slot"].ToString();
-            //     var slotResources =
-            //         Common.jsonToDictionary(
-            //             "{\"armor\":\"R-21\",\"ring\":\"R-22\",\"talisman\":\"R-23\",\"weapon\":\"R-20\"}");
-            //     resourceId = slotResources[slot].ToString();
-            // }
-            
-            if (resourceId.StartsWith("BP|E"))
+            RpcResource rscFirst = displayedAvailableResources.FirstOrDefault()
+                                   ?? displayedAvailableItems.FirstOrDefault()
+                                   ?? displayedAvailableBlueprints.FirstOrDefault();
+            if (rscFirst != null && panelDetail != null)
             {
-                resourceId = resourceId.Replace("|","");
+                var rowValue = $"{Common.FormatMoney(rscFirst.Count)}";
+                var resourceId = rscFirst.ResourceId ?? string.Empty;
+
+                if (resourceId.StartsWith("BP|E"))
+                {
+                    resourceId = resourceId.Replace("|", "");
+                }
+
+                string Fieldname = Common.GetResourceName(resourceId) != null
+                    ? Common.GetResourceName(resourceId)
+                    : rscFirst.Name;
+                renderInit(Fieldname, rowValue, resourceId);
             }
-            
-            string Fieldname = Common.GetResourceName(resourceId) != null
-                ? Common.GetResourceName(resourceId)
-                : rscFirst.Name;
-            renderInit(Fieldname, rowValue, resourceId);
         }
         catch (Exception e)
         {
             Debug.LogError(e);
         }
-        
-
         #endregion
-       
-
     }
     private void GenResourceInfo( List<RpcResource> resources)
     {
@@ -207,6 +210,7 @@ public class InventoryInformation :
                 description: resource.Description
 
             );
+            displayedAvailableBlueprints.Add(resource);
    
         }
     }
@@ -286,7 +290,7 @@ public class InventoryInformation :
         entry.callback.AddListener((data) =>
         {
             Debug.Log(row.nameResource+"/"+row.number.text+"/"+row.descResource);
-            SoundManager.Instance.PlaySfx(SfxClips.Click);
+            SoundManager.Instance?.PlaySfx(SfxClips.Click);
             panelDetail.SetActive(true);
             InforPanelDetail P_detail = panelDetail.GetComponent<InforPanelDetail>();
             P_detail.setImg(row.icon.sprite);
@@ -374,7 +378,7 @@ public class InventoryInformation :
         // }
         //
         nameRsTooltip.text = text;
-        string originalText = description;
+        string originalText = description ?? string.Empty;
 
         if (originalText.Length > maxCharacters)
         {
@@ -447,48 +451,18 @@ public class InventoryInformation :
     // }
     public void PerformSearch(string searchKeyword)
     {
+        searchKeyword ??= string.Empty;
         bool hasMatchingItem0 = FilterAndShowResources(tableResourceBodyTrans, displayedAvailableResources, searchKeyword);
         bool hasMatchingItem1 = FilterAndShowResources(tableBodyTrans, displayedAvailableItems, searchKeyword);
-        bool hasMatchingItem2 = FilterAndShowResources(tableBlueprintBodyTrans, Common.gameConfig.GameStorage.Blueprints.Values.ToList(), searchKeyword );
+        bool hasMatchingItem2 = FilterAndShowResources(tableBlueprintBodyTrans, displayedAvailableBlueprints, searchKeyword);
     
-        //Kiểm tra xem có bất kỳ mục nào phù hợp trong tableBodyTrans không
-        if (!hasMatchingItem0)
-        {
-            print("không tìm thấy");
-            listGO[0].SetActive(false);
-        
-        }
-        else
-        {
-            print("tìm thấy");
-            listGO[0].SetActive(true);
+        if (listGO.Count > 0 && listGO[0] != null) listGO[0].SetActive(hasMatchingItem0);
+        if (listGO.Count > 1 && listGO[1] != null) listGO[1].SetActive(hasMatchingItem1);
+        if (listGO.Count > 2 && listGO[2] != null) listGO[2].SetActive(hasMatchingItem2);
 
-        }
-        if (!hasMatchingItem1)
+        if (nothingShow != null)
         {
-            listGO[1].SetActive(false);
-
-        }
-        else
-        {
-            listGO[1].SetActive(true);
-
-        } if (!hasMatchingItem2)
-        {
-            listGO[2].SetActive(false);
-        }
-        else
-        {
-            listGO[2].SetActive(true);
-        }
-
-        if (!hasMatchingItem0 && !hasMatchingItem1 && !hasMatchingItem2)
-        {
-            nothingShow.SetActive(true);
-        }
-        else
-        {
-            nothingShow.SetActive(false);
+            nothingShow.SetActive(!hasMatchingItem0 && !hasMatchingItem1 && !hasMatchingItem2);
         }
         
     }
@@ -496,11 +470,15 @@ public class InventoryInformation :
     private bool FilterAndShowResources(Transform table, List<RpcResource> resources, string searchKeyword)
     {
         bool hasMatchingItems = false;
+        if (table == null || resources == null) return false;
     
         foreach (Transform child in table)
         {
+            var idx = child.GetSiblingIndex();
+            if (idx < 0 || idx >= resources.Count) continue;
             var resourceObject = child.gameObject;
-            var resource = resources[child.GetSiblingIndex()]; // Lấy đối tượng tài nguyên tương ứng
+            var resource = resources[idx];
+            if (resource?.Name == null) continue;
     
             bool shouldShow = resource.Name.IndexOf(searchKeyword, StringComparison.OrdinalIgnoreCase) >= 0;
             resourceObject.SetActive(shouldShow);
@@ -508,7 +486,7 @@ public class InventoryInformation :
             if (shouldShow)
             {
                 print($"should Show {shouldShow}");
-                hasMatchingItems = true; // Đánh dấu rằng có ít nhất một phần tử phù hợp
+                hasMatchingItems = true;
             }
         }
        
@@ -517,7 +495,14 @@ public class InventoryInformation :
 
     public void CloseModal()
     {
-        ModalController.Instance.CloseModal();
+        if (ModalController.Instance != null)
+        {
+            ModalController.Instance.CloseModal();
+        }
+        else
+        {
+            Common.LoadScene(GameScenes.BaseScene);
+        }
        // Common.LoadScene(GameScenes.BaseScene);
     }
 }

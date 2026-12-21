@@ -196,31 +196,38 @@ public class EggHatchingSection : MonoBehaviour
     {
         var producingEggs = new Dictionary<int, BuildingProductProgress>();
         var buildingData = BuildingData;
-        foreach (var key in buildingData.Resources.Keys)
+        if (buildingData == null) return new List<BuildingProductProgress>();
+        if (buildingData.Resources != null)
         {
-            var resourceKeyData = BuildingResourceKeyData.FromString(key);
-            if (!HachingEggController.IsUnitEgg(resourceKeyData.resourceId)) continue;
-
-            var progressingResourceData = buildingData.Resources[key];
-            var product = new BuildingProductProgress
+            foreach (var key in buildingData.Resources.Keys)
             {
-                taskResourceId = resourceKeyData.resourceId,
-                endTime = DateTime.Parse(progressingResourceData.EndTime),
-                startTime = DateTime.Parse(progressingResourceData.StartTime),
-                slotPosition = progressingResourceData.Position
-            };
-            producingEggs.Add(progressingResourceData.Position, product);
+                var resourceKeyData = BuildingResourceKeyData.FromString(key);
+                if (resourceKeyData == null || !HachingEggController.IsUnitEgg(resourceKeyData.resourceId)) continue;
+
+                var progressingResourceData = buildingData.Resources[key];
+                var product = new BuildingProductProgress
+                {
+                    taskResourceId = resourceKeyData.resourceId,
+                    endTime = DateTime.Parse(progressingResourceData.EndTime),
+                    startTime = DateTime.Parse(progressingResourceData.StartTime),
+                    slotPosition = progressingResourceData.Position
+                };
+                producingEggs[progressingResourceData.Position] = product;
+            }
         }
 
-        foreach (var key in buildingData.PendingResources.Keys)
+        if (buildingData.PendingResources != null)
         {
-            var resourceKeyData = BuildingResourceKeyData.FromString(key);
-            if (!HachingEggController.IsUnit(resourceKeyData.resourceId)) continue;
-            
-            var product = producingEggs.Values.FirstOrDefault(x => x.slotPosition == resourceKeyData.position);
-            if (product is null) continue;
-            product.acquiredResourceId = resourceKeyData.resourceId;
-            product.acquiredResourceQuantity = buildingData.PendingResources[key];
+            foreach (var key in buildingData.PendingResources.Keys)
+            {
+                var resourceKeyData = BuildingResourceKeyData.FromString(key);
+                if (resourceKeyData == null || !HachingEggController.IsUnit(resourceKeyData.resourceId)) continue;
+                
+                var product = producingEggs.Values.FirstOrDefault(x => x.slotPosition == resourceKeyData.position);
+                if (product is null) continue;
+                product.acquiredResourceId = resourceKeyData.resourceId;
+                product.acquiredResourceQuantity = buildingData.PendingResources[key];
+            }
         }
 
         var sortedKeys = producingEggs.Keys.ToList();
@@ -288,16 +295,18 @@ public class EggHatchingSection : MonoBehaviour
 
     private void RenderSelectingEggForHatching()
     {
-        var building =
-            Common.gameConfig.GameStorage.Buildings.Values.FirstOrDefault(item =>
-                item.ResourceId == HachingEggController.BuildingResourceId);
+        if (CurrentEggInInventory?.ResourceData == null || CurrentEgg == null) return;
+        var building = BuildingData
+                       ?? Common.gameConfig?.GameStorage?.Buildings?.Values.FirstOrDefault(item =>
+                           item.ResourceId == HachingEggController.BuildingResourceId);
+        if (building == null || string.IsNullOrEmpty(building.Properties)) return;
         var buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
-        var defaultInput = Common.GetValueOrDefault(
+        if (buildingProps?.productRecipe == null) return;
+        var recipe = Common.GetValueOrDefault(
             buildingProps.productRecipe,
             GetEggUnitIdByEggId(CurrentEggInInventory.ResourceData.ResourceId)
-        )?.input["default"];
-        
-        if (defaultInput == null) return;
+        );
+        if (recipe?.input == null || !recipe.input.TryGetValue("default", out var defaultInput) || defaultInput == null) return;
 
         // Render egg by elemental
         CurrentEgg.SetEgg(HachingEggController.GetElementTypeByEggId(CurrentEggInInventory.ResourceData.ResourceId), true);
@@ -316,7 +325,7 @@ public class EggHatchingSection : MonoBehaviour
         
         hatchBtn.gameObject.SetActive(false);
         
-        yield return new WaitForEndOfFrame();
+        yield return null;
         hatchBtn.interactable = canInteract;
         
         hatchBtn.gameObject.SetActive(true);
@@ -388,10 +397,11 @@ public class EggHatchingSection : MonoBehaviour
             slot.ProductProgress = productProgress;
 
             if (productProgress is null) continue;
-            var resource = Common.gameConfig.ServerResources.FirstOrDefault(r => r.Id == HachingEggController.GetEggIdFromUnitId(productProgress.taskResourceId));
-            slot.Id = resource.Id;
+            var eggId = HachingEggController.GetEggIdFromUnitId(productProgress.taskResourceId);
+            var resource = Common.gameConfig.ServerResources.FirstOrDefault(r => r.Id == eggId || r.ResourceId == eggId);
+            slot.Id = resource != null ? (resource.ResourceId ?? resource.Id) : eggId;
 
-            slot.SetEgg(HachingEggController.GetElementTypeByEggId(resource.Id));
+            slot.SetEgg(HachingEggController.GetElementTypeByEggId(slot.Id));
         }
     }
 
@@ -540,68 +550,75 @@ public class EggHatchingSection : MonoBehaviour
 
     private void ValidateProductAt()
     {
+        if (CurrentEgg == null) return;
         var currentEggState = CurrentEgg.State;
 
-        CurrentEgg.buttonAdd.gameObject.SetActive(false);
-        requiredResourceList.gameObject.SetActive(false);
+        if (CurrentEgg.buttonAdd != null) CurrentEgg.buttonAdd.gameObject.SetActive(false);
+        if (requiredResourceList != null) requiredResourceList.gameObject.SetActive(false);
         
-        claimBtn.gameObject.SetActive(false);
+        if (claimBtn != null) claimBtn.gameObject.SetActive(false);
         switch (currentEggState)
         {
             case EggHatchingState.Progressing:
                 {
-                    claimBtn.gameObject.SetActive(false);
-                    crackBtn.gameObject.SetActive(false);
-                    hatchBtn.gameObject.SetActive(false);
-                    skipBtn.gameObject.SetActive(true);
-                    producingProgress.gameObject.SetActive(true);
-                    productProgressingSection.OnFinished = () =>
+                    if (claimBtn != null) claimBtn.gameObject.SetActive(false);
+                    if (crackBtn != null) crackBtn.gameObject.SetActive(false);
+                    if (hatchBtn != null) hatchBtn.gameObject.SetActive(false);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(true);
+                    if (producingProgress != null) producingProgress.gameObject.SetActive(true);
+                    if (productProgressingSection != null)
                     {
-                        CurrentEgg.State = EggHatchingState.Crackable;
-                        ValidateProductAt();
-                    };
+                        productProgressingSection.OnFinished = () =>
+                        {
+                            CurrentEgg.State = EggHatchingState.Crackable;
+                            ValidateProductAt();
+                        };
+                    }
                     
-                    var currentProductionKey = BuildingData.Resources.Keys.ToList().Find((rsKey) => rsKey.Contains(CurrentEgg.SlotPosition.ToString()));
-                    producingProgress.productTaskData = BuildingData.Resources[currentProductionKey];
+                    var currentProductionKey = BuildingData?.Resources?.Keys.ToList().Find((rsKey) => rsKey.Contains(CurrentEgg.SlotPosition.ToString()));
+                    if (producingProgress != null && !string.IsNullOrEmpty(currentProductionKey))
+                    {
+                        producingProgress.productTaskData = BuildingData.Resources[currentProductionKey];
+                    }
                     return;
                 }
             case EggHatchingState.Init:
                 {
-                    claimBtn.gameObject.SetActive(false);
-                    crackBtn.gameObject.SetActive(false);
-                    hatchBtn.gameObject.SetActive(true);
-                    skipBtn.gameObject.SetActive(false);
-                    producingProgress.gameObject.SetActive(false);
-                    requiredResourceList.gameObject.SetActive(true);
+                    if (claimBtn != null) claimBtn.gameObject.SetActive(false);
+                    if (crackBtn != null) crackBtn.gameObject.SetActive(false);
+                    if (hatchBtn != null) hatchBtn.gameObject.SetActive(true);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(false);
+                    if (producingProgress != null) producingProgress.gameObject.SetActive(false);
+                    if (requiredResourceList != null) requiredResourceList.gameObject.SetActive(true);
                     return;
                 }
             case EggHatchingState.Crackable:
                 {
-                    claimBtn.gameObject.SetActive(false);
-                    crackBtn.gameObject.SetActive(true);
-                    hatchBtn.gameObject.SetActive(false);
-                    skipBtn.gameObject.SetActive(false);
-                    producingProgress.gameObject.SetActive(false);
+                    if (claimBtn != null) claimBtn.gameObject.SetActive(false);
+                    if (crackBtn != null) crackBtn.gameObject.SetActive(true);
+                    if (hatchBtn != null) hatchBtn.gameObject.SetActive(false);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(false);
+                    if (producingProgress != null) producingProgress.gameObject.SetActive(false);
                     return;
                 }
             case EggHatchingState.Claimable:
                 {
-                    claimBtn.gameObject.SetActive(true);
-                    crackBtn.gameObject.SetActive(false);
-                    hatchBtn.gameObject.SetActive(false);
-                    skipBtn.gameObject.SetActive(false);
-                    producingProgress.gameObject.SetActive(false);
+                    if (claimBtn != null) claimBtn.gameObject.SetActive(true);
+                    if (crackBtn != null) crackBtn.gameObject.SetActive(false);
+                    if (hatchBtn != null) hatchBtn.gameObject.SetActive(false);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(false);
+                    if (producingProgress != null) producingProgress.gameObject.SetActive(false);
                     return;
                 }
             default:
                 {
-                    skipBtn.gameObject.SetActive(false);
-                    claimBtn.gameObject.SetActive(false);
-                    crackBtn.gameObject.SetActive(false);
-                    hatchBtn.gameObject.SetActive(false);
-                    producingProgress.gameObject.SetActive(false);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(false);
+                    if (claimBtn != null) claimBtn.gameObject.SetActive(false);
+                    if (crackBtn != null) crackBtn.gameObject.SetActive(false);
+                    if (hatchBtn != null) hatchBtn.gameObject.SetActive(false);
+                    if (producingProgress != null) producingProgress.gameObject.SetActive(false);
                     CurrentEgg.SetEgg(false);
-                    CurrentEgg.buttonAdd.gameObject.SetActive(true);
+                    if (CurrentEgg.buttonAdd != null) CurrentEgg.buttonAdd.gameObject.SetActive(true);
                     return;
                 }
         }
@@ -828,11 +845,19 @@ public class EggHatchingSection : MonoBehaviour
                 return;
             }
 
+            if (string.IsNullOrEmpty(id) || BuildingData == null)
+            {
+                ModalController.Instance?.ShowAlert(LanguageKeys.SacrAltaEggDialogErrorOutOfSlotEggTitle.Text(), LanguageKeys.FrameNoSlotAvail.Text(), okText: "OK",
+                    shouldAnimate: false,
+                    backdropType: ModalBackdropType.DarkOverlay);
+                return;
+            }
+
             SkipProductionModal.SkipProgressData data = new()
             {
                 userResourceId = BuildingData.Id,
                 slot = BuildingData.Slot,
-                property = GetEggUnitIdByEggId(id.ToString()),
+                property = GetEggUnitIdByEggId(id),
                 position = POSITION_OFFSET + pagination.CurrentPage + 1,
                 quantity = 1,
             };

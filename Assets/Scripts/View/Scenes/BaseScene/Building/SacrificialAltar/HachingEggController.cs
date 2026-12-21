@@ -57,12 +57,9 @@ public class HachingEggController : MonoBehaviour
         set
         {
             print("building instance id " + value);
-            producingSection.BuildingInstanceId = value;
-            // producingSection.RefreshUI();
-            
-            hatchingSection.BuildingInstanceId = value;
+            if (producingSection != null) producingSection.BuildingInstanceId = value;
+            if (hatchingSection != null) hatchingSection.BuildingInstanceId = value;
             print("BuildingInstanceId > refreshUI");
-            // hatchingSection.RefreshUI();
         }
     }
     private RpcResource BuildingData =>
@@ -97,8 +94,8 @@ public class HachingEggController : MonoBehaviour
         }
     }
     public static ElementType GetElementTypeByUnitId(string unitId) {
-        var unit = Common.unitInfoData.unitEnemyTroop.FirstOrDefault(item => item.id == unitId);
-        return unit.element;
+        var unit = Common.unitInfoData?.unitEnemyTroop?.FirstOrDefault(item => item.id == unitId);
+        return unit != null ? unit.element : ElementType.None;
     }
     public static string GetEggIdFromUnitId(string eggId) {
           switch (eggId) {
@@ -159,15 +156,46 @@ public class HachingEggController : MonoBehaviour
             maskScale = new Vector3(198.7885f,116.4035f,1f);
         }
 
-        leftMaskTransform.localPosition = leftMaskPosition;
-        leftMaskTransform.localScale = leftMaskScale;
+        if (leftMaskTransform != null)
+        {
+            leftMaskTransform.localPosition = leftMaskPosition;
+            leftMaskTransform.localScale = leftMaskScale;
+        }
         
-        maskTransform.localPosition = maskPosition;
-        maskTransform.localScale = maskScale;
+        if (maskTransform != null)
+        {
+            maskTransform.localPosition = maskPosition;
+            maskTransform.localScale = maskScale;
+        }
     }
 
-    private void Start() {
-        // tabController.SelectTabByIndex(0);
+    private async void Start()
+    {
+        if (string.IsNullOrEmpty(producingSection?.BuildingInstanceId))
+        {
+            if ((Common.gameConfig?.GameStorage?.BuildingsOnMap == null || Common.gameConfig.GameStorage.BuildingsOnMap.Count == 0) && GQLController.Instance != null)
+            {
+                await GQLController.Instance.InitAuth();
+                if (this == null) return;
+            }
+
+            var buildingsOnMap = Common.gameConfig?.GameStorage?.BuildingsOnMap;
+            if (buildingsOnMap != null)
+            {
+                var altar = buildingsOnMap.FirstOrDefault(x => x.Value != null && x.Value.ResourceId == BuildingResourceId);
+                if (!string.IsNullOrEmpty(altar.Key))
+                {
+                    BuildingInstanceId = altar.Key;
+                    if (tabController != null &&
+                        (producingSection == null || !producingSection.gameObject.activeSelf) &&
+                        (hatchingSection == null || !hatchingSection.gameObject.activeSelf))
+                    {
+                        tabController.SelectTabByIndex(0);
+                    }
+                    RefreshUI();
+                }
+            }
+        }
     }
 
     public void Exit()
@@ -181,8 +209,8 @@ public class HachingEggController : MonoBehaviour
     {
         print("Egg Controller > refreshUI");
         
-        producingSection.RefreshUI(true);
-        hatchingSection.RefreshUI(true);
+        if (producingSection != null) producingSection.RefreshUI(true);
+        if (hatchingSection != null) hatchingSection.RefreshUI(true);
     }
     
     private void RefreshDataEvent(List<ResourceCategories> categories)
@@ -202,15 +230,18 @@ public class HachingEggController : MonoBehaviour
         GameStorage.AddRefreshEvent(RefreshDataEvent);
         DeviceScale();
 
-        hatchingSection.OnRewardModalSpawned = () =>
+        if (hatchingSection != null)
         {
-            OnRewardModalSpawned?.Invoke();
-        };
-        
-        hatchingSection.OnRewardModalCompleted = () =>
-        {
-            OnRewardModalCompleted?.Invoke();
-        };
+            hatchingSection.OnRewardModalSpawned = () =>
+            {
+                OnRewardModalSpawned?.Invoke();
+            };
+            
+            hatchingSection.OnRewardModalCompleted = () =>
+            {
+                OnRewardModalCompleted?.Invoke();
+            };
+        }
     }
     
     private void OnDestroy()

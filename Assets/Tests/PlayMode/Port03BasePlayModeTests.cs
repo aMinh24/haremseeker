@@ -433,7 +433,7 @@ namespace HaremSeeker.PlayModeTests
                     Assert.IsNotNull(bld008);
                     var bld008Tasks = PlayModeTestHarness.GetMemberValue(bld008, "Resources") as IDictionary;
                     Assert.IsNotNull(bld008Tasks);
-                    Assert.IsTrue(bld008Tasks.Contains("R-16"), "ArtworkConstruction job R-16 on bld-008 must persist after restart.");
+                    Assert.IsTrue(bld008Tasks.Contains("R-16.0"), "ArtworkConstruction job R-16.0 on bld-008 must persist after restart.");
 
                     int r02After = -1;
                     int r11After = -1;

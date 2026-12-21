@@ -37,8 +37,12 @@ public class RuneRecycleGroup : MonoBehaviour, IPointerEnterHandler, IPointerCli
 
     private async void OnEnable()
     {
-        await _cardDesk.SaveConfig();
-        if(cardRecycles.Count>=MAX_CARD) backDropPool.SetActive(true);
+        if (_cardDesk != null && _cardDesk.heroSlotGroups != null && _cardDesk.heroSlotGroups.heroSlots.Count > 0)
+        {
+            await _cardDesk.SaveConfig();
+        }
+        if (this == null) return;
+        if (backDropPool != null && cardRecycles.Count >= MAX_CARD) backDropPool.SetActive(true);
     }
 
     private void OnDisable()
@@ -94,6 +98,7 @@ public class RuneRecycleGroup : MonoBehaviour, IPointerEnterHandler, IPointerCli
     {
         if (cardRecycles.Count <= 0 || draggableGroups.draggingCard != null) return;
 
+        if (ModalController.Instance == null || modalConfirmSellRune == null) return;
         ModalController.Instance.OpenModal(modalConfirmSellRune,onModalSpawned: modal =>
         {
             var controller = modal.GetComponent<ModalConfirmRecycleRuneController>();

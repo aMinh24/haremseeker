@@ -43,15 +43,16 @@ public class TabGroups : MonoBehaviour
 	
 	public void OnTabSelected(TabButton button)
 	{
+		if (button == null) return;
 		var tabIndex = button.transform.GetSiblingIndex();
 
 		if (tabIndex == selectedTabIndex) return;
 
-		if (tabIndex == 0)
+		if (tabIndex == 0 && cardDesk != null)
 		{
 			if (!cardDesk.IsValidCardEql())
 			{
-				ModalController.Instance.ShowAlert(LanguageKeys.CardDeskDialogErrorEqlLimitTitle.Text(), LanguageKeys.CardDeskDialogErrorEqlLimitMsg.Text(), shouldAnimate: false);
+				ModalController.Instance?.ShowAlert(LanguageKeys.CardDeskDialogErrorEqlLimitTitle.Text(), LanguageKeys.CardDeskDialogErrorEqlLimitMsg.Text(), shouldAnimate: false);
 				return;	
 			}
 		}
@@ -60,7 +61,7 @@ public class TabGroups : MonoBehaviour
 
         selectedTabIndex = tabIndex;
         
-		SoundManager.Instance.PlaySfx(SfxClips.Click);
+		SoundManager.Instance?.PlaySfx(SfxClips.Click);
 
 		selectedTab = button;
 		ResetTabs();
@@ -68,18 +69,22 @@ public class TabGroups : MonoBehaviour
 		button.SetSelectStatus(true);
 
 
-		_btnReceive.SetActive(tabIndex == 1);
+		if (_btnReceive != null) _btnReceive.SetActive(tabIndex == 1);
 		
-		for (int i = 0; i < objectsToSwap.Count; i++)
+		if (objectsToSwap != null)
 		{
-			if (selectedTabIndex == i)
+			for (int i = 0; i < objectsToSwap.Count; i++)
 			{
-				objectsToSwap[i].SetActive(true);
-			}
-			else
-			{
-				objectsToSwap[i].SetActive(false);
-				cardDeskCanvas.HiddenInfoCard();
+				if (objectsToSwap[i] == null) continue;
+				if (selectedTabIndex == i)
+				{
+					objectsToSwap[i].SetActive(true);
+				}
+				else
+				{
+					objectsToSwap[i].SetActive(false);
+					if (cardDeskCanvas != null) cardDeskCanvas.HiddenInfoCard();
+				}
 			}
 		}
 
@@ -88,6 +93,7 @@ public class TabGroups : MonoBehaviour
 
 	public void changeTab(int index)
 	{
+		if (tabButtons == null || index < 0 || index >= tabButtons.Count) return;
 		OnTabSelected(tabButtons[index]);
 	}
 
@@ -101,9 +107,10 @@ public class TabGroups : MonoBehaviour
 
 	public void ResetTabs()
 	{
+		if (tabButtons == null) return;
 		foreach (TabButton button in tabButtons)
 		{
-			if (selectedTab != null && button == selectedTab) continue;
+			if (button == null || (selectedTab != null && button == selectedTab)) continue;
 			// ChangeAlpha(button, tabIdle);
 			button.SetSelectStatus(false);
 		}

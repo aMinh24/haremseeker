@@ -68,8 +68,9 @@ namespace Game.Modals.BrokkrForge
 
         private void RenderInfo()
         {
+            if (_unitConfig?.unitInfo == null) return;
             StartCoroutine(Common.RenderUnitAvatar(_unitConfig.unitInfo.id, avatar));
-            InfoPopupToggler.SetUnitInfo(_unitConfig.unitInfo);
+            if (InfoPopupToggler != null) InfoPopupToggler.SetUnitInfo(_unitConfig.unitInfo);
         }
 
         public void UpdateValidateGearUpgrade(EquipGearItem item)
@@ -83,9 +84,12 @@ namespace Game.Modals.BrokkrForge
         {
             FirstUpgradableGear = null;
             _gearValidateItems.Clear();
+            if (_unitConfig?.unitInfo?.gears == null) return;
             foreach (var gearId in _unitConfig.unitInfo.gears)
             {
-                _gearValidateItems[gearId] = GameStorage.ValidateGearUpgrade(_unitConfig, gearId);
+                var validated = GameStorage.ValidateGearUpgrade(_unitConfig, gearId);
+                if (validated == null) continue;
+                _gearValidateItems[gearId] = validated;
                 
                 var gear = gears.FirstOrDefault(g => g.GearId == gearId);
                 if (gear != null)
@@ -106,11 +110,11 @@ namespace Game.Modals.BrokkrForge
                     gears.Add(gear);
                     
                 }
-                if (FirstGear == null)
+                if (FirstGear == null && gears.Count > 0)
                 {
                     FirstGear = gears[0];
                 }
-                if (FirstUpgradableGear == null && _gearValidateItems[gearId].canUpgrade && !string.IsNullOrEmpty(_gearValidateItems[gearId].gear.id))
+                if (FirstUpgradableGear == null && validated.canUpgrade && !string.IsNullOrEmpty(validated.gear?.id))
                 {
                     FirstUpgradableGear = gear;
                     
@@ -121,7 +125,7 @@ namespace Game.Modals.BrokkrForge
         
         private GearUpgradeValidationResult GetGearValidateDelegate(string gearId)
         {
-            return _gearValidateItems[gearId];
+            return gearId != null && _gearValidateItems.TryGetValue(gearId, out var res) ? res : null;
         }
         
         

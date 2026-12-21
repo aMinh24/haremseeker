@@ -336,7 +336,7 @@ public class LevelUp : MonoBehaviour
     private void RenderMaterialList()
     {
         var resourceList = Common.gameConfig.GameStorage.Resources;
-        var requiredMaterialList = CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star);
+        var requiredMaterialList = CardDesk.Instance != null ? CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star) : new List<ProductInputResource>();
 
         if (requirementResourceList.Count > 0)
         {
@@ -469,7 +469,7 @@ public class LevelUp : MonoBehaviour
             // Fx
             LevelUpFx.SetActive(false);
             LevelUpFx.SetActive(true);
-            SoundManager.Instance.PlaySfx(SfxClips.ClickMain);
+            SoundManager.Instance?.PlaySfx(SfxClips.ClickMain);
             
             LevelUpButton.gameObject.SetActive(false);
 
@@ -481,25 +481,33 @@ public class LevelUp : MonoBehaviour
         {
             Logger.Exception(e);
 
-            ModalController.Instance.ShowAlert("Error", "Server error! Please try again.");
+            ModalController.Instance?.ShowAlert("Error", "Server error! Please try again.");
         }
     }
 
     private void ReloadInfo()
     {
         _isAnimating = true;
-        var newUnitConfig = Common.gameConfig.AccountUnits.Find(unit => unit.unitInfo.id == unitConfig.unitInfo.id);
+        var newUnitConfig = Common.gameConfig?.AccountUnits?.Find(unit => unit.unitInfo.id == unitConfig.unitInfo.id);
+        if (newUnitConfig == null)
+        {
+            _isAnimating = false;
+            return;
+        }
 
         // refresh level up 
         unitConfig = newUnitConfig;
 
         // refresh main UI
-        var updatedSlot = CardDesk.Instance.heroSlotGroups.heroSlots.Find(slot => slot.unitConfig.unitInfo.id == unitConfig.unitInfo.id);
-        updatedSlot.unitConfig = newUnitConfig;
+        if (CardDesk.Instance?.heroSlotGroups != null)
+        {
+            var updatedSlot = CardDesk.Instance.heroSlotGroups.heroSlots?.Find(slot => slot.unitConfig.unitInfo.id == unitConfig.unitInfo.id);
+            if (updatedSlot != null) updatedSlot.unitConfig = newUnitConfig;
 
-        // refresh Card desk
-        var heroDesk = CardDesk.Instance.heroSlotGroups.heroDeskObj.GetComponent<HeroDesk>();
-        heroDesk.unitConfig = newUnitConfig;
+            // refresh Card desk
+            var heroDesk = CardDesk.Instance.heroSlotGroups.heroDeskObj != null ? CardDesk.Instance.heroSlotGroups.heroDeskObj.GetComponent<HeroDesk>() : null;
+            if (heroDesk != null) heroDesk.unitConfig = newUnitConfig;
+        }
 
         LevelUpButton.gameObject.SetActive(IsNotLastLevel());
 

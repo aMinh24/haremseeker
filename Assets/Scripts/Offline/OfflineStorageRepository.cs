@@ -308,7 +308,7 @@ namespace HaremSeeker.Offline
                 EnsureFile(ActionHistoryFile, () => "{}");
                 EnsureFile(CampaignDataFile, () => JsonConvert.SerializeObject(new { stages = new object() }, Formatting.Indented));
                 EnsureFile(RoguelikeStateFile, () => JsonConvert.SerializeObject(new { currentId = "", maps = new object() }, Formatting.Indented));
-                EnsureFile(TowerStateFile, () => JsonConvert.SerializeObject(new { ownerMetadata = "{}", entries = Array.Empty<object>() }, Formatting.Indented));
+                EnsureFile(TowerStateFile, () => JsonConvert.SerializeObject(new { ownerMetadata = BuildDefaultOwnerTowerMetadata(), entries = BuildSeededTowerEntries() }, Formatting.Indented));
                 EnsureFile(WaveStateFile, () => JsonConvert.SerializeObject(new
                 {
                     waveDefenseTickets = 3,
@@ -421,6 +421,7 @@ namespace HaremSeeker.Offline
             AddStarterResource(state, "res-r23", "R-23", "Talisman Blueprint", "resource", 20, now);
             AddStarterResource(state, "res-r29", "R-29", "Hero Egg", "resource", 10, now);
             AddStarterResource(state, "res-r31", "R-31", "Rune Ticket", "resource", 20, now);
+            AddStarterResource(state, "res-r33", "R-33", "WaveDefenseTicket", "resource", 3, now);
 
             // Starter frames & production items for ArtworkConstruction / ProductionBuilding
             AddStarterResource(state, "res-r16", "R-16", "Fire Frame", "resource", 2, now);
@@ -459,7 +460,7 @@ namespace HaremSeeker.Offline
             AddStarterBuilding(state, "bld-003", "BD-03", "Wealth Flow", "0,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-04", 1000));
             AddStarterBuilding(state, "bld-004", "BD-05", "Stone Mine", "2,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-06", 1000));
             AddStarterBuilding(state, "bld-005", "BD-06", "Lumber Mill", "-4,-1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-03", 1000));
-            AddStarterBuilding(state, "bld-006", "BD-08", "Sacrificial Altar", "-2,-1", now, new List<string> { "produce", "feature" }, BuildSimpleRecipeProperties("R-29", 4, "R-01", 50));
+            AddStarterBuilding(state, "bld-006", "BD-08", "Sacrificial Altar", "-2,-1", now, new List<string> { "produce", "feature" }, BuildSacrificialAltarProperties());
             AddStarterBuilding(state, "bld-007", "BD-10", "Steel Manufacture", "0,-1", now, new List<string> { "produce", "feature" }, BuildSimpleRecipeProperties("R-11", 99, "R-05", 10, "R-01", 10));
             AddStarterBuilding(state, "bld-008", "BD-11", "Artwork Construction", "2,-1", now, new List<string> { "feature" }, BuildArtworkConstructionProperties());
             // Unplaced duplicates ready for BuildingSelectModal placement & BuildingMergeSection merging
@@ -470,7 +471,56 @@ namespace HaremSeeker.Offline
             state.GearLevels.Add(new RpcGearLevel { Id = "unit-001", GearId = "E-01", Level = 1, UpgradeTime = now });
             state.GearLevels.Add(new RpcGearLevel { Id = "unit-002", GearId = "E-02", Level = 1, UpgradeTime = now });
 
+            // Seed offline Tower Climb ladder (ranks 1..4 bots + owner rank 5)
+            state.TowerOwnerMetadata = BuildDefaultOwnerTowerMetadata();
+            state.TowerEntries = BuildSeededTowerEntries();
+
             return state;
+        }
+
+        private static string BuildDefaultOwnerTowerMetadata()
+        {
+            return JsonConvert.SerializeObject(new
+            {
+                id = OfflineAuthProvider.DefaultUserId,
+                name = OfflineAuthProvider.DefaultDisplayName,
+                avatarGame = OfflineAuthProvider.DefaultAvatarUrl,
+                power = 1200,
+                rank = 5,
+                unitIds = new[] { "unit-001", "unit-002", "unit-003" },
+                unitResourceIds = new[] { "U-01", "U-02", "U-03" }
+            });
+        }
+
+        private static List<RpcTowerClimb> BuildSeededTowerEntries()
+        {
+            var entries = new List<RpcTowerClimb>();
+            foreach (var bot in OfflineAuthProvider.SeededTowerBots)
+            {
+                var meta = JsonConvert.SerializeObject(new
+                {
+                    id = bot.UserId,
+                    name = bot.DisplayName,
+                    avatarGame = bot.AvatarUrl,
+                    power = bot.Power,
+                    rank = bot.Rank,
+                    unitIds = bot.UnitInstanceIds,
+                    unitResourceIds = bot.UnitResourceIds
+                });
+                entries.Add(new RpcTowerClimb
+                {
+                    UserId = bot.UserId,
+                    Rank = bot.Rank,
+                    Metadata = meta
+                });
+            }
+            entries.Add(new RpcTowerClimb
+            {
+                UserId = OfflineAuthProvider.DefaultUserId,
+                Rank = 5,
+                Metadata = BuildDefaultOwnerTowerMetadata()
+            });
+            return entries;
         }
 
         private static RpcCastle CreateDefaultCastleFromJson()
@@ -647,6 +697,70 @@ namespace HaremSeeker.Offline
             return props.ToString(Formatting.None);
         }
 
+        internal static string BuildSacrificialAltarProperties()
+        {
+            var recipes = new JObject();
+            var eggIds = new[] { "R-29", "R-35", "R-36", "R-37", "R-38" };
+            foreach (var eggId in eggIds)
+            {
+                recipes[eggId] = new JObject
+                {
+                    ["output"] = new JArray { eggId },
+                    ["max_capacity"] = 4,
+                    ["input"] = new JObject
+                    {
+                        ["default"] = new JObject
+                        {
+                            ["duration"] = "300*second",
+                            ["resources"] = new JArray
+                            {
+                                new JObject { ["id"] = "R-01", ["quantity"] = 50 }
+                            },
+                            ["max_capacity"] = 4,
+                            ["success_rate"] = 100
+                        }
+                    }
+                };
+            }
+
+            var unitEggMap = new[]
+            {
+                ("UNIT-0", "R-29"),
+                ("UNIT-1", "R-36"),
+                ("UNIT-2", "R-37"),
+                ("UNIT-3", "R-35"),
+                ("UNIT-4", "R-38")
+            };
+            foreach (var pair in unitEggMap)
+            {
+                recipes[pair.Item1] = new JObject
+                {
+                    ["output"] = new JArray { pair.Item1 },
+                    ["max_capacity"] = 4,
+                    ["input"] = new JObject
+                    {
+                        ["default"] = new JObject
+                        {
+                            ["duration"] = "300*second",
+                            ["resources"] = new JArray
+                            {
+                                new JObject { ["id"] = pair.Item2, ["quantity"] = 1 },
+                                new JObject { ["id"] = "R-01", ["quantity"] = 100 }
+                            },
+                            ["max_capacity"] = 4,
+                            ["success_rate"] = 100
+                        }
+                    }
+                };
+            }
+
+            return new JObject
+            {
+                ["max_capacity"] = 4,
+                ["product_recipes"] = recipes
+            }.ToString(Formatting.None);
+        }
+
         internal static string BuildArtworkConstructionProperties()
         {
             var gachaRecipes = new JObject();
@@ -746,6 +860,31 @@ namespace HaremSeeker.Offline
                 {
                     r.PendingResources[pk] = ClampNonNegative(r.PendingResources[pk]);
                 }
+
+                if (string.Equals(r.ResourceId, "BD-08", StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrEmpty(r.Properties) || !r.Properties.Contains("\"UNIT-0\"")))
+                {
+                    r.Properties = BuildSacrificialAltarProperties();
+                }
+            }
+
+            // Ensure R-33 (WaveDefenseTicket) exists when upgrading older saves
+            if (!state.Resources.Exists(r => r != null && string.Equals(r.ResourceId, "R-33", StringComparison.OrdinalIgnoreCase)))
+            {
+                var now = DateTime.UtcNow.ToString("O");
+                AddStarterResource(state, "res-r33", "R-33", "WaveDefenseTicket", "resource", Math.Max(0, state.WaveDefenseTickets), now);
+            }
+
+            // Ensure offline Tower Climb bots exist when upgrading older saves
+            if (state.TowerEntries.Count == 0)
+            {
+                var preservedOwnerMeta = !string.IsNullOrEmpty(state.TowerOwnerMetadata) && state.TowerOwnerMetadata != "{}"
+                    ? state.TowerOwnerMetadata
+                    : BuildDefaultOwnerTowerMetadata();
+                state.TowerOwnerMetadata = preservedOwnerMeta;
+                state.TowerEntries = BuildSeededTowerEntries();
+                var ownerEntry = state.TowerEntries.Find(e => string.Equals(e.UserId, OfflineAuthProvider.DefaultUserId, StringComparison.OrdinalIgnoreCase));
+                if (ownerEntry != null) ownerEntry.Metadata = preservedOwnerMeta;
             }
         }
 

@@ -124,12 +124,15 @@ public class EggProducingSection : MonoBehaviour
 
     private void RenderEggRecipes()
     {
+        if (BuildingData == null || string.IsNullOrEmpty(BuildingData.Properties)) return;
         var buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
+        if (buildingProps?.productRecipe == null) return;
         
         recipeList = new List<BuildingProduct>();
         
         foreach (var key in buildingProps.productRecipe.Keys)
         {
+            if (HachingEggController.IsUnitEgg(key)) continue;
             var product = BuildingProduct.FromProductRecipe(key, buildingProps.productRecipe[key]);
             if (product == null) continue;
             recipeList.Add(product);
@@ -144,7 +147,7 @@ public class EggProducingSection : MonoBehaviour
             {
                 existed.Render(
                     element,
-                    Common.GetResourceName(item.id),
+                    Common.GetResourceName(item.id) ?? item.name,
                     item.productionTime,
                     GetDictFromResourceInputList(item.resources),
                     item,
@@ -157,7 +160,7 @@ public class EggProducingSection : MonoBehaviour
                 recipeCard.gameObject.SetActive(true);
                 recipeCard.Render(
                     element,
-                    Common.GetResourceName(item.id),
+                    Common.GetResourceName(item.id) ?? item.name,
                     item.productionTime,
                     GetDictFromResourceInputList(item.resources),
                     item,
@@ -168,6 +171,11 @@ public class EggProducingSection : MonoBehaviour
                 recipeCardList.Add(recipeCard);
             }
         });
+
+        if (recipeListTF is RectTransform recipeRect)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(recipeRect);
+        }
     }
     
     private void RenderProducingEggs()
@@ -179,46 +187,56 @@ public class EggProducingSection : MonoBehaviour
         // Logger.Info("Get busy slot");
         var producingEggs = new List<BuildingProductProgress>();
 
+        if (BuildingData == null) return;
         // Get current producing eggs
-        foreach (var key in BuildingData.Resources.Keys)
+        if (BuildingData.Resources != null)
         {
-            var resourceKeyData = BuildingResourceKeyData.FromString(key);
-            if (!HachingEggController.IsEgg(resourceKeyData.resourceId)) continue;
-
-            var progressingResourceData = BuildingData.Resources[key];
-            var product = new BuildingProductProgress
+            foreach (var key in BuildingData.Resources.Keys)
             {
-                taskResourceId = resourceKeyData.resourceId,
-                endTime = DateTime.Parse(progressingResourceData.EndTime),
-                startTime = DateTime.Parse(progressingResourceData.StartTime),
-                slotPosition = progressingResourceData.Position
-            };
-            producingEggs.Add(product);
+                var resourceKeyData = BuildingResourceKeyData.FromString(key);
+                if (resourceKeyData == null || !HachingEggController.IsEgg(resourceKeyData.resourceId)) continue;
+
+                var progressingResourceData = BuildingData.Resources[key];
+                var product = new BuildingProductProgress
+                {
+                    taskResourceId = resourceKeyData.resourceId,
+                    endTime = DateTime.Parse(progressingResourceData.EndTime),
+                    startTime = DateTime.Parse(progressingResourceData.StartTime),
+                    slotPosition = progressingResourceData.Position
+                };
+                producingEggs.Add(product);
+            }
         }
 
         // Get finished production eggs
         // Logger.Info("Get finished slot");
-        foreach (var key in BuildingData.PendingResources.Keys)
+        if (BuildingData.PendingResources != null)
         {
-            var resourceKeyData = BuildingResourceKeyData.FromString(key);
-            if (!HachingEggController.IsEgg(resourceKeyData.resourceId)) continue;
+            foreach (var key in BuildingData.PendingResources.Keys)
+            {
+                var resourceKeyData = BuildingResourceKeyData.FromString(key);
+                if (resourceKeyData == null || !HachingEggController.IsEgg(resourceKeyData.resourceId)) continue;
 
-            var product = producingEggs.FirstOrDefault(x => x.slotPosition == resourceKeyData.position);
-            if (product is null) continue;
-            product.acquiredResourceId = resourceKeyData.resourceId;
-            product.acquiredResourceQuantity = BuildingData.PendingResources[key];
+                var product = producingEggs.FirstOrDefault(x => x.slotPosition == resourceKeyData.position);
+                if (product is null) continue;
+                product.acquiredResourceId = resourceKeyData.resourceId;
+                product.acquiredResourceQuantity = BuildingData.PendingResources[key];
+            }
         }
 
-        foreach (var key in BuildingData.PendingFailResources.Keys)
+        if (BuildingData.PendingFailResources != null)
         {
-            var resourceKeyData = BuildingResourceKeyData.FromString(key);
-            if (!HachingEggController.IsEgg(resourceKeyData.resourceId)) continue;
+            foreach (var key in BuildingData.PendingFailResources.Keys)
+            {
+                var resourceKeyData = BuildingResourceKeyData.FromString(key);
+                if (resourceKeyData == null || !HachingEggController.IsEgg(resourceKeyData.resourceId)) continue;
 
-            var product = producingEggs.FirstOrDefault(x => x.slotPosition == resourceKeyData.position);
-            if (product is null) continue;
-            product.acquiredResourceId = resourceKeyData.resourceId;
-            product.acquiredResourceQuantity = BuildingData.PendingFailResources[key];
-            product.isFailProduce = true;
+                var product = producingEggs.FirstOrDefault(x => x.slotPosition == resourceKeyData.position);
+                if (product is null) continue;
+                product.acquiredResourceId = resourceKeyData.resourceId;
+                product.acquiredResourceQuantity = BuildingData.PendingFailResources[key];
+                product.isFailProduce = true;
+            }
         }
 
 
@@ -322,12 +340,14 @@ public class EggProducingSection : MonoBehaviour
             }
 
             // print($"productProgress.taskResourceId: {productProgress.taskResourceId}");
-            var resource = Common.gameConfig.ServerResources.FirstOrDefault(r => r.Id == productProgress.taskResourceId);
+            var resource = Common.gameConfig.ServerResources.FirstOrDefault(r => r.Id == productProgress.taskResourceId || r.ResourceId == productProgress.taskResourceId);
+            if (resource == null) continue;
 
-            slot.Id = resource.Id;
-            var element = HachingEggController.GetElementTypeByEggId(resource.Id);
+            slot.Id = resource.ResourceId ?? resource.Id;
+            var element = HachingEggController.GetElementTypeByEggId(slot.Id);
             
-            slot.SetEgg(EggSpineList.ElementAt((int)element),element);
+            var elementIdx = Mathf.Clamp((int)element, 0, Math.Max(0, EggSpineList.Count - 1));
+            if (EggSpineList.Count > 0) slot.SetEgg(EggSpineList[elementIdx], element);
         }
     }
 
@@ -466,41 +486,47 @@ public class EggProducingSection : MonoBehaviour
         var currentEggState = CurrentEgg.State;
 
 
-        CurrentEgg.buttonAdd.gameObject.SetActive(false);
-        producingProgress.gameObject.SetActive(false);
-        skipBtn.gameObject.SetActive(false);
-        requiredResourceList.gameObject.SetActive(false);
+        if (CurrentEgg.buttonAdd != null) CurrentEgg.buttonAdd.gameObject.SetActive(false);
+        if (producingProgress != null) producingProgress.gameObject.SetActive(false);
+        if (skipBtn != null) skipBtn.gameObject.SetActive(false);
+        if (requiredResourceList != null) requiredResourceList.gameObject.SetActive(false);
 
-        productBtn.gameObject.SetActive(false);
-        claimBtn.gameObject.SetActive(false);
+        if (productBtn != null) productBtn.gameObject.SetActive(false);
+        if (claimBtn != null) claimBtn.gameObject.SetActive(false);
 
         switch (currentEggState)
         {
             case EggProductState.Progressing:
                 {
-                    producingProgress.gameObject.SetActive(true);
-                    skipBtn.gameObject.SetActive(true);
-                    producingProgress.onComplete = () =>
+                    if (producingProgress != null)
                     {
-                        CurrentEgg.State = EggProductState.Claimable;
-                        ValidateProductAt();
-                    };
+                        producingProgress.gameObject.SetActive(true);
+                        producingProgress.onComplete = () =>
+                        {
+                            CurrentEgg.State = EggProductState.Claimable;
+                            ValidateProductAt();
+                        };
+                    }
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(true);
                     
-                    var currentProductionKey = BuildingData.Resources.Keys.ToList().Find((rsKey) => rsKey.Contains($"{CurrentEgg.Id}.{CurrentEgg.ProductProgress.slotPosition}"));
-                    producingProgress.productTaskData = BuildingData.Resources[currentProductionKey];
+                    var currentProductionKey = BuildingData?.Resources?.Keys.ToList().Find((rsKey) => rsKey.Contains($"{CurrentEgg.Id}.{CurrentEgg.ProductProgress.slotPosition}"));
+                    if (producingProgress != null && !string.IsNullOrEmpty(currentProductionKey))
+                    {
+                        producingProgress.productTaskData = BuildingData.Resources[currentProductionKey];
+                    }
                     return;
                 }
             case EggProductState.Init:
                 {
-                    requiredResourceList.gameObject.SetActive(true);
-                    productBtn.gameObject.SetActive(true);
-                    skipBtn.gameObject.SetActive(false);
+                    if (requiredResourceList != null) requiredResourceList.gameObject.SetActive(true);
+                    if (productBtn != null) productBtn.gameObject.SetActive(true);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(false);
                     return;
                 }
             case EggProductState.Fail:
                 {
-                    claimBtn.gameObject.SetActive(true);
-                    skipBtn.gameObject.SetActive(false);
+                    if (claimBtn != null) claimBtn.gameObject.SetActive(true);
+                    if (skipBtn != null) skipBtn.gameObject.SetActive(false);
                     return;
                 }
             case EggProductState.Claimable:
@@ -511,7 +537,7 @@ public class EggProducingSection : MonoBehaviour
             default:
                 {
                     CurrentEgg.SetEgg(false);
-                    CurrentEgg.buttonAdd.gameObject.SetActive(true);
+                    if (CurrentEgg.buttonAdd != null) CurrentEgg.buttonAdd.gameObject.SetActive(true);
                     break;
                 }
         }
@@ -522,13 +548,15 @@ public class EggProducingSection : MonoBehaviour
         var needRefresh = false;
         var eggProductIdTemplate = "R-";
         
+        if (BuildingData?.Resources == null) return;
         foreach (var resourceTask in BuildingData.Resources)
         {
             if (resourceTask.Key.Contains(eggProductIdTemplate))
             {
-                if (DateTime.Now.Subtract(DateTime.Parse(resourceTask.Value.EndTime)).TotalSeconds > 0)
+                if (DateTime.TryParse(resourceTask.Value.EndTime, out var endTime) && DateTime.Now.Subtract(endTime).TotalSeconds > 0)
                 {
                     var resourceKeyData = BuildingResourceKeyData.FromString(resourceTask.Key);
+                    if (resourceKeyData == null) continue;
                     Logger.Info("Stop egg debug " + JsonConvert.SerializeObject(resourceKeyData));
 
                     await ServerController.Instance.Rpc.StopProduceToMap(
@@ -739,12 +767,17 @@ public class EggProducingSection : MonoBehaviour
 
     private void LoadModals()
     {
-        Common.LoadObject(SkipProgressPopupReference,(modal) => _skipProgressPopupPrefab = modal);
+        if (SkipProgressPopupReference != null && SkipProgressPopupReference.RuntimeKeyIsValid())
+        {
+            Common.LoadObject(SkipProgressPopupReference,(modal) => _skipProgressPopupPrefab = modal);
+        }
     }
     private void ReleaseModals()
     {
-        Common.ReleaseObject(SkipProgressPopupReference);
-        
+        if (SkipProgressPopupReference != null && SkipProgressPopupReference.RuntimeKeyIsValid())
+        {
+            Common.ReleaseObject(SkipProgressPopupReference);
+        }
     }
     #endregion
     [Button]

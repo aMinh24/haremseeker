@@ -74,7 +74,10 @@ public class HeroSlotGroups : MonoBehaviour
                 _index = value;
             }
             SelectUnitByIndex();
-            scrollRect.FocusOnItem(selectedSlot.GetComponent<RectTransform>());
+            if (selectedSlot != null && scrollRect != null)
+            {
+                scrollRect.FocusOnItem(selectedSlot.GetComponent<RectTransform>());
+            }
         }
     }
     // -1 = left edge
@@ -291,7 +294,9 @@ public class HeroSlotGroups : MonoBehaviour
     {
         print($"SelectUnitByIndex {index} {heroSlots.Count}");
 
+        if (heroSlots == null || heroSlots.Count == 0) return;
         if (index != -1) _index = index;
+        _index = Mathf.Clamp(_index, 0, heroSlots.Count - 1);
         // Logger.Info(
         //     "SelectUnitByIndex",
         //     $"{index} | {heroSlots.Count}"
@@ -333,7 +338,7 @@ public class HeroSlotGroups : MonoBehaviour
     private IEnumerator IE_DisplayUnitDetail(GameObject heroDeskObj, HeroSlotItem item)
     {
 
-        if (!CardDesk.Instance.ShouldAnimated())
+        if (CardDesk.Instance != null && !CardDesk.Instance.ShouldAnimated())
         {
             HeroDeskDisplayRenderer(item);
             Destroy(heroDeskObj);
@@ -421,8 +426,8 @@ public class HeroSlotGroups : MonoBehaviour
 
         if (reEnableLastSelected)
         {
-            if (selectedSlot == null) CurrentItemIndex = 0;
-            selectedSlot.showBg = selectedSlot.showUnitCircle = true;
+            if (selectedSlot == null && heroSlots.Count > 0) CurrentItemIndex = 0;
+            if (selectedSlot != null) selectedSlot.showBg = selectedSlot.showUnitCircle = true;
         }
     }
     private void onCardRemoved(HeroSlotItem slotItem)

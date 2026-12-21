@@ -43,8 +43,8 @@ public CanvasGroup cvDebug;
 
     private void OnToggleValueChanged(bool isOn)
     {
-        if (draggableGroups.draggingCard != null) return;
-        SoundManager.Instance.PlaySfx(SfxClips.Click);
+        if (draggableGroups != null && draggableGroups.draggingCard != null) return;
+        SoundManager.Instance?.PlaySfx(SfxClips.Click);
         if (isOn)
         {
             Debug.Log("Toggle is ON");

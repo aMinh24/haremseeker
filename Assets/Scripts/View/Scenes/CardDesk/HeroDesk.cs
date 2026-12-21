@@ -118,31 +118,39 @@ public class HeroDesk : MonoBehaviour
 
     private void RenderDPRatio()
     {
-        if (unitConfig.resource.Star > Common.gameConfig.GameStorage.unitLevelUpgradeResourceConfig.unitLevelUpgradeResource.ToList().Count)
+        var configs = Common.gameConfig?.GameStorage?.unitLevelUpgradeResourceConfig?.unitLevelUpgradeResource?.ToList();
+        if (configs == null || configs.Count == 0 || unitConfig.resource.Star > configs.Count)
         {
             levelUpBtnSubText.text = "Max";
             return;
         }
 
-        var requiredMaterialList = CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star);
+        var requiredMaterialList = CardDesk.Instance != null ? CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star) : new List<ProductInputResource>();
+        var dpReq = requiredMaterialList.Find(rs => rs.id == "DP");
+        if (dpReq == null)
+        {
+            levelUpBtnSubText.text = "Max";
+            return;
+        }
 
         var currentDp = unitConfig.resource.Dp;
-        var requiredDp = requiredMaterialList.Find(rs => rs.id == "DP").quantity;
+        var requiredDp = dpReq.quantity;
 
         levelUpBtnSubText.text = $"DP: {currentDp}/{requiredDp}";
     }
 
     private bool IsLastLevel()
     {
-        if (unitConfig.resource.Star > Common.gameConfig.GameStorage.unitLevelUpgradeResourceConfig.unitLevelUpgradeResource.ToList().Count) return true;
+        var configs = Common.gameConfig?.GameStorage?.unitLevelUpgradeResourceConfig?.unitLevelUpgradeResource?.ToList();
+        if (configs == null || configs.Count == 0 || unitConfig.resource.Star > configs.Count) return true;
 
-        var requiredMaterialList = CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star);
-        var requiredDp = requiredMaterialList.Find(rs => rs.id == "DP").quantity;
+        var requiredMaterialList = CardDesk.Instance != null ? CardDesk.Instance.GetRequiredMaterialList(unitConfig.resource.Star) : new List<ProductInputResource>();
+        var reqDpItem = requiredMaterialList.Find(rs => rs.id == "DP");
+        var lastMaterialList = CardDesk.Instance != null ? CardDesk.Instance.GetRequiredMaterialList(configs.Count) : new List<ProductInputResource>();
+        var lastDpItem = lastMaterialList.Find(material => material.id == "DP");
+        if (reqDpItem == null || lastDpItem == null) return true;
 
-        var lastMaterialList = CardDesk.Instance.GetRequiredMaterialList(Common.gameConfig.GameStorage.unitLevelUpgradeResourceConfig.unitLevelUpgradeResource.ToList().Count);
-        var lastDp = lastMaterialList.Find(material => material.id == "DP").quantity;
-
-        return requiredDp >= lastDp;
+        return reqDpItem.quantity >= lastDpItem.quantity;
     }
 
     private void Awake()
@@ -181,10 +189,14 @@ public class HeroDesk : MonoBehaviour
 
         print(liveStat.ToJson());
 
-        textAtk.text = RenderStatString(_unitConfig.unitInfo.atk, liveStat["atk"]);
-        textHp.text = RenderStatString(_unitConfig.unitInfo.hp, liveStat["hp"]);
-        textSpd.text = RenderStatString(_unitConfig.unitInfo.spd, liveStat["spd"]);
-        textEql.text = RenderStatString(_unitConfig.unitInfo.eql, liveStat["eql"]);
+        var atk = liveStat != null && liveStat.ContainsKey("atk") ? liveStat["atk"] : _unitConfig.unitInfo.atk;
+        var hp = liveStat != null && liveStat.ContainsKey("hp") ? liveStat["hp"] : _unitConfig.unitInfo.hp;
+        var spd = liveStat != null && liveStat.ContainsKey("spd") ? liveStat["spd"] : _unitConfig.unitInfo.spd;
+        var eql = liveStat != null && liveStat.ContainsKey("eql") ? liveStat["eql"] : _unitConfig.unitInfo.eql;
+        textAtk.text = RenderStatString(_unitConfig.unitInfo.atk, atk);
+        textHp.text = RenderStatString(_unitConfig.unitInfo.hp, hp);
+        textSpd.text = RenderStatString(_unitConfig.unitInfo.spd, spd);
+        textEql.text = RenderStatString(_unitConfig.unitInfo.eql, eql);
 
         textAttackMode.text = _unitConfig.unitInfo.action switch
         {
@@ -265,7 +277,7 @@ public class HeroDesk : MonoBehaviour
 
         HeroDetailTabController.SelectTabByIndex();
 
-        if (!CardDesk.Instance.ShouldAnimated()) return;
+        if (CardDesk.Instance != null && !CardDesk.Instance.ShouldAnimated()) return;
 
         // RectTransform elementRT = imgElement.transform.GetComponent<RectTransform>();
         // elementRT.localScale = new Vector3(0f, 0f, 1f);
@@ -371,9 +383,8 @@ public class HeroDesk : MonoBehaviour
         var skills = new List<UnitSkill>();
         _unitConfig.unitInfo.skills.ForEach(id =>
         {
-            skills.Add(
-                Common.unitInfoData.unitSkills.First(x => x.id == id)
-            );
+            var found = Common.unitInfoData.unitSkills.FirstOrDefault(x => x.id == id);
+            if (found != null) skills.Add(found);
         });
 
         var orderedSkills = skills.OrderBy(item => item.slot).ToList();
@@ -381,6 +392,7 @@ public class HeroDesk : MonoBehaviour
         foreach (Transform skillTF in skillLists.transform)
         {
             var index = skillTF.GetSiblingIndex();
+            if (index >= orderedSkills.Count) continue;
             var skillComponent = skillTF.gameObject.GetComponent<HeroDeskSkillItem>();
             var skill = orderedSkills[index];
 
@@ -401,11 +413,14 @@ public class HeroDesk : MonoBehaviour
         foreach (Transform gearTf in itemLists.transform)
         {
             var index = gearTf.GetSiblingIndex();
+            if (_unitConfig?.unitInfo?.gears == null || index >= _unitConfig.unitInfo.gears.Count) continue;
             var gearItem = gearTf.gameObject.GetComponent<HeroDeskGearItem>();
+            if (gearItem == null) continue;
             gearItem.unitId = unitConfig.unitInfo.id;
             var gearId = _unitConfig.unitInfo.gears[index];
             var gearValidateItem = GameStorage.ValidateGearUpgrade(unitConfig, gearId);
-            gearValidateItems.Add(gearId, gearValidateItem);
+            if (gearValidateItem == null) continue;
+            gearValidateItems[gearId] = gearValidateItem;
 
             gearItem.imgUri = $"Gears/{gearId}.png";
             gearItem.gearId = gearId;
@@ -481,9 +496,9 @@ public class HeroDesk : MonoBehaviour
 
     public IEnumerator IE_ImageMotionBlur(Image img, bool isEnable = false, Material material = null)
     {
-        img.material = isEnable ? material : null;
+        if (img != null) img.material = isEnable ? material : null;
         // Debug.Log(motionBurMaterialLarge);
-        yield return new WaitForEndOfFrame();
+        yield return null;
     }
 
     public IEnumerator IE_ItemListsAnimDisplay(float delayStart, float delayDisplay, Vector3 doScale, bool isEnableBlur = false)
@@ -520,7 +535,7 @@ public class HeroDesk : MonoBehaviour
     public IEnumerator IE_UnitSkeletonAnimDisplay(float offsetPosX, bool isEnableBlur = false)
     {
         print("anim display!");
-        yield return new WaitForEndOfFrame();
+        yield return null;
         
         RectTransform rt = unitSkeletonTrans.GetComponent<RectTransform>();
         
@@ -598,7 +613,7 @@ public class HeroDesk : MonoBehaviour
                 RenderUnitLevel();
 
                 RenderDPRatio();
-                LevelUpNotificationIcon.SetActive(CardDesk.Instance.CanLevelUp(unitConfig));
+                LevelUpNotificationIcon.SetActive(CardDesk.Instance != null && CardDesk.Instance.CanLevelUp(unitConfig));
 
                 break;
             case 1:
@@ -649,7 +664,7 @@ public class HeroDesk : MonoBehaviour
         // Set Skill data
         heroSkillTooltip.Render(skill);
 
-        yield return new WaitForEndOfFrame();
+        yield return null;
         
         // Set Position
         Transform tooltipCanvasTrans = tooltipObj.transform.Find("Canvas");
@@ -665,8 +680,11 @@ public class HeroDesk : MonoBehaviour
 
         Vector3 offsetPos = new Vector3(posX, posY / 100f, rt.position.z);
         
-        GameObject.FindGameObjectWithTag("ModalCamera").TryGetComponent<Camera>(out var modalCamera);
-        Vector2 screenPoint = modalCamera.WorldToScreenPoint(offsetPos);
+        var modalCamGO = GameObject.FindGameObjectWithTag("ModalCamera");
+        Camera modalCamera = null;
+        if (modalCamGO != null) modalCamGO.TryGetComponent<Camera>(out modalCamera);
+        if (modalCamera == null) modalCamera = Camera.main;
+        Vector2 screenPoint = modalCamera != null ? modalCamera.WorldToScreenPoint(offsetPos) : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
         
         RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenPoint, null, out var canvasPos);
         RectTransformUtility.ScreenPointToLocalPointInRectangle(parentTrans.GetComponent<RectTransform>(), screenPoint, modalCamera, out var targetPos);

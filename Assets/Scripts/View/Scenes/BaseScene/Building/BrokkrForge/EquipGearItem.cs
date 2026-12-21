@@ -84,14 +84,28 @@ namespace Game.Modals.BrokkrForge
 
         public void Validate()
         {
-            var gearValidateItem = GetGearValidateDelegate(_gearId);
+            var gearValidateItem = GetGearValidateDelegate?.Invoke(_gearId);
+            if (gearValidateItem == null) return;
             
-            BadgeLevelIconSpriteRenderer.sprite = gearLevelSpriteList[gearValidateItem.level];
+            if (BadgeLevelIconSpriteRenderer != null && gearLevelSpriteList != null && gearLevelSpriteList.Count > 0)
+            {
+                if (gearValidateItem.isMaxLevel)
+                {
+                    BadgeLevelIconSpriteRenderer.sprite = gearLevelSpriteList[gearLevelSpriteList.Count - 1];
+                }
+                else
+                {
+                    var lvlIdx = (gearValidateItem.level >= 0 && gearValidateItem.level < gearLevelSpriteList.Count) ? gearValidateItem.level : 0;
+                    BadgeLevelIconSpriteRenderer.sprite = gearLevelSpriteList[lvlIdx];
+                }
+            }
 
-            iconBg.sprite = (gearValidateItem.level >= 0 && gearValidateItem.level <= gearFrameList.Count)
-                ? gearFrameList[gearValidateItem.level]
-                : gearFrameList[0];
-            if(gearValidateItem.isMaxLevel) BadgeLevelIconSpriteRenderer.sprite = gearLevelSpriteList[gearLevelSpriteList.Count-1];
+            if (iconBg != null && gearFrameList != null && gearFrameList.Count > 0)
+            {
+                iconBg.sprite = (gearValidateItem.level >= 0 && gearValidateItem.level < gearFrameList.Count)
+                    ? gearFrameList[gearValidateItem.level]
+                    : gearFrameList[0];
+            }
             IsUpgradable = gearValidateItem.canUpgrade;
         }
 
