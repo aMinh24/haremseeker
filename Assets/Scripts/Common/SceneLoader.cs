@@ -112,6 +112,7 @@ public class SceneLoader
                     _previousScene = _currentScene;
                 }
                 _currentScene = scene;
+                NotifyGameFlowTransition(scene);
             
                 onBeforeLoad?.Invoke(_currentScene.Value);
                 
@@ -230,5 +231,18 @@ public class SceneLoader
             onComplete?.Invoke();
         };
         return loadSceneOp;
+    }
+
+    private static void NotifyGameFlowTransition(GameScenes scene)
+    {
+        try
+        {
+            var sceneName = scene.ToString();
+            HaremSeeker.Core.State.GameStateManager.Instance?.Flow?.TransitionToScene(sceneName);
+        }
+        catch (Exception e)
+        {
+            Logger.Warning("SceneLoader", $"GameStateManager flow transition skipped for {scene}: {e.Message}");
+        }
     }
 }
