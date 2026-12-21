@@ -71,19 +71,31 @@ public class AutoUpdate
         switch (Application.platform)
         {
             case RuntimePlatform.IPhonePlayer:
-                Application.OpenURL(versionConfig.download.ios);
+                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                    versionConfig?.download?.ios ?? "AutoUpdate.DownloadNewVersion.ios",
+                    "External store URL disabled in offline mode");
+                Debug.Log("[AutoUpdate] Offline mode: skipped opening iOS update URL.");
                 break;
             case RuntimePlatform.Android:
-                Application.OpenURL(versionConfig.download.android);
+                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                    versionConfig?.download?.android ?? "AutoUpdate.DownloadNewVersion.android",
+                    "External store URL disabled in offline mode");
+                Debug.Log("[AutoUpdate] Offline mode: skipped opening Android update URL.");
                 break;
             case RuntimePlatform.WindowsPlayer:
             case RuntimePlatform.OSXPlayer:
-                Application.OpenURL(versionConfig.download.steam);
+                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                    versionConfig?.download?.steam ?? "AutoUpdate.DownloadNewVersion.steam",
+                    "External store URL disabled in offline mode");
+                Debug.Log("[AutoUpdate] Offline mode: skipped opening Steam update URL.");
                 break;
             case RuntimePlatform.OSXEditor:
             case RuntimePlatform.WindowsEditor:
             default:
-                Application.OpenURL(versionConfig.download.web);
+                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                    versionConfig?.download?.web ?? "AutoUpdate.DownloadNewVersion.web",
+                    "External update URL disabled in offline mode");
+                Debug.Log("[AutoUpdate] Offline mode: skipped opening web update URL.");
                 break;
         }
     }

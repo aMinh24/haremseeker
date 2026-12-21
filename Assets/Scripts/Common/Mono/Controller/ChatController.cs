@@ -1173,6 +1173,8 @@ public class ChatController : IReloadable<ChatController.ReloadableDataType>
     
     public IEnumerator AutoReload()
     {
+        if (OfflineNetworkGuard.Default != null || ServerController.Instance?.Socket == null || ServerController.Instance.Socket is OfflineSocket)
+            yield break;
         if (_lastReloadedAt == null) yield break;
         while (true)
         {

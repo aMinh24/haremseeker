@@ -11,7 +11,7 @@ using UnityEngine.Serialization;
 using TaskStatus = BaseTutorial.TaskStatus;
 
 [Serializable]
-public class GameStorage
+public partial class GameStorage
 {
 	[JsonIgnore] public Dictionary<string, RpcResource> Resources => getResourceByCategory(ResourceCategories.Resource);
 	[JsonIgnore] public Dictionary<string, RpcResource> Features => getResourceByCategory(ResourceCategories.Feature);
@@ -180,37 +180,12 @@ public class GameStorage
 	// Building Slot 
 	public Dictionary<string, DateTime> BuildingSlotUnlocked = new Dictionary<string, DateTime>(){};
 	
-	public bool RegisterUnlockedBuildingSlot(string slotId)
-	{
-		if (
-			Common.gameConfig.GameStorage.BuildingSlotUnlocked.ContainsKey(slotId)
-		)
-			return false;
-		
-		Common.gameConfig.GameStorage.BuildingSlotUnlocked.Add(slotId,DateTime.Now);
-
-		return true;
-	}
 	
 	// End Building Slot 
 	
 	// Start Hero Slot Order
 	public List<string> HeroSlotOrders = new List<string>() { };
 	
-	public void SetHeroOrder(string id, int order)
-	{
-		// Logger.Info("HeroSlotOrder", $"id {id} || order {order}");
-
-		if (order <= Common.gameConfig.GameStorage.HeroSlotOrders.Count - 1)
-		{
-			Common.gameConfig.GameStorage.HeroSlotOrders[order] = id;
-		}
-		else
-		{
-			Common.gameConfig.GameStorage.HeroSlotOrders.Add(id);
-		}
-		
-	}
 	// End Hero Slot Order
 	
 	public static string LanguageCode
@@ -303,227 +278,6 @@ public class GameStorage
 		return userProgressObject;
 	}
 	
-	private static Dictionary<string, RpcResource> getResourceByCategoryStatic (ResourceCategories category)
-	{
-		var gameResources = Common.gameConfig.GameStorage._gameResources;
-		
-		if (gameResources is null || !gameResources.ContainsKey(category)) return null;
-		
-		return gameResources[category];
-	}
-	private Dictionary<string, RpcResource> getResourceByCategory(ResourceCategories category)
-	{
-		if (_gameResources is null || !_gameResources.ContainsKey(category)) return null;
-		return _gameResources[category];
-	}
-
-	public static async Task<bool> ReloadResourceItemById(ResourceCategories category, string userResourceId)
-	{
-		try
-		{
-			var rs = await ServerController.Instance.Rpc.ListResourceOnMap(Common.gameConfig.Session,
-				new List<string>() { userResourceId });
-
-			var rpcResources = rs.ToList();
-			
-			if (rpcResources.Any())
-			{
-				SetResourceItemByCategory(category,rpcResources.FirstOrDefault());
-				return true;
-			}
-		}
-		catch (Exception e)
-		{
-			Logger.Exception(e);
-		}
-		
-		return false;
-	}
-
-	private static void SetResourceItemByCategory(ResourceCategories category, RpcResource resource)
-	{
-		if (resource == null) return;
-		
-		var resourceDict = getResourceByCategoryStatic(category);
-		
-		if (resourceDict.ContainsKey(resource?.Id))
-		{
-			resourceDict[resource.Id] = resource;
-		}
-			
-		Common.gameConfig.GameStorage._gameResources[category] = resourceDict;
-		
-		var refreshDelegates =  Common.gameConfig.GameStorage._refreshDelegates;
-		foreach (var item in refreshDelegates)
-		{
-			Common.print("refreshDelegates: "+ item);
-			item.Invoke(new List<ResourceCategories>(){category});
-		}
-	}
-
-	public static async Task<Dictionary<string, RpcResource>> GetResourceByCategory(ResourceCategories category)
-	{
-		var gameStorage = Common.gameConfig.GameStorage;
-		var _gameResources = gameStorage._gameResources;
-
-		if (_gameResources.ContainsKey(category)) return _gameResources[category];
-
-		if (!await ReloadResourceByCategory(category)) return null;
-		return _gameResources.ContainsKey(category) ? _gameResources[category] : null;
-	}
-
-	public static async Task<bool> ReloadResourceByCategory(ResourceCategories category)
-	{
-		switch (category)
-		{
-			case ResourceCategories.InitGame:
-				return await ReloadResourceByCategories(new List<ResourceCategories>()
-				{
-					ResourceCategories.Building,
-					ResourceCategories.BuildingOnMap,
-					ResourceCategories.Resource,
-					ResourceCategories.Feature,
-					ResourceCategories.Map_Slot,
-					ResourceCategories.Unit,
-					ResourceCategories.Blueprint,
-					ResourceCategories.GearLevel,
-					ResourceCategories.Gear,
-					ResourceCategories.Card,
-				});
-			case ResourceCategories.BaseScene:
-				await Task.WhenAll(new List<Task>()
-				{
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.MainHall
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.BuildingOnMap
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.Resource
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.BattlePassInfo
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.Quest
-					})
-				});
-				
-				return true;
-			
-				// return await ReloadResourceByCategories(new List<ResourceCategories>()
-				// {
-				// 	ResourceCategories.MainHall,
-				// 	ResourceCategories.BuildingOnMap,
-				// 	ResourceCategories.Resource,
-				// 	ResourceCategories.BattlePassInfo,
-				// 	ResourceCategories.Quest
-				// });
-			case ResourceCategories.MainHall:
-				return await ReloadResourceByCategories(new List<ResourceCategories>()
-				{
-					ResourceCategories.MainHall,
-					ResourceCategories.BuildingOnMap
-				});
-			case ResourceCategories.Xp:
-				
-				 await GQLController.Instance.ReloadOwner();
-				 return await ReloadResourceByCategories(new List<ResourceCategories>()
-				 {
-					 ResourceCategories.Xp,
-				 });
-			case ResourceCategories.UserInfo:
-				return await ReloadResourceByCategories(new List<ResourceCategories>()
-				{
-					ResourceCategories.UserInfo,
-				});
-			
-
-		}
-
-		return await ReloadResourceByCategories(new List<ResourceCategories>() { category });
-	}
-
-	public static async Task<bool> ReloadResourceByCategories(List<ResourceCategories> categories)
-	{
-		var gameStorage = Common.gameConfig.GameStorage;
-		var _gameResources = gameStorage._gameResources;
-		var refreshDelegates = gameStorage._refreshDelegates;
-		try
-		{
-			foreach (var oneCategory in categories)
-			{
-				switch (oneCategory)
-				{
-					case ResourceCategories.MainHall:
-						await GetMyMainHal(true);
-						continue;
-					case ResourceCategories.GearLevel:
-					{
-						var rsGearLevels =
-							await ServerController.Instance.Rpc.ListGearLevel(Common.gameConfig.Session, "");
-						Common.gameConfig.GameStorage.GearLevels = rsGearLevels.ToList();
-						continue;
-					}
-					case ResourceCategories.Gear:
-					{
-						var rsGears =
-							await ServerController.Instance.Rpc.ListResourceShard(Common.gameConfig.Session, "gear");
-						Common.gameConfig.GameStorage.Gears = rsGears.ToList();
-						continue;
-					}
-					// case ResourceCategories.BattlePassTierReward:
-					// {
-					// 	var rsQuests =
-					// 		await GetQuestListByCategory(QuestCategories.battlepass_level.ToString());
-					// 	
-					// 	Common.gameConfig.GameStorage.BattlePassTierRewards = rsQuests;
-					// 	continue;
-					// }
-					case ResourceCategories.BattlePassInfo:
-					{
-						var rsBattlePass =
-							await ServerController.Instance.Rpc.GetBattlePasses(Common.gameConfig.Session);
-						
-						Common.gameConfig.GameStorage.BattlePassInfo = rsBattlePass?.ToList();
-						continue;
-					}
-					case ResourceCategories.Quest:
-					{
-						await ReloadQuests();
-						ReloadQuestNotify();
-
-						continue;
-					}
-				}
-
-				var rs = oneCategory == ResourceCategories.BuildingOnMap
-					? await ServerController.Instance.Rpc.ListResourceOnMap(Common.gameConfig.Session)
-					: await ServerController.Instance.Rpc.ListResource(Common.gameConfig.Session, oneCategory.ToString().ToLower());
-
-				var data = rs.ToDictionary(item => item.Id);
-					
-				_gameResources[oneCategory] = data;
-			}
-			Common.gameConfig.RefreshDataEvent(categories);
-			foreach (var item in refreshDelegates)
-			{
-				item.Invoke(categories);
-			}
-			return true;
-		}
-		catch (Exception e)
-		{
-			Logger.Exception(e);
-			return false;
-		}
-	}
 	
 	public static async Task<bool> ReloadQuests()
 	{
@@ -672,28 +426,6 @@ public class GameStorage
 		}
 		
 	}
-	public static async Task<RpcCastle> GetMyMainHal(bool refresh = false) {
-		if (Common.gameConfig.GameStorage.MainHall != null && !refresh) {
-			return Common.gameConfig.GameStorage.MainHall;
-		};
-		
-		try {
-			var rs = await ServerController.Instance.Rpc.GetCastle(
-				Common.gameConfig.Session
-			);
-			if (rs != null)
-			{
-				Common.gameConfig.GameStorage.MainHall = rs;
-			}
-
-			return Common.gameConfig.GameStorage.MainHall;
-		} catch (Exception e)
-		{
-			Logger.Exception(e);
-			Common.gameConfig.GameStorage.MainHall = null;
-			return null;
-		}
-	}
 	private static async void CheckNewData(StorageData data){
 			bool NeedSave = false;
 			if(!data.data.TryGetValue("currentIndexRewardArena", out JToken rewardArena)){
@@ -755,320 +487,6 @@ public class GameStorage
 		return true;
 	}
 
-	public static async Task<bool> ReimportCards()
-	{
-		Common.print("ReimportCards");
-		
-		if (Common.gameConfig.GameStorage.syncCardToServer)
-		{
-			return await ReimportCardFromServer();
-		}
-		
-		//remove all card from unit config
-		foreach (var item in Common.gameConfig.AccountUnits)
-		{
-			item.clearCards();
-		}
-		
-		//generate list unit with blank card list
-		var unitCards = new Dictionary<string, List<string>>();
-		foreach (var item in Common.gameConfig.GameStorage.Units.Values)
-		{
-			unitCards.Add(item.Id, new List<string>());
-		}
-
-		foreach (var card in Common.gameConfig.AccountCards)
-		{
-			var cardResource = card.resource;
-			var unitShardId = cardResource.ResourceId.Split("|")[0];
-			var terrainShardId = cardResource.ResourceId.Split("|")[1];
-
-			var cardUntInfo = Common.gameConfig.GameStorage.cards.FirstOrDefault(x => x.unitShardId == unitShardId && x.terrainShardId == terrainShardId);
-			
-			if(cardUntInfo is null) continue;
-			if (string.IsNullOrEmpty(cardUntInfo.unitId)) continue;
-			
-			var unit = Common.gameConfig.AccountUnits.FirstOrDefault(x => x.unitInfo.id == cardUntInfo.unitId);
-			if (unit is null) continue;
-
-			var listCard = unitCards[unit.resource.Id];
-			listCard.Add(card.resource.Id);
-			
-			card.addUnit(unit);
-		}
-
-		Common.print("ReimportCards from storage done");
-		
-		return await SyncCardToServer(unitCards);
-		
-		
-	}
-
-	public static async Task<bool> ReimportCardFromServer()
-	{
-		try
-		{
-			var unitResourceIds = Common.gameConfig.GameStorage.Units.Select(x => x.Value.Id);
-			var gameUnitCards = await ServerController.Instance.Rpc.ListResourceOnUnit( Common.gameConfig.Session, unitResourceIds.ToArray());
-		
-			//clear all account cards
-			Common.gameConfig.ResetAccountCard();
-
-			//remove all card from unit config
-			foreach (var item in Common.gameConfig.AccountUnits)
-			{
-				item.clearCards();
-			}
-
-			foreach (var unitUuid in gameUnitCards.Keys)
-			{
-				var unitInfo = Common.gameConfig.AccountUnits.FirstOrDefault(x => x.resource.Id == unitUuid);
-				if (unitInfo is null) continue;
-			
-				var currentCards = gameUnitCards[unitUuid];
-				foreach (var card in currentCards.Cards)
-				{
-					var cardInfo = Common.gameConfig.AccountCards.FirstOrDefault(x => x.resource.Id == card.Id);
-					cardInfo?.addUnit(unitInfo);
-				}
-			}
-
-			foreach (var item in Common.gameConfig.GameStorage._importCardDelegateDelegates)
-			{
-				Common.print("import card delegate: "+ item);
-				item.Invoke();
-			}
-			
-			Common.print("ReimportCards from server done");
-			return true;
-		}
-		catch (Exception e)
-		{
-			Console.WriteLine(e);
-			return false;
-		}
-	}
-
-	//dic key (unitUuid) value (list of CardUuid)
-	public static async Task<bool> SyncCardToServer(Dictionary<string, List<string>> unitCards)
-	{
-		try
-		{
-			Common.print($"SyncCardToServer {Common.objectToJson(unitCards)}");
-			
-			var unitResourceIds = Common.gameConfig.GameStorage.Units.Select(x => x.Value.Id);
-			var gameUnitCards = await ServerController.Instance.Rpc.ListResourceOnUnit( Common.gameConfig.Session, unitResourceIds.ToArray() );
-
-			var addCardList = new List<Dictionary<string, string>>();
-		
-			//remove cards first
-			foreach (var unitUuid in gameUnitCards.Keys)
-			{
-				var newCardIds = unitCards.TryGetValue(unitUuid, out var unitCard) ? unitCard : new List<string>();
-				var currentCards = gameUnitCards[unitUuid].Cards;
-				
-				Common.print($" unit {unitUuid}: {string.Join(",", currentCards.Select(x=>x.Id))}");
-
-				foreach (var card in currentCards)
-				{
-					if(newCardIds.Contains(card.Id)) continue;
-					if(!await ServerController.Instance.Rpc.DeleteResourceToUnit(Common.gameConfig.Session, unitUuid, card.Id)) return false;
-				}
-			
-				foreach (var newCardId in newCardIds)
-				{
-					if(currentCards.Count(x=>x.Id == newCardId) > 0 ) continue;
-					addCardList.Add(new Dictionary<string, string>(){ {unitUuid, newCardId} });
-				}
-				
-				Common.print($" new card list: {string.Join(",", addCardList)}");
-			}
-		
-			//add cards
-			foreach (var item in addCardList)
-			{
-				var unitUuid = item.Keys.First();
-				var newCardId = item.Values.First();
-				Common.print($" adding card {newCardId} > unit {unitUuid}");
-				if(!await ServerController.Instance.Rpc.AddResourceToUnit(Common.gameConfig.Session, unitUuid, newCardId)) return false;
-			}
-
-			if(!Common.gameConfig.GameStorage.syncCardToServer)
-			{
-				Common.gameConfig.GameStorage.syncCardToServer = true;
-				await GameStorage.Save();
-			}
-			
-			Common.print($"SyncCardToServer DONE");
-			return true;
-		}
-		catch (Exception e)
-		{
-			Console.WriteLine(e);
-			return false;
-		}
-		
-	}
-	
-	public List<UnitConfig> GetGameUnits() {
-		var list = new List<UnitConfig>();
-		if (Units is null) return list;
-			
-		foreach (var unitResource in Units.Values)
-		{
-			list.Add( new UnitConfig(unitResource, Common.unitInfoData.unitEnemyTroop.First(x=>x.id == unitResource.ResourceId) ));
-		}
-		return list;
-	}
-
-	/// <summary>
-	/// Get specific unit configs from list of resource id 
-	/// </summary>
-	/// <param name="userResourceIds">List of unit stored as user resource id</param>
-	/// <returns>List of corresponding unit configs</returns>
-	public static List<UnitConfig> GetGameUnits(List<string> userResourceIds)
-	{
-		try
-		{
-			return userResourceIds.FindAll(u => u != null).ConvertAll(
-				id => Common.gameConfig.AccountUnits.First(item => id == item.resource?.Id)
-			);
-		}
-		catch (Exception)
-		{
-			return new List<UnitConfig>();
-		}
-	}
-	public static List<string> GetSkullsUnit(List<string> unitID = null){
-	    try
-		{
-			if(unitID == null) unitID = Common.gameConfig.Arena.PlayerData.arenaUnitIds;
-			 List<string> skulls = new List<string>();
-			var units =  unitID.FindAll(u => u != null).ConvertAll(
-				id => Common.gameConfig.AccountUnits.First(item => id == item.unitInfo.id)
-			);
- 			for(int i = 0; i < units.Count; i++)
-              {
-                skulls.Add(units[i].cardLoaded + "/" + units[i].unitInfo.liveStat2(units[i].resource.Id)["eql"]);
-              }
-
-			return skulls;
-		}
-		catch (Exception)
-		{
-			return new List<string>();
-		}
-	}
-	
-	public List<CardConfig> GetGameCards()
-	{
-		var list = new List<CardConfig>();
-
-		if (CardRunes is null) return list;
-		foreach (var cardResource in CardRunes.Values)
-		{
-			list.Add(new CardConfig(cardResource, CardInfo.init($"{cardResource.Id}|{cardResource.ResourceId}")));
-		}
-		return list;
-	}
-
-	/// <summary>
-	/// R is talismain
-	/// BP is blueprint
-	/// </summary>
-	/// <param name="unit"></param>
-	/// <param name="gearId"></param>
-	/// <returns></returns>
-	public static GearUpgradeValidationResult ValidateGearUpgrade(UnitConfig unit, string gearId)
-    {
-        var gearResourceShard = Common.gameConfig.GameStorage.Gears.First(x => x.Id == gearId);
-        var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
-        gear.id = gearId;
-        if (gear.mainstat == "EQL") gear.mainstat = "RF";
-        var gearLevel = GetEquipmentLevel2(unit.resource.Id, gearId);
-        //var isMaxLevel = gearLevel >= gear.levels.Count;
-        var isMaxLevel = gearLevel >= gear.max_level;
-        
-        // var gearUpgrade = Common.GearUpgrades.FirstOrDefault(x => x.level == gearLevel+1);
-        var gearUpgradeInfo = Common.GetValueOrDefault(Common.gameConfig.ServerGearUpgradeInfo, gearLevel+1);
-        var blueprintKeys = new Dictionary<string, string>()
-        {
-            {"weapon", "R-20"}, {"armor", "R-21"}, {"ring", "R-22"}, {"talisman", "R-23"}
-        };
-        
-        /*Kiểm tra có bất kì universal blueprint nào ko <R-xx>
-         Nếu không thì dùng <BP-xx> để nâng cấp - hiển thị*/
-        var blueprintResourceId = blueprintKeys[gear.slot];
-        if (GetResourceQuantity(blueprintResourceId) <= 0)
-        {
-	        blueprintResourceId=$"BP{gear.id}";
-        }
-        
-        var gold = GetResourceQuantity("R-01");
-        var smithingIron = GetResourceQuantity("R-11");
-        var blueprint = Math.Max(GetResourceQuantity(blueprintResourceId), GetBlueprintQuantity($"BP|{gear.id}"));
-        if (gearUpgradeInfo == null)
-	        return new GearUpgradeValidationResult()
-	        {
-		        unitConfig = unit,
-		        gear = gear,
-		        gearUpgradeInfo = null,
-		        availableGold = gold,
-		        availableSmithinIron = smithingIron,
-		        availableBlueprint = blueprint,
-		        blueprintResourceId = blueprintResourceId,
-		        level = gearLevel,
-		        isMaxLevel = isMaxLevel,
-		        canUpgrade = false
-	        };
-        
-        var gearUpgrade = new GearUpgradeInfo()
-        {
-	        successRate = gearUpgradeInfo.Rate / 100f,
-	        gold = gearUpgradeInfo.Resources.FirstOrDefault(r => r.Id == "R-01")?.Quantity ?? 0,
-	        smithingIron = gearUpgradeInfo.Resources.FirstOrDefault(r =>r.Id == "R-11")?.Quantity ?? 0,
-	        blueprint = gearUpgradeInfo.Blueprint
-        };
-        var hasEnoughGold = gearUpgrade.gold < 1 || 
-                            (gold >= gearUpgrade.gold && gearUpgrade.gold > 0);
-        var hasEnoughtSmithingIron = gearUpgrade.smithingIron < 1 ||
-                                     (smithingIron >= gearUpgrade.smithingIron && gearUpgrade.smithingIron > 0);
-        var hasEnoughBlueprint = gearUpgrade.blueprint < 1 || 
-                                 (gearUpgrade.blueprint > 0 && blueprint >= gearUpgrade.blueprint);
-
-        return new GearUpgradeValidationResult()
-        {
-            unitConfig = unit, 
-            gear = gear,
-            gearUpgradeInfo = gearUpgrade,
-            availableGold = gold,
-            availableSmithinIron = smithingIron,
-            availableBlueprint = blueprint,
-            blueprintResourceId = blueprintResourceId,
-            level = gearLevel,
-            isMaxLevel = isMaxLevel, 
-            canUpgrade = !isMaxLevel &&
-                         hasEnoughBlueprint && 
-                         hasEnoughGold && 
-                         hasEnoughtSmithingIron
-        };
-    }
-	
-	
-	public static RewardType GetRewardTypeByResourceId(string resourceId) {
-		switch(resourceId) {
-			case "R-31":
-				return RewardType.Rune;
-			// case "R-29":
-			// 	return RewardType.Unit;
-			case "point":
-				return RewardType.TaskPoint;
-			case "xp":
-				return RewardType.XP;
-			default:
-				return RewardType.Resource;
-		}
-	}
 	public static string ToJson()
 	{
 		//store card/unit to storage
@@ -1092,201 +510,6 @@ public class GameStorage
 		Common.gameConfig.GameStorage = JsonConvert.DeserializeObject<GameStorage>(json);
 	}
 
-	public void EarnResource(string resourceId, int quantity = 0) {
-		
-		var resource = Common.gameConfig.GameStorage.Resources.Values.FirstOrDefault(x => x.ResourceId == resourceId);
-
-		if (resource is null) return;
-
-		resource.Count = resource.Count + quantity;
-
-		//TODO: use api earn resource instead
-
-	} 
-	public static int GetResourceQuantity(string resourceId) 
-	{
-		var resource = Common.gameConfig.GameStorage.Resources.Values.FirstOrDefault(x => x.ResourceId == resourceId);
-		return resource?.Count ?? 0;
-	}
-	
-	public static int GetBlueprintQuantity(string resourceId) 
-	{
-		var resource = Common.gameConfig.GameStorage.Blueprints.Values.FirstOrDefault(x => x.ResourceId == resourceId);
-		return resource?.Count ?? 0;
-	}
-	
-	public void UseResource(string resourceId, int quantity = 1) {
-		var resource = Common.gameConfig.GameStorage.Resources.Values.FirstOrDefault(x => x.ResourceId == resourceId);
-
-		if (resource is null) return;
-		resource.Count = resource.Count - quantity;
-	} 
-	public static bool CanUnlockCard() {
-		return Common.genCardList(Common.gameConfig.GameStorage.clientId,
-			excludedCardIds: Common.gameConfig.AccountCards.Select(x => x.cardInfo.id).ToList()).Count > 0;
-	}
-	public static string UnlockRandomCard() {
-		CardInfo card = null;
-		var cardList = Common.genCardList(Common.gameConfig.GameStorage.clientId,
-			excludedCardIds: Common.gameConfig.AccountCards.Select(x => x.cardInfo.id).ToList());
-		if(cardList.Count > 0)
-		{
-			card = cardList[Common.random.Next(cardList.Count)];
-			UnlockCard(card.id);
-		}
-		return card?.id;
-	}
-	public static string UnlockRandomUnit() {
-		// Prevent getting owned units
-		var excludedUnitIds = unlockableGameUnits.Where(
-			id => !Common.gameConfig.GameStorage.GameUnits.Contains(id)).ToList();
-
-		var realUnlockableUnitId = Common.GetSampleFromList(excludedUnitIds, 1).First();
-		UnlockUnit(realUnlockableUnitId);
-		return realUnlockableUnitId;
-	}
-	public static void UnlockUnit(string unitId)
-	{
-		if (Common.gameConfig.GameStorage.GameUnits.Contains(unitId)) return;
-		Common.gameConfig.GameStorage.GameUnits.Add(unitId);
-	}
-	
-	public static void UnlockCard(string cardId)
-	{
-		var arr = cardId.Split("|");
-		var orgCardId = $"{Common.gameConfig.clientId}|{arr[^2]}|{arr[^1]}";
-		
-		if (Common.gameConfig.GameStorage.cards.Count(x => x.cardId == orgCardId) > 0) return;
-		
-		Logger.Info("Card unlocked", $"{cardId}");
-		Common.gameConfig.GameStorage.cards.Add(new CardUnitInfo()
-		{
-			cardId = orgCardId,
-			unitId = ""
-		});
-
-		ReimportCards();
-	}
-	
-	public static ReturnSet UpgradeEquipment(string unitId, string equipmentId)
-	{
-		var item = new UnitEquipmentData() { unitId = unitId, equipmentId = equipmentId, level = 1 };
-		var rs = Common.gameConfig.GameStorage.equipments.Where(x => x.equipmentId == equipmentId && x.unitId == unitId).ToList();
-		if (rs.Count == 0)
-		{
-			Common.gameConfig.GameStorage.equipments.Add(item);
-			return new ReturnSet(true, item);
-		}
-
-		item = rs.First();
-		if (item.level == 15) return new ReturnSet(false, item);
-		item.level++;
-		return new ReturnSet(true, item);
-	}
-
-
-	public static int GetEquipmentLevel2(string userResourceId, string GearId)
-	{
-		var rs = Common.gameConfig.GameStorage.GearLevels.FirstOrDefault(x => x.GearId == GearId && x.Id == userResourceId);
-		Common.print($"GetEquipmentLevel2 {GearId} {userResourceId} {rs.ToJson()}");
-		return rs?.Level ?? 0;
-	}
-		
-	public static int GetEquipmentLevel(string unitId, string equipmentId, List<UnitEquipmentData> customEquipments = null)
-	{
-		var equipments = customEquipments ?? Common.gameConfig.GameStorage.equipments;
-		var rs = equipments.Where(x => x.equipmentId == equipmentId && x.unitId == unitId).ToList();
-		if (rs.Count == 0)
-		{
-			// Logger.InvalidInfo("GetEquipmentLevel", "Equipment not found");
-			return 0;
-		}
-
-		var item = rs.First();
-		return item.level;
-	}
-
-	public static PublicStorage GetPublicStorage2()
-	{
-		var publicStorage = new PublicStorage
-		{
-			unitLiveStats = new List<UnitLiveStat>()
-		};
-
-		foreach (var unitLiveStat in from item in Common.gameConfig.AccountUnits 
-		         let liveStat = item.unitInfo.liveStat2(item.resource.Id) 
-		         select new UnitLiveStat
-		         {
-			         id = item.unitInfo.id,
-			         userResourceId = item.resource?.Id,
-			         hp = liveStat["hp"],
-			         atk = liveStat["atk"],
-			         spd = liveStat["spd"],
-			         eql = liveStat["eql"],
-			         star = item.resource?.Star ?? item.star,
-			         privateId = item.resource?.Id ?? Common.genGameId()
-		         })
-		{
-			publicStorage.unitLiveStats.Add(unitLiveStat);
-		}
-
-		return publicStorage;
-	}
-	
-	public static PublicStorage GetPublicStorage2(List<string> unitIds)
-	{
-		var rs = new PublicStorage();
-		var list = Common.gameConfig.AccountUnits;
-		if (list.Count < 1  && Application.isEditor) list = Common.gameConfig.Units;
-		
-		foreach (var id in unitIds)
-		{
-			var config = list.FirstOrDefault(u => u.unitInfo.id == id);
-			if (config == null) continue;
-			var liveStat = config.unitInfo.liveStat2(config.resource?.Id);
-			rs.unitLiveStats.Add(new UnitLiveStat
-			{
-				id = config.unitInfo.id,
-				userResourceId = config.resource?.Id,
-				hp = liveStat["hp"],
-				atk = liveStat["atk"],
-				spd = liveStat["spd"],
-				star = config.resource?.Star ?? config.star,
-				eql = liveStat["eql"],
-				privateId = config.resource?.Id ?? Common.genGameId()
-			});
-		}
-
-		return rs;
-	}
-	
-	public static PublicStorage GetPublicStorage( List<UnitEquipmentData> customEquipments = null)
-	{
-		var publicStorage = new PublicStorage
-		{
-			unitLiveStats = new List<UnitLiveStat>()
-		};
-
-		foreach (var unitLiveStat in from item in Common.gameConfig.AccountUnits 
-		         let liveStat = item.unitInfo.liveStat(customEquipments:customEquipments) 
-		         select new UnitLiveStat
-		         {
-			         id = item.unitInfo.id,
-			         hp = liveStat["hp"],
-			         atk = liveStat["atk"],
-			         spd = liveStat["spd"],
-			         eql = liveStat["eql"]
-		         })
-		{
-			publicStorage.unitLiveStats.Add(unitLiveStat);
-		}
-
-		return publicStorage;
-	}
-	public static string GenPublicStorage()
-	{
-		return JsonConvert.SerializeObject(GetPublicStorage());
-	}
 
 	public static async Task<ServerConfig> GetServerConfig()
 	{
@@ -1419,8 +642,220 @@ public class GameStorage
 		}
 		return rs.Except(excludedIds ?? new List<string>()).ToList();
 	}
-	
-	
+
+	#region O(1) Lookup Caches
+
+	private Dictionary<string, RpcResource> _resourceByResourceIdCache;
+	private Dictionary<string, RpcResource> _cachedResourcesDictRef;
+	private int _cachedResourcesDictCount = -1;
+
+	private Dictionary<string, RpcResource> _blueprintByResourceIdCache;
+	private Dictionary<string, RpcResource> _cachedBlueprintsDictRef;
+	private int _cachedBlueprintsDictCount = -1;
+
+	private Dictionary<string, RpcResourceShard> _gearByIdCache;
+	private List<RpcResourceShard> _cachedGearsListRef;
+	private int _cachedGearsListCount = -1;
+	private RpcResourceShard _cachedGearsListFirst;
+	private RpcResourceShard _cachedGearsListLast;
+
+	private Dictionary<(string id, string gearId), RpcGearLevel> _gearLevelByKeyCache;
+	private List<RpcGearLevel> _cachedGearLevelsListRef;
+	private int _cachedGearLevelsListCount = -1;
+	private RpcGearLevel _cachedGearLevelsListFirst;
+	private RpcGearLevel _cachedGearLevelsListLast;
+
+	private static Dictionary<string, RpcResource> BuildResourceByResourceIdDict(Dictionary<string, RpcResource> source)
+	{
+		var dict = new Dictionary<string, RpcResource>(source.Count);
+		foreach (var item in source.Values)
+		{
+			if (item?.ResourceId == null || dict.ContainsKey(item.ResourceId)) continue;
+			dict[item.ResourceId] = item;
+		}
+		return dict;
+	}
+
+	private static Dictionary<string, RpcResourceShard> BuildGearByIdDict(List<RpcResourceShard> source)
+	{
+		var dict = new Dictionary<string, RpcResourceShard>(source.Count);
+		for (var i = 0; i < source.Count; i++)
+		{
+			var item = source[i];
+			if (item?.Id == null || dict.ContainsKey(item.Id)) continue;
+			dict[item.Id] = item;
+		}
+		return dict;
+	}
+
+	private static Dictionary<(string id, string gearId), RpcGearLevel> BuildGearLevelByKeyDict(List<RpcGearLevel> source)
+	{
+		var dict = new Dictionary<(string id, string gearId), RpcGearLevel>(source.Count);
+		for (var i = 0; i < source.Count; i++)
+		{
+			var item = source[i];
+			if (item == null) continue;
+			var key = (item.Id, item.GearId);
+			if (dict.ContainsKey(key)) continue;
+			dict[key] = item;
+		}
+		return dict;
+	}
+
+	public void RebuildLookupCaches()
+	{
+		var resources = getResourceByCategory(ResourceCategories.Resource);
+		if (resources != null)
+		{
+			_resourceByResourceIdCache = BuildResourceByResourceIdDict(resources);
+			_cachedResourcesDictRef = resources;
+			_cachedResourcesDictCount = resources.Count;
+		}
+		else
+		{
+			_resourceByResourceIdCache = null;
+			_cachedResourcesDictRef = null;
+			_cachedResourcesDictCount = -1;
+		}
+
+		var blueprints = getResourceByCategory(ResourceCategories.Blueprint);
+		if (blueprints != null)
+		{
+			_blueprintByResourceIdCache = BuildResourceByResourceIdDict(blueprints);
+			_cachedBlueprintsDictRef = blueprints;
+			_cachedBlueprintsDictCount = blueprints.Count;
+		}
+		else
+		{
+			_blueprintByResourceIdCache = null;
+			_cachedBlueprintsDictRef = null;
+			_cachedBlueprintsDictCount = -1;
+		}
+
+		if (Gears != null)
+		{
+			_gearByIdCache = BuildGearByIdDict(Gears);
+			_cachedGearsListRef = Gears;
+			_cachedGearsListCount = Gears.Count;
+			_cachedGearsListFirst = Gears.Count > 0 ? Gears[0] : null;
+			_cachedGearsListLast = Gears.Count > 0 ? Gears[Gears.Count - 1] : null;
+		}
+		else
+		{
+			_gearByIdCache = null;
+			_cachedGearsListRef = null;
+			_cachedGearsListCount = -1;
+			_cachedGearsListFirst = null;
+			_cachedGearsListLast = null;
+		}
+
+		if (GearLevels != null)
+		{
+			_gearLevelByKeyCache = BuildGearLevelByKeyDict(GearLevels);
+			_cachedGearLevelsListRef = GearLevels;
+			_cachedGearLevelsListCount = GearLevels.Count;
+			_cachedGearLevelsListFirst = GearLevels.Count > 0 ? GearLevels[0] : null;
+			_cachedGearLevelsListLast = GearLevels.Count > 0 ? GearLevels[GearLevels.Count - 1] : null;
+		}
+		else
+		{
+			_gearLevelByKeyCache = null;
+			_cachedGearLevelsListRef = null;
+			_cachedGearLevelsListCount = -1;
+			_cachedGearLevelsListFirst = null;
+			_cachedGearLevelsListLast = null;
+		}
+	}
+
+	private void EnsureResourceCache()
+	{
+		var resources = getResourceByCategory(ResourceCategories.Resource);
+		if (resources == null)
+		{
+			_resourceByResourceIdCache = null;
+			_cachedResourcesDictRef = null;
+			_cachedResourcesDictCount = -1;
+			return;
+		}
+		if (_resourceByResourceIdCache == null || !ReferenceEquals(_cachedResourcesDictRef, resources) || _cachedResourcesDictCount != resources.Count)
+		{
+			_resourceByResourceIdCache = BuildResourceByResourceIdDict(resources);
+			_cachedResourcesDictRef = resources;
+			_cachedResourcesDictCount = resources.Count;
+		}
+	}
+
+	private void EnsureBlueprintCache()
+	{
+		var blueprints = getResourceByCategory(ResourceCategories.Blueprint);
+		if (blueprints == null)
+		{
+			_blueprintByResourceIdCache = null;
+			_cachedBlueprintsDictRef = null;
+			_cachedBlueprintsDictCount = -1;
+			return;
+		}
+		if (_blueprintByResourceIdCache == null || !ReferenceEquals(_cachedBlueprintsDictRef, blueprints) || _cachedBlueprintsDictCount != blueprints.Count)
+		{
+			_blueprintByResourceIdCache = BuildResourceByResourceIdDict(blueprints);
+			_cachedBlueprintsDictRef = blueprints;
+			_cachedBlueprintsDictCount = blueprints.Count;
+		}
+	}
+
+	private void EnsureGearCache()
+	{
+		if (Gears == null)
+		{
+			_gearByIdCache = null;
+			_cachedGearsListRef = null;
+			_cachedGearsListCount = -1;
+			_cachedGearsListFirst = null;
+			_cachedGearsListLast = null;
+			return;
+		}
+		var count = Gears.Count;
+		var valid = _gearByIdCache != null
+			&& ReferenceEquals(_cachedGearsListRef, Gears)
+			&& _cachedGearsListCount == count
+			&& (count == 0 || (ReferenceEquals(_cachedGearsListFirst, Gears[0]) && ReferenceEquals(_cachedGearsListLast, Gears[count - 1])));
+		if (!valid)
+		{
+			_gearByIdCache = BuildGearByIdDict(Gears);
+			_cachedGearsListRef = Gears;
+			_cachedGearsListCount = count;
+			_cachedGearsListFirst = count > 0 ? Gears[0] : null;
+			_cachedGearsListLast = count > 0 ? Gears[count - 1] : null;
+		}
+	}
+
+	private void EnsureGearLevelCache()
+	{
+		if (GearLevels == null)
+		{
+			_gearLevelByKeyCache = null;
+			_cachedGearLevelsListRef = null;
+			_cachedGearLevelsListCount = -1;
+			_cachedGearLevelsListFirst = null;
+			_cachedGearLevelsListLast = null;
+			return;
+		}
+		var count = GearLevels.Count;
+		var valid = _gearLevelByKeyCache != null
+			&& ReferenceEquals(_cachedGearLevelsListRef, GearLevels)
+			&& _cachedGearLevelsListCount == count
+			&& (count == 0 || (ReferenceEquals(_cachedGearLevelsListFirst, GearLevels[0]) && ReferenceEquals(_cachedGearLevelsListLast, GearLevels[count - 1])));
+		if (!valid)
+		{
+			_gearLevelByKeyCache = BuildGearLevelByKeyDict(GearLevels);
+			_cachedGearLevelsListRef = GearLevels;
+			_cachedGearLevelsListCount = count;
+			_cachedGearLevelsListFirst = count > 0 ? GearLevels[0] : null;
+			_cachedGearLevelsListLast = count > 0 ? GearLevels[count - 1] : null;
+		}
+	}
+
+	#endregion
 }
 
 
@@ -1462,3 +897,4 @@ public class PublicStorage
 {
 	public List<UnitLiveStat> unitLiveStats = new List<UnitLiveStat>() ;
 }
+
