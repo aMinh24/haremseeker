@@ -100,9 +100,11 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
         if (selectedBuildingSlot == null) return;
         buildingSelectModal.SetLoaderState(true);
 
-        var property = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
+        var property = string.IsNullOrEmpty(buildingData?.Properties)
+            ? null
+            : JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
         string productKey = null;
-        if (property.productRecipe?.Count > 0)
+        if (property?.productRecipe?.Count > 0)
         {
             productKey = property.productRecipe.First().Key;
         }

@@ -422,6 +422,13 @@ namespace HaremSeeker.Offline
             AddStarterResource(state, "res-r29", "R-29", "Hero Egg", "resource", 10, now);
             AddStarterResource(state, "res-r31", "R-31", "Rune Ticket", "resource", 20, now);
 
+            // Starter frames & production items for ArtworkConstruction / ProductionBuilding
+            AddStarterResource(state, "res-r16", "R-16", "Fire Frame", "resource", 2, now);
+            AddStarterResource(state, "res-r17", "R-17", "Water Frame", "resource", 2, now);
+            AddStarterResource(state, "res-r18", "R-18", "Wind Frame", "resource", 2, now);
+            AddStarterResource(state, "res-r19", "R-19", "Earth Frame", "resource", 2, now);
+            AddStarterResource(state, "res-r30", "R-30", "Blacksmith Hammer", "resource", 5, now);
+
             // Starter blueprints
             AddStarterResource(state, "bp-e01", "BP|E-01", "Psychic Medal Blueprint", "blueprint", 5, now);
             AddStarterResource(state, "bp-e02", "BP|E-02", "Dragon Armor Blueprint", "blueprint", 5, now);
@@ -444,15 +451,20 @@ namespace HaremSeeker.Offline
             state.UnitCards["unit-002"] = new List<string> { "card-002" };
             state.UnitCards["unit-003"] = new List<string> { "card-003" };
 
-            // Starter buildings matching Buildings.json
-            AddStarterBuilding(state, "bld-001", "B-02", "Coal Mine", "-4,1", now);
-            AddStarterBuilding(state, "bld-002", "B-03", "Wealth Flow", "-2,1", now);
-            AddStarterBuilding(state, "bld-003", "B-04", "Crystal Quarry", "0,1", now);
-            AddStarterBuilding(state, "bld-004", "B-05", "Stone Mine", "2,1", now);
-            AddStarterBuilding(state, "bld-005", "B-06", "Lumber Mill", "-4,-1", now);
-            AddStarterBuilding(state, "bld-006", "B-08", "Sacrificial Altar", "-2,-1", now);
-            AddStarterBuilding(state, "bld-007", "B-10", "Steel Manufacture", "0,-1", now);
-            AddStarterBuilding(state, "bld-008", "B-12", "Warfare Barrack", "2,-1", now);
+            // Starter buildings matching BuildingConfig.json (BD-XX) + valid ItemSets & BuildingProperty JSON.
+            // Keeps bld-002 on "-2,1" for OfflineFoundationTests compatibility.
+            AddStarterBuilding(state, "bld-000", "BD-14", "Civic Centre", "0,0", now, new List<string> { "feature" }, BuildSimpleRecipeProperties("R-01", 5000));
+            AddStarterBuilding(state, "bld-001", "BD-01", "Coal Mine", "-4,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-05", 1000));
+            AddStarterBuilding(state, "bld-002", "BD-02", "Gold Mine", "-2,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-01", 2000));
+            AddStarterBuilding(state, "bld-003", "BD-03", "Wealth Flow", "0,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-04", 1000));
+            AddStarterBuilding(state, "bld-004", "BD-05", "Stone Mine", "2,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-06", 1000));
+            AddStarterBuilding(state, "bld-005", "BD-06", "Lumber Mill", "-4,-1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-03", 1000));
+            AddStarterBuilding(state, "bld-006", "BD-08", "Sacrificial Altar", "-2,-1", now, new List<string> { "produce", "feature" }, BuildSimpleRecipeProperties("R-29", 4, "R-01", 50));
+            AddStarterBuilding(state, "bld-007", "BD-10", "Steel Manufacture", "0,-1", now, new List<string> { "produce", "feature" }, BuildSimpleRecipeProperties("R-11", 99, "R-05", 10, "R-01", 10));
+            AddStarterBuilding(state, "bld-008", "BD-11", "Artwork Construction", "2,-1", now, new List<string> { "feature" }, BuildArtworkConstructionProperties());
+            // Unplaced duplicates ready for BuildingSelectModal placement & BuildingMergeSection merging
+            AddStarterBuilding(state, "bld-009", "BD-02", "Gold Mine", string.Empty, now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-01", 2000));
+            AddStarterBuilding(state, "bld-010", "BD-02", "Gold Mine", string.Empty, now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-01", 2000));
 
             // Starter gear levels
             state.GearLevels.Add(new RpcGearLevel { Id = "unit-001", GearId = "E-01", Level = 1, UpgradeTime = now });
@@ -561,7 +573,15 @@ namespace HaremSeeker.Offline
             });
         }
 
-        private static void AddStarterBuilding(OfflineBackendState state, string id, string resourceId, string name, string slot, string now)
+        private static void AddStarterBuilding(
+            OfflineBackendState state,
+            string id,
+            string resourceId,
+            string name,
+            string slot,
+            string now,
+            List<string> itemSets = null,
+            string propertiesJson = null)
         {
             state.Resources.Add(new RpcResource
             {
@@ -573,15 +593,126 @@ namespace HaremSeeker.Offline
                 Count = 1,
                 Star = 1,
                 Rarity = 1,
-                Properties = "{}",
+                Properties = string.IsNullOrEmpty(propertiesJson) ? BuildSimpleRecipeProperties("R-01", 1000) : propertiesJson,
                 Units = new List<string>(),
-                ItemSets = new List<string>(),
+                ItemSets = itemSets ?? new List<string> { "mining" },
                 Resources = new Dictionary<string, RpcResourceOnTask>(),
                 PendingResources = new Dictionary<string, int>(),
                 PendingFailResources = new Dictionary<string, int>(),
                 StartTime = now,
                 UpdateTime = now
             });
+        }
+
+        internal static string BuildSimpleRecipeProperties(
+            string outputResourceId,
+            int maxCapacity,
+            string inputRes1Id = null,
+            int inputRes1Qty = 0,
+            string inputRes2Id = null,
+            int inputRes2Qty = 0)
+        {
+            var inputs = new JArray();
+            if (!string.IsNullOrEmpty(inputRes1Id) && inputRes1Qty > 0)
+            {
+                inputs.Add(new JObject { ["id"] = inputRes1Id, ["quantity"] = inputRes1Qty });
+            }
+            if (!string.IsNullOrEmpty(inputRes2Id) && inputRes2Qty > 0)
+            {
+                inputs.Add(new JObject { ["id"] = inputRes2Id, ["quantity"] = inputRes2Qty });
+            }
+
+            var props = new JObject
+            {
+                ["max_capacity"] = maxCapacity,
+                ["product_recipes"] = new JObject
+                {
+                    [outputResourceId] = new JObject
+                    {
+                        ["output"] = new JArray { outputResourceId },
+                        ["max_capacity"] = maxCapacity,
+                        ["input"] = new JObject
+                        {
+                            ["default"] = new JObject
+                            {
+                                ["duration"] = "300*second",
+                                ["resources"] = inputs,
+                                ["max_capacity"] = maxCapacity,
+                                ["success_rate"] = 100
+                            }
+                        }
+                    }
+                }
+            };
+            return props.ToString(Formatting.None);
+        }
+
+        internal static string BuildArtworkConstructionProperties()
+        {
+            var gachaRecipes = new JObject();
+            var productRecipes = new JObject();
+            var frameKeys = new[] { "R-16", "R-17", "R-18", "R-19" };
+
+            gachaRecipes["NO-FRAME"] = new JObject
+            {
+                ["output"] = new JArray { "BD-02" },
+                ["max_capacity"] = 1,
+                ["input"] = new JObject
+                {
+                    ["default"] = new JObject
+                    {
+                        ["duration"] = "0*second",
+                        ["resources"] = new JArray
+                        {
+                            new JObject { ["id"] = "R-01", ["quantity"] = 100 }
+                        }
+                    }
+                }
+            };
+
+            foreach (var frame in frameKeys)
+            {
+                gachaRecipes[frame] = new JObject
+                {
+                    ["output"] = new JArray { "BD-02" },
+                    ["max_capacity"] = 1,
+                    ["input"] = new JObject
+                    {
+                        ["default"] = new JObject
+                        {
+                            ["duration"] = "0*second",
+                            ["resources"] = new JArray
+                            {
+                                new JObject { ["id"] = frame, ["quantity"] = 1 },
+                                new JObject { ["id"] = "R-01", ["quantity"] = 50 }
+                            }
+                        }
+                    }
+                };
+
+                productRecipes[frame] = new JObject
+                {
+                    ["output"] = new JArray { frame },
+                    ["max_capacity"] = 1,
+                    ["input"] = new JObject
+                    {
+                        ["default"] = new JObject
+                        {
+                            ["duration"] = "300*second",
+                            ["resources"] = new JArray
+                            {
+                                new JObject { ["id"] = "R-01", ["quantity"] = 100 }
+                            }
+                        }
+                    }
+                };
+            }
+
+            return new JObject
+            {
+                ["gacha_recipes"] = gachaRecipes,
+                ["product_recipes"] = productRecipes
+            }.ToString(Formatting.None);
         }
 
         private static void NormalizeState(OfflineBackendState state)
@@ -605,9 +736,16 @@ namespace HaremSeeker.Offline
                 if (r == null) continue;
                 r.Count = ClampNonNegative(r.Count);
                 r.SubCount = ClampNonNegative(r.SubCount);
+                r.Units ??= new List<string>();
+                r.ItemSets ??= new List<string>();
                 r.Resources ??= new Dictionary<string, RpcResourceOnTask>();
                 r.PendingResources ??= new Dictionary<string, int>();
                 r.PendingFailResources ??= new Dictionary<string, int>();
+                var pendingKeys = new List<string>(r.PendingResources.Keys);
+                foreach (var pk in pendingKeys)
+                {
+                    r.PendingResources[pk] = ClampNonNegative(r.PendingResources[pk]);
+                }
             }
         }
 

@@ -59,11 +59,11 @@ public class BuildingMergeSection : MonoBehaviour
         maskTransform.localScale = maskScale;
     }
 
-    private async Task OnEnable()
+    private async void OnEnable()
     {
-        Loader.SetActive(true);
+        if (Loader != null) Loader.SetActive(true);
         await RefreshUI();
-        Loader.SetActive(false);
+        if (Loader != null) Loader.SetActive(false);
     }
 
     private async Task RefreshUI(string buildingResourceId = null)
@@ -122,6 +122,7 @@ public class BuildingMergeSection : MonoBehaviour
 
     private void CreateBuildingCategory(RpcResource building)
     {
+        if (building?.ItemSets == null) return;
         if (building.ItemSets.ToList().Find(itemSet => MergableCategory.Contains(itemSet)) == null) return;
 
         var existedCategory = BuildingMergeCategoryList.Find(item => building.ItemSets.Contains(item.id));

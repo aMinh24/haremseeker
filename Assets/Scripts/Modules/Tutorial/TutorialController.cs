@@ -31,7 +31,13 @@ namespace dnntung.Tutorial
         {
             var claimableMissionId = "";
             var unfinishedMissionId = "";
-            var rpcAchievements = Common.gameConfig.GameStorage.QuestDictionary[QuestCategories.tutorial.ToString()];
+            var questDict = Common.gameConfig.GameStorage.QuestDictionary;
+            if (questDict == null || !questDict.TryGetValue(QuestCategories.tutorial.ToString(), out var rpcAchievements) || rpcAchievements?.Achievements == null)
+            {
+                Logger.Warning("TutorialController", "QuestDictionary missing 'tutorial' key in offline mode; skipping SyncWithAchievement.");
+                await Save();
+                return;
+            }
             foreach (var i in rpcAchievements.Achievements)
             {
                 
@@ -439,8 +445,14 @@ namespace dnntung.Tutorial
         }
         public async Task TryClaimOnLoadGame()
         {
-            var tutoriaList = Common.gameConfig.GameStorage.QuestDictionary["tutorial"].Achievements.ToList();
-            for (int i = 0; i < Common.BaseTutorialMissionContentData.Mission.Count; i++)
+            var questDict = Common.gameConfig.GameStorage.QuestDictionary;
+            if (questDict == null || !questDict.TryGetValue(QuestCategories.tutorial.ToString(), out var tutorialGroup) || tutorialGroup?.Achievements == null)
+            {
+                Logger.Warning("TutorialController", "QuestDictionary missing 'tutorial' key in offline mode; skipping TryClaimOnLoadGame.");
+                return;
+            }
+            var tutoriaList = tutorialGroup.Achievements.ToList();
+            for (int i = 0; i < Common.BaseTutorialMissionContentData.Mission.Count && i < tutoriaList.Count; i++)
             {
                 string missionId = "NV" + (i + 1);  // Tạo missionId từ NV1 đến NV10
                 await TryClaimMission(missionId,tutoriaList[i]);  // Gọi hàm TryClaimOnLoadGame cho mỗi mission

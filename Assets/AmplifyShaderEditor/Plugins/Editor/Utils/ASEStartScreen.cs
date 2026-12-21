@@ -192,22 +192,7 @@ namespace AmplifyShaderEditor
 			if( !m_infoDownloaded )
 			{
 				m_infoDownloaded = true;
-
-				StartBackgroundTask( StartRequest( ChangelogURL, () =>
-				{
-					var temp = ChangeLogInfo.CreateFromJSON( www.downloadHandler.text );
-					if( temp != null && temp.Version >= m_changeLog.Version )
-					{
-						m_changeLog = temp;
-					}
-					// improve this later
-					int major = m_changeLog.Version / 10000;
-					int minor = ( m_changeLog.Version / 1000 ) - major * 10;
-					int release = ( m_changeLog.Version / 100 ) - major * 100 - minor * 10;
-					int revision = ( ( m_changeLog.Version / 10 ) - major * 1000 - minor * 100 - release * 10 ) + ( m_changeLog.Version - major * 10000 - minor * 1000 - release * 100 );
-					m_newVersion = major + "." + minor + "." + release + "r" + revision;
-					Repaint();
-				} ) );
+				// Offline port: skip remote changelog HTTP request on startup.
 			}
 
 			if( m_buttonStyle == null )
@@ -438,20 +423,8 @@ namespace AmplifyShaderEditor
 
 		IEnumerator StartRequest( string url, Action success = null )
 		{
-			using( www = UnityWebRequest.Get( url ) )
-			{
-#if UNITY_2017_2_OR_NEWER
-				yield return www.SendWebRequest();
-#else
-				yield return www.Send();
-#endif
-
-				while( www.isDone == false )
-					yield return null;
-
-				if( success != null )
-					success();
-			}
+			// Offline port: disable outbound editor HTTP requests.
+			yield break;
 		}
 
 		public static void StartBackgroundTask( IEnumerator update, Action end = null )

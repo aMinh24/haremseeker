@@ -143,7 +143,7 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
     /// </summary>
     public int GetItemCount()
     {
-        return RewardList?.Values?.First()?.Achievements?.Count() ?? 0;
+        return RewardList?.Values?.FirstOrDefault()?.Achievements?.Count() ?? 0;
     }
 
     /// <summary>
@@ -154,7 +154,10 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
     {
       
         var rewardItem = cell as RewardHeroItem;
-        var listAchievements = RewardList.Values.First().Achievements.ToList();
+        var achievements = RewardList?.Values?.FirstOrDefault()?.Achievements;
+        if (rewardItem == null || achievements == null) return;
+        var listAchievements = achievements.ToList();
+        if (index < 0 || index >= listAchievements.Count) return;
         var achievement = listAchievements[index];
         rewardItem.slotPosition = index;
         rewardItem.Reward = achievement;

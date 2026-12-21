@@ -64,16 +64,12 @@ public class BuildingSlotsController : MonoBehaviour
     {
         var mainHallData = Common.gameConfig.GameStorage.MainHall;
         var buildingMapData = Common.gameConfig.GameStorage.BuildingsOnMap;
+        if (mainHallData == null || buildingSlotList == null) return;
 
-        var list = mainHallData.Slots.ToList();
+        var list = mainHallData.Slots?.ToList() ?? new List<string>();
         
-        var mainHallSlotList = mainHallData.Locations.ToList();
+        var mainHallSlotList = mainHallData.Locations?.ToList() ?? new List<string>();
         var availableBuildingSlots = list.Concat(mainHallSlotList).ToList();
-
-        // Logger.Info("Main hall ", JsonConvert.SerializeObject(mainHallData));
-        // Logger.Info("BASE BUILDING ", JsonConvert.SerializeObject(Common.gameConfig.GameStorage.BuildingsOnMap));
-
-        if (buildingSlotList == null) return;
 
         foreach (var buildingSlot in buildingSlotList)
         {
@@ -97,7 +93,7 @@ public class BuildingSlotsController : MonoBehaviour
                 }
 
                 buildingSlot.onBuildingSelect = OnMainHallSlotSelect;
-                buildingSlot.stakeOut2D.enabled = false;
+                if (buildingSlot.stakeOut2D != null) buildingSlot.stakeOut2D.enabled = false;
             }
             else // CASE: OTHERS
             {

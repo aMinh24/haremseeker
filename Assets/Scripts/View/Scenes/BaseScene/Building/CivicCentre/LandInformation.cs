@@ -167,7 +167,8 @@ public class LandInformation : MonoBehaviour
         foreach (var building in buildings)
         {
             // Not rendering invalid building
-            if (building.ItemSets.Intersect(ValidBuildingTypes).Count() < 0 
+            if (building?.ItemSets == null
+                || building.ItemSets.Intersect(ValidBuildingTypes).Count() < 0
                 || InvalidBuildings.Contains(building.ResourceId))
                 continue;
 
@@ -179,19 +180,22 @@ public class LandInformation : MonoBehaviour
                 GetSpecificBuildingsInfo(building, siblingIndex);
                 continue;
             }
-            
+
+            if (string.IsNullOrEmpty(building.Properties)) continue;
             var property = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
+            if (property?.productRecipe == null || property.productRecipe.Count == 0) continue;
 
             var productRecipe = property.productRecipe.ElementAt(0).Value;
+            if (productRecipe?.output == null || productRecipe.output.Count == 0) continue;
 
             var outputProductId = productRecipe.output[0];
 
-            var harvestResourceRatio = building.PendingResources.Count > 0
+            var harvestResourceRatio = building.PendingResources != null && building.PendingResources.Count > 0
                 ? property.GetHarvestResourceRatio(property.productRecipe, building.PendingResources)
                 : 0f;
 
             var progress = harvestResourceRatio;
-            var currentYield = building.PendingResources.Count > 0 ? building.PendingResources[outputProductId] : 0;
+            var currentYield = building.PendingResources != null && building.PendingResources.TryGetValue(outputProductId, out var yieldVal) ? yieldVal : 0;
 
             // Building data
             var rarity = building.Rarity.ToString();
@@ -403,7 +407,8 @@ public class LandInformation : MonoBehaviour
                 return;
             }
             
-            var currentTask = building.Resources.FirstOrDefault().Value;
+            var currentTask = building.Resources?.FirstOrDefault().Value;
+            if (currentTask == null) return;
             
             var ratio = GetProducingBuildingRatio(currentTask);
             
@@ -429,23 +434,26 @@ public class LandInformation : MonoBehaviour
 
     private void RenderCivicCentreProductionRateInfo(RpcResource building)
     {
+        if (building == null || string.IsNullOrEmpty(building.Properties)) return;
         var tableBodyTrans = RenderTable(SingleRowTable, LanguageKeys.CivicCivicCentreCategory.Text(), LeftPanel);
         
         var resources = Common.gameConfig.GameStorage.Resources.Values.ToList();
         
         var property = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
+        if (property?.productRecipe == null || property.productRecipe.Count == 0) return;
 
         var productRecipe = property.productRecipe.ElementAt(0).Value;
+        if (productRecipe?.output == null || productRecipe.output.Count == 0) return;
 
         var outputProductId = productRecipe.output[0];
 
-        var harvestResourceRatio = building.PendingResources.Count > 0
+        var harvestResourceRatio = building.PendingResources != null && building.PendingResources.Count > 0
             ? property.GetHarvestResourceRatio(property.productRecipe, building.PendingResources)
             : 0f;
 
         var progress = harvestResourceRatio;
 
-        var currentYield = building.PendingResources.Count > 0 ? building.PendingResources[outputProductId] : 0;
+        var currentYield = building.PendingResources != null && building.PendingResources.TryGetValue(outputProductId, out var yieldVal) ? yieldVal : 0;
 
         var labelText = $"{currentYield} / {productRecipe.maxCapacity.ToString()}";
 

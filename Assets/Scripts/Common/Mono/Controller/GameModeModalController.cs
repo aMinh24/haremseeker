@@ -104,12 +104,28 @@ public class GameModeModalController : MonoBehaviour
     
     #region Animation
 
+    private readonly List<Tween> _itemTweens = new List<Tween>();
+
+    private void KillItemTweens()
+    {
+        for (int i = 0; i < _itemTweens.Count; i++)
+        {
+            if (_itemTweens[i] != null && _itemTweens[i].IsActive())
+            {
+                _itemTweens[i].Kill(false);
+            }
+        }
+        _itemTweens.Clear();
+    }
+
     private void Animate()
     {
+        KillItemTweens();
+        if (listLayout == null) return;
         foreach (Transform child in listLayout.transform)
         {
             RectTransform rt = child.GetComponent<RectTransform>();
-            rt.localScale = new Vector3(0f, 0f, 1f);
+            if (rt != null) rt.localScale = new Vector3(0f, 0f, 1f);
         }
         
         StartCoroutine(IE_ItemListsAnimDisplay(0.02f, 0.045f, _buttonScale,0.3f, true));
@@ -119,12 +135,18 @@ public class GameModeModalController : MonoBehaviour
     public IEnumerator IE_ItemListsAnimDisplay(float delayStart, float delayDisplay, Vector3 doScale, float animDuration, bool isEnableBlur = false)
     {
         yield return new WaitForSeconds(delayStart);
+        if (this == null || listLayout == null) yield break;
         foreach (Transform child in listLayout.transform)
         {
+            if (this == null || child == null) yield break;
             var itemRTF = child.GetComponent<RectTransform>();
+            if (itemRTF == null) continue;
+            itemRTF.DOKill(false);
             
             Tween tween = itemRTF.DOScale(doScale, animDuration)
-                .SetEase(Ease.OutBack);
+                .SetEase(Ease.OutBack)
+                .SetTarget(itemRTF);
+            _itemTweens.Add(tween);
 
             yield return new WaitForSeconds(delayDisplay);
         }
@@ -234,8 +256,16 @@ public class GameModeModalController : MonoBehaviour
         }
     }
 
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        KillItemTweens();
+    }
+
     private void OnDestroy()
     {
+        StopAllCoroutines();
+        KillItemTweens();
         GameStorage.RemoveRefreshEvent(RefreshDataEvent);
     }
 

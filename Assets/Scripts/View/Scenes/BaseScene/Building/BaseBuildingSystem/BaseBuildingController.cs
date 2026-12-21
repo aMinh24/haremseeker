@@ -61,9 +61,12 @@ public class BaseBuildingController : MonoBehaviour
     
     private void SetTutorialComponentActive(bool isActive)
     {
-        mainScreenControllers.TryGetComponent<TutorialSignalHandler>(out var tutorialSignalHandler);
-        if (tutorialSignalHandler != null)
-            tutorialSignalHandler.enabled = isActive;
+        if (mainScreenControllers != null)
+        {
+            mainScreenControllers.TryGetComponent<TutorialSignalHandler>(out var tutorialSignalHandler);
+            if (tutorialSignalHandler != null)
+                tutorialSignalHandler.enabled = isActive;
+        }
         
         if(modalCurrentMissionTutorial!= null)
             modalCurrentMissionTutorial.gameObject.SetActive(isActive);
@@ -74,12 +77,15 @@ public class BaseBuildingController : MonoBehaviour
         //Tutorial
         SetTutorialComponentActive(false);
         
-        gameLoadingController.OnGameLoaded = () =>
+        if (gameLoadingController != null)
         {
-            mainScreenControllers.CheckHeroLevel();
-            // Tutorial
-            SetTutorialComponentActive(true);
-        };
+            gameLoadingController.OnGameLoaded = () =>
+            {
+                if (mainScreenControllers != null) mainScreenControllers.CheckHeroLevel();
+                // Tutorial
+                SetTutorialComponentActive(true);
+            };
+        }
         
         print("base building controller awake!");
         GameStorage.AddRefreshEvent(RefreshDataEvent);
@@ -93,9 +99,10 @@ public class BaseBuildingController : MonoBehaviour
         if (SoundManager.Instance != null) SoundManager.Instance.PlayBgMusic(BgAudios.Main);
         
         StartCoroutine(AutoReload());
-        gameLoading.gameObject.SetActive(true);
+        if (gameLoading != null) gameLoading.gameObject.SetActive(true);
         
         if (
+            gameLoadingController != null &&
             gameLoadingController.gameLoading != null &&
             !Common.gameConfig.isGameLoaded
         )
@@ -109,6 +116,7 @@ public class BaseBuildingController : MonoBehaviour
     }
     
     private const float GameLoadingWaitingTimeout = 3f;
+    private const float OfflineLoadingDismissRealtimeSec = 2.5f;
     
     public void CloseGameLoadingAfterTimeout()
     {
@@ -117,11 +125,45 @@ public class BaseBuildingController : MonoBehaviour
 
     private IEnumerator IE_CloseGameLoading()
     {
-        yield return new WaitForSeconds(GameLoadingWaitingTimeout);
+        var loadingGo = gameLoading != null ? gameLoading.gameObject : null;
+        var blackBgGo = gameLoadingController != null && gameLoadingController.blackBG != null
+            ? gameLoadingController.blackBG.gameObject
+            : null;
+
+        yield return new WaitForSecondsRealtime(OfflineLoadingDismissRealtimeSec);
 
         if (!_gameLoaded)
         {
             SetGameLoading(true);
+        }
+
+        // Failsafe: GameLoadingController.CheckAndDestroyGameLoading destroys only the GameLoading component
+        // (leaving the curtain GameObject alive forever if Hide() stalled in batchmode/low-FPS frames).
+        if (gameLoadingController != null)
+        {
+            gameLoadingController.StopAllCoroutines();
+        }
+        if (loadingGo != null && loadingGo.activeInHierarchy)
+        {
+            if (gameLoading != null)
+            {
+                gameLoading.StopAllCoroutines();
+            }
+            loadingGo.SetActive(false);
+        }
+
+        if (blackBgGo != null && blackBgGo.activeSelf)
+        {
+            blackBgGo.SetActive(false);
+        }
+
+        ModalController.Instance?.ClearLoading();
+        MouseMgr.SetVisible(true);
+
+        if (!Common.gameConfig.isGameLoaded)
+        {
+            Common.gameConfig.isGameLoaded = true;
+            gameLoadingController?.OnGameLoaded?.Invoke();
         }
     }
     

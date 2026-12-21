@@ -143,61 +143,50 @@ public class MainScreenControllers : MonoBehaviour
         });
     }
     
+    private readonly HashSet<AssetReference> _loadedModalRefs = new HashSet<AssetReference>();
+
     #region ACTION BUTTON IN HUD
     [Button()]
     public void GoAccountSetting()
     {
-        Common.LoadScene(GameScenes.ProfileScene);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoAccountSetting", "ProfileScene disabled offline");
     }
     
     [Button()]
     public void OpenInventoryModel()
     {
-        ModalController.Instance.OpenModal(inventoryModal);
+        if (inventoryModal != null) ModalController.Instance?.OpenModal(inventoryModal);
     }
     [Button]
     public void OpenBrokkForgeModal()
     {
-        ModalController.Instance.OpenModal(brokkModal);
+        if (brokkModal != null) ModalController.Instance?.OpenModal(brokkModal);
     }
     [Button]
     public void OpenBattlePassModal()
     {
-        ModalController.Instance.OpenModal(battlePassModal,showPopupAnimation:false,backdropType:ModalBackdropType.Blur);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenBattlePassModal", "BattlePass disabled offline");
     }
     public void OpenFriendListModal() {
-        if (_openingPopup != null) {
-            ModalController.Instance.CloseModal(_openingPopup);
-            _openingPopup = null;
-            return;
-        }
-        //SoundManager.Instance.PlaySfx(SfxClips.Click);
-        chatBtn.needNotify = false;
-        ModalController.Instance.OpenModal(
-            friendListPopup,
-            backdropType: ModalBackdropType.None,
-            onBeforeModalSpawn: (modal) => {
-                _openingPopup = modal;
-            }, customX: 645,direction: ModalSlideDirection.FromLeft);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenFriendListModal", "Friends/Chat disabled offline");
     }
     public void OpenGameSettingsModal() {
-        
-        ModalController.Instance.OpenModal(generalSettingModal);
+        if (generalSettingModal != null) ModalController.Instance?.OpenModal(generalSettingModal);
     }
     public void OpenGameLeaderBoardModal() {
-        ModalController.Instance.OpenModal(leaderBoardModal,showPopupAnimation:false);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenGameLeaderBoardModal", "Leaderboard disabled offline");
     }
     public void OpenGameProfileModal() {
-        ModalController.Instance.OpenModal(profileModal);
+        if (profileModal != null) ModalController.Instance?.OpenModal(profileModal);
     }
 
     public void OpenLibraryModal()
     {
-        ModalController.Instance.OpenModal(libraryModal);
+        if (libraryModal != null) ModalController.Instance?.OpenModal(libraryModal);
     }
     public void OpenMarketPlayModal()
     {
-        ModalController.Instance.OpenModal(marketPlayModal);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenMarketPlayModal", "Marketplace/Shop disabled offline");
     }
     #endregion
     
@@ -263,50 +252,47 @@ public class MainScreenControllers : MonoBehaviour
     [Button()]
     public void GoToBattlePass()
     {
-        Common.LoadScene(GameScenes.BattlePass, new RSLoadSceneData()
-        {
-            initSceneData = new RSInitSceneData()
-            {
-                NameInit = "Units"
-            }
-        } );
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToBattlePass", "BattlePass disabled offline");
     }
     [Button()]
     public void GoToBettingHouse()
     {
-        Common.LoadScene(GameScenes.BettingHouse, new RSLoadSceneData()
-        {
-            initSceneData = new RSInitSceneData()
-            {
-                NameInit = "Units"
-            }
-        } );
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToBettingHouse", "BettingHouse disabled offline");
     }
 
     [Button()]
     public void GoToQuest()
     {
-        Common.LoadScene(GameScenes.Quest, new RSLoadSceneData()
-        {
-            initSceneData = new RSInitSceneData()
-            {
-                NameInit = "Units"
-            }
-        });
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToQuest", "Quest disabled offline");
     }
     
     #endregion
     
+    private void HideOnlineHudObjects()
+    {
+        if (QuestBtn != null) QuestBtn.gameObject.SetActive(false);
+        if (questBtn != null) questBtn.gameObject.SetActive(false);
+        if (BattlepassBtn != null) BattlepassBtn.gameObject.SetActive(false);
+        if (battlePassBtn != null) battlePassBtn.gameObject.SetActive(false);
+        if (objBattlePass != null) objBattlePass.SetActive(false);
+        if (PredictionBtn != null) PredictionBtn.gameObject.SetActive(false);
+        if (predictionBtn != null) predictionBtn.gameObject.SetActive(false);
+        if (FriendBtn != null) FriendBtn.gameObject.SetActive(false);
+        if (chatBtn != null) chatBtn.gameObject.SetActive(false);
+        if (MarketBtn != null) MarketBtn.gameObject.SetActive(false);
+        if (ChartBtn != null) ChartBtn.gameObject.SetActive(false);
+        if (SkeleBuildingLeaderBoard != null) SkeleBuildingLeaderBoard.gameObject.SetActive(false);
+    }
+
     private void Awake()
     {
+        HideOnlineHudObjects();
         DeviceScale();
         AssignHUDButtonEvent();
         SceneLoader.OnSceneLoaded += HandleOnSceneLoaded;
         
         LoadModals();
         GameStorage.AddRefreshEvent(RefreshDataEvent);
-        
-        
     }
 
     private bool _tutorialSignalReceived = false;
@@ -320,94 +306,84 @@ public class MainScreenControllers : MonoBehaviour
     {
         Common.gameConfig.Tutorial.OnNewSignal -= HandleOnNewSignal;
     }
-       private async Task GetBettingMatch()
+
+    private Task GetBettingMatch()
     {
-        try
-        {
-            var rs = await ServerController.Instance.Rpc.GetBettingMatch(Common.gameConfig.Session);
-            if (rs != null)
-            {
-                var BettingPlace = rs.Item2;
-                var BettingMatch = rs.Item1;
-                if(string.IsNullOrEmpty(BettingPlace?.Result))
-                {
-                  PendingInviteChat.Instance.CoutdownPrediction((int)(DateTime.Parse(BettingMatch.EndTime) - DateTime.Now).TotalSeconds);
-                }
-                else
-                {
-                 predictionBtn.needNotify = true;
-                }
-            }
-   
-        }
-        catch (Exception e)
-        {
-            Debug.LogError(e.Message);
-        }
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GetBettingMatch", "BettingHouse disabled offline");
+        return Task.CompletedTask;
     }
+
     private async void Start()
     {
-        QuitController.Instance.OverridingSceneController = gameObject;
-        MouseMgr.Instance.setVisible(true);
+        HideOnlineHudObjects();
+        if (QuitController.Instance != null)
+        {
+            QuitController.Instance.OverridingSceneController = gameObject;
+        }
+        if (MouseMgr.Instance != null)
+        {
+            MouseMgr.Instance.setVisible(true);
+        }
         UnityThread.initUnityThread();
-        var isLoggedIn = await GQLController.Instance.InitAuth();
-        if (!isLoggedIn) {
-            Common.LoadScene(GameScenes.Login);
-            return;
+        if (GQLController.Instance != null)
+        {
+            var isLoggedIn = await GQLController.Instance.InitAuth();
+            if (!isLoggedIn)
+            {
+                Logger.Warning("MainScreenControllers", "Offline InitAuth returned false; staying on BaseScene.");
+            }
         }
         
-        Common.gameConfig.Chat.OnNewMessageReceived += (PingNewMessage);
-        Common.gameConfig.Chat.OnIncomingRequestReceived += (PingNewRequest);
-        
-        PingIfAvailable();
-
         StartCoroutine(RecheckUI());
         
-
         GameStorage.AddQuestNotifyEvent(SetQuestButtonBehavior);
 
-        Common.gameConfig.HeroLevel.OnLevelChangeNotificationReceived += HandleHeroLevelChange;
-
-        Common.gameConfig.Achievement.OnNotificationReceived += async (data) =>
+        if (Common.gameConfig?.HeroLevel != null)
         {
-            await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>() { ResourceCategories.Quest });
-        };
-        // Common.gameConfig.Achievement.OnNotificationReceived += HandleAchievementChange;
+            Common.gameConfig.HeroLevel.OnLevelChangeNotificationReceived += HandleHeroLevelChange;
+        }
 
         ValidateGameFeature();
-        if(!_tutorialSignalReceived)
+        if (!_tutorialSignalReceived && Common.gameConfig?.Tutorial?.Data?.Progress != null)
             CheckGameFeatureNotifyStatus();
 
-        PendingInviteChat.Instance.MainController = this;
-        await GetBettingMatch();
-        StartCoroutine(Common.loadSkeleton(
-            "@Assets/Spines/Building/BangThongBaoSuKien/BangSuKien_SkeletonData.asset",
-            (asset, data, skeletonDataAsset) => StartCoroutine(IE_LoadSkeleton(skeletonDataAsset))));
-        //Init Sound backGround
-        SoundManager.Instance.FadeInBgVolume(0.5f);
+        if (PendingInviteChat.Instance != null)
+        {
+            PendingInviteChat.Instance.MainController = this;
+        }
+
+        if (SoundManager.Instance != null)
+        {
+            SoundManager.Instance.FadeInBgVolume(0.5f);
+        }
     }
    
     private void HandleOnSceneLoaded()
     {
-        // Check if init scene action is open arena modal, open it
-        if (Common.LoadSceneData.initSceneData?.action == SceneActions.OpenArenaModal)
+        if (Common.LoadSceneData?.initSceneData?.action == SceneActions.OpenArenaModal)
         {
-            ModalController.Instance.OpenModal(ArenaModeModal, shouldPreventDuplicate: true );
+            OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenArenaModal", "Arena PvP disabled offline");
         }
     }
     
     private void OnDestroy()
     {
         SceneLoader.OnSceneLoaded -= HandleOnSceneLoaded;
-        Common.gameConfig.Chat.OnNewMessageReceived -= PingNewMessage;
-        Common.gameConfig.Chat.OnIncomingRequestReceived -= PingNewRequest;
+        if (Common.gameConfig?.Chat != null)
+        {
+            Common.gameConfig.Chat.OnNewMessageReceived -= PingNewMessage;
+            Common.gameConfig.Chat.OnIncomingRequestReceived -= PingNewRequest;
+        }
 
-        if (QuitController.Instance.OverridingSceneController == gameObject) {
+        if (QuitController.Instance != null && QuitController.Instance.OverridingSceneController == gameObject) {
             QuitController.Instance.OverridingSceneController = null;
         }
         GameStorage.RemoveQuestNotifyEvent(SetQuestButtonBehavior);
         
-        Common.gameConfig.HeroLevel.OnLevelChangeNotificationReceived -= HandleHeroLevelChange;
+        if (Common.gameConfig?.HeroLevel != null)
+        {
+            Common.gameConfig.HeroLevel.OnLevelChangeNotificationReceived -= HandleHeroLevelChange;
+        }
         
         GameStorage.RemoveRefreshEvent(RefreshDataEvent);
         
@@ -440,8 +416,8 @@ public class MainScreenControllers : MonoBehaviour
             
             userAvatarScale = new Vector3(1.25f, 1.25f, 1.25f);;
             resourcePanelScale = new Vector3(1.05f, 1.05f, 1.05f);;
-            objBattlePass.transform.localScale = new Vector3(1.4f,1.4f,1.4f);
-            objModeGame.transform.localScale = new Vector3(1.4f,1.4f,1.4f);
+            if (objBattlePass != null) objBattlePass.transform.localScale = new Vector3(1.4f,1.4f,1.4f);
+            if (objModeGame != null) objModeGame.transform.localScale = new Vector3(1.4f,1.4f,1.4f);
         }
         else
         {
@@ -451,38 +427,39 @@ public class MainScreenControllers : MonoBehaviour
             
             userAvatarScale = new Vector3(1f, 1f, 1f);;
             resourcePanelScale = new Vector3(1f, 1f, 1f);;
-            objBattlePass.transform.localScale = new Vector3(1,1,1);
-            objModeGame.transform.localScale = new Vector3(1,1,1);
+            if (objBattlePass != null) objBattlePass.transform.localScale = new Vector3(1,1,1);
+            if (objModeGame != null) objModeGame.transform.localScale = new Vector3(1,1,1);
             
         }
 
-        HUDCanvas.GetComponent<CanvasScaler>().matchWidthOrHeight = matchWidthOrHeight;
-        MobileCanvas.GetComponent<CanvasScaler>().matchWidthOrHeight = matchWidthOrHeight;
+        if (HUDCanvas != null && HUDCanvas.TryGetComponent<CanvasScaler>(out var hudScaler)) hudScaler.matchWidthOrHeight = matchWidthOrHeight;
+        if (MobileCanvas != null && MobileCanvas.TryGetComponent<CanvasScaler>(out var mobileScaler)) mobileScaler.matchWidthOrHeight = matchWidthOrHeight;
 
-        UserAvatar.transform.localScale = userAvatarScale;
-        ResourcePanel.transform.localScale = resourcePanelScale;
+        if (UserAvatar != null) UserAvatar.transform.localScale = userAvatarScale;
+        if (ResourcePanel != null) ResourcePanel.transform.localScale = resourcePanelScale;
 
-        buildingContainer.GetComponent<RectTransform>().localScale = buildingScale;
+        if (buildingContainer != null && buildingContainer.TryGetComponent<RectTransform>(out var buildingRt)) buildingRt.localScale = buildingScale;
 
-        NPCContainer.transform.localScale = npcContainerScale;
-        NPCWayContainer.transform.localScale = npcContainerScale;
+        if (NPCContainer != null) NPCContainer.transform.localScale = npcContainerScale;
+        if (NPCWayContainer != null) NPCWayContainer.transform.localScale = npcContainerScale;
     }
 
     private void SetBackground(bool isTablet)
     {
-        bg169.SetActive(!isTablet);
-        bg43.SetActive(isTablet);
+        if (bg169 != null) bg169.SetActive(!isTablet);
+        if (bg43 != null) bg43.SetActive(isTablet);
     }
 
     private void SetScrollViewContent(bool isTablet)
     {
+        if (ScrollViewContent == null) return;
         var sizeDelta = Vector3.zero;
         
-        if (isTablet)
+        if (isTablet && bg43 != null)
         {
             sizeDelta = bg43.GetComponent<RectTransform>().sizeDelta;
         }
-        else
+        else if (BaseBuildingCanvas != null)
         {
             sizeDelta = BaseBuildingCanvas.GetComponent<RectTransform>().sizeDelta;
         }
@@ -501,16 +478,18 @@ public class MainScreenControllers : MonoBehaviour
 
     private Task PingIfAvailable()
     {
-        chatBtn.needNotify = ChatController.HasAnyUnseenMessages ||
-                             ChatController.HasIncomingFriendRequests;
+        if (chatBtn != null)
+        {
+            chatBtn.needNotify = ChatController.HasAnyUnseenMessages ||
+                                 ChatController.HasIncomingFriendRequests;
+        }
         return Task.CompletedTask;
     }
 
     private void SetQuestButtonBehavior(bool needNotifyQuest,bool needNotifyBattlePass)
     {   
-        // Logger.Info("quest need notify", needNotify.ToString());
-        questBtn.needNotify = needNotifyQuest;
-        battlePassBtn.needNotify = needNotifyBattlePass;
+        if (questBtn != null) questBtn.needNotify = needNotifyQuest;
+        if (battlePassBtn != null) battlePassBtn.needNotify = needNotifyBattlePass;
     }
     
     // Gameplay Mode
@@ -558,85 +537,26 @@ public class MainScreenControllers : MonoBehaviour
     
     private void AssignHUDButtonEvent()
     {
-        /*ProfileBtn.onClick.AddListener(()=>
-        {
-            OpenGameProfileModal();
-        });*/
-        ProfileBtn.onClickEvent.AddListener(() =>
-        {
-            OpenGameProfileModal();
-        });
-        
-        
-        
-        
-        BattlepassBtn.onClickEvent.AddListener(() =>
-        {
-            OpenBattlePassModal();
-        });
-
-        GameModeBtn.onClickEvent.AddListener(()=>{
-            OpenGameModeModal();
-        });
-        
-        SettingBtn.onClickEvent.AddListener(()=>
-        {
-            OpenGameSettingsModal();
-        });
-        QuestBtn.onClickEvent.AddListener(()=>
-        {
-            OpenQuestModal();
-        });
-        ChartBtn.onClickEvent.AddListener(()=>
-        {
-            OpenGameLeaderBoardModal();
-        });
-        // NewsBtn.onClick.AddListener(()=>{
-        //
-        // });
-        PredictionBtn.onClickEvent.AddListener(()=>
-        {
-            GoToPrediction();
-        });
-        
-        FriendBtn.onClickEvent.AddListener(()=>
-        {
-            OpenFriendListModal();
-        });
-        
-        UnitBtn.onClickEvent.AddListener(()=>{
-            GoToCardDesk(CardDeckTabType.Units);
-        });
-        DeskBtn.onClickEvent.AddListener(()=>
-        {
-            GoToCardDesk(CardDeckTabType.Runes);
-        });
-        GearBtn.onClickEvent.AddListener(()=>
-        {
-            OpenBrokkForgeModal();
-        });
-        BuildingBtn.onClickEvent.AddListener(()=>
-        {
-            GoToArtworkConstruction();
-        });
-        BagBtn.onClickEvent.AddListener(()=>
-        {
-            OpenInventoryModel();
-        });
-        LibraryBtn.onClickEvent.AddListener(() =>
-        {
-            OpenLibraryModal();
-        });
-        
-        MarketBtn.onClickEvent.AddListener(() =>
-        {
-            OpenMarketPlayModal();
-        });
+        if (ProfileBtn != null) ProfileBtn.onClickEvent.AddListener(() => { OpenGameProfileModal(); });
+        if (BattlepassBtn != null) BattlepassBtn.onClickEvent.AddListener(() => { OpenBattlePassModal(); });
+        if (GameModeBtn != null) GameModeBtn.onClickEvent.AddListener(() => { OpenGameModeModal(); });
+        if (SettingBtn != null) SettingBtn.onClickEvent.AddListener(() => { OpenGameSettingsModal(); });
+        if (QuestBtn != null) QuestBtn.onClickEvent.AddListener(() => { OpenQuestModal(); });
+        if (ChartBtn != null) ChartBtn.onClickEvent.AddListener(() => { OpenGameLeaderBoardModal(); });
+        if (PredictionBtn != null) PredictionBtn.onClickEvent.AddListener(() => { GoToPrediction(); });
+        if (FriendBtn != null) FriendBtn.onClickEvent.AddListener(() => { OpenFriendListModal(); });
+        if (UnitBtn != null) UnitBtn.onClickEvent.AddListener(() => { GoToCardDesk(CardDeckTabType.Units); });
+        if (DeskBtn != null) DeskBtn.onClickEvent.AddListener(() => { GoToCardDesk(CardDeckTabType.Runes); });
+        if (GearBtn != null) GearBtn.onClickEvent.AddListener(() => { OpenBrokkForgeModal(); });
+        if (BuildingBtn != null) BuildingBtn.onClickEvent.AddListener(() => { GoToArtworkConstruction(); });
+        if (BagBtn != null) BagBtn.onClickEvent.AddListener(() => { OpenInventoryModel(); });
+        if (LibraryBtn != null) LibraryBtn.onClickEvent.AddListener(() => { OpenLibraryModal(); });
+        if (MarketBtn != null) MarketBtn.onClickEvent.AddListener(() => { OpenMarketPlayModal(); });
     }
     
     public void OpenQuestModal()
     {
-        ModalController.Instance.OpenModal(questModal);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenQuestModal", "Quest disabled offline");
     }
     
 
@@ -672,15 +592,7 @@ public class MainScreenControllers : MonoBehaviour
 
     public void GoToPrediction()
     {
-        var rpcResource =
-            Common.gameConfig.GameStorage.BuildingsOnMap.Values.FirstOrDefault(building =>
-                building.ResourceId == "BD-18");
-        
-        if (rpcResource == null) return;
-        
-        ModalController.Instance.OpenModal(
-            bettingHouseModal,showPopupAnimation:false
-        ); 
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToPrediction", "BettingHouse disabled offline");
     }
 
     public void GoToLuckylootChamber()
@@ -716,13 +628,7 @@ public class MainScreenControllers : MonoBehaviour
 
     public void GoToGeneralLeaderboard()
     {
-        Common.LoadScene(GameScenes.Leaderboard, new RSLoadSceneData()
-        {
-            initSceneData = new RSInitSceneData()
-            {
-                NameInit = "Units"
-            }
-        });
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToGeneralLeaderboard", "Leaderboard disabled offline");
     }
     
     public void GoToWaveDefendMode(int tabIndex = -1)
@@ -768,8 +674,7 @@ public class MainScreenControllers : MonoBehaviour
     
     public void GoToArenaMode()
     {
-        //Common.LoadScene(GameScenes.Mobile_ArenaModeScene);
-        ModalController.Instance.OpenModal(ArenaModeModal);
+        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToArenaMode", "Arena PvP disabled offline");
     }
     
     public void GoToTowerMode() {
@@ -788,6 +693,11 @@ public class MainScreenControllers : MonoBehaviour
                 modal.TryGetComponent(out  GameModeModalController controller);
                 if (!controller) return;
 
+                if (controller.ArenaBtn != null)
+                {
+                    controller.ArenaBtn.interactable = false;
+                    controller.ArenaBtn.gameObject.SetActive(false);
+                }
                 controller.OnCampaignBtnClick = GoToCampaignMode;
                 controller.OnArenaBtnClick = GoToArenaMode;
                 controller.OnTowerBtnClick = GoToTowerMode;
@@ -795,19 +705,14 @@ public class MainScreenControllers : MonoBehaviour
                 controller.OnExpeditionBtnClick = GoToRougelikeMode;
             }
         );
-        
-        // GameModeModal.SetActive(true);
-        // // close modal if has any 
-        // ModalController.Instance.CloseModal();
-        // // ValidateGameMode();
     }
     
     private void PingNewMessage(string roomId, ChatMessageData message, bool isLoadedFromList= false) {
-        chatBtn.needNotify = true;
+        if (chatBtn != null) chatBtn.needNotify = true;
     }
 
     private void PingNewRequest(UserInfoData user) {
-        chatBtn.needNotify = true;
+        if (chatBtn != null) chatBtn.needNotify = true;
     }
     
     public void CheckHeroLevel()
@@ -847,6 +752,7 @@ public class MainScreenControllers : MonoBehaviour
         {
             foreach (var gameFeature in GameFeatures)
             {
+                if (gameFeature == null || !gameFeature.gameObject.activeInHierarchy) continue;
                 var isUnlocked = Common.gameConfig.GameStorage.Features.Values.Any(featureResource =>
                     featureResource.ResourceId == gameFeature.Id);
                 // print("liste " + JsonConvert.SerializeObject(Common.gameConfig.GameFeatureUnlockList));
@@ -868,7 +774,9 @@ public class MainScreenControllers : MonoBehaviour
 
     public async Task CheckGameRewardStatus()
     {
+        if (GameModeBtn == null) return;
         GameModeBtn.TryGetComponent<RewardNotifierController>(out var notifier);
+        if (notifier == null) return;
         
         await notifier.ToggleButton(RewardNotifierController.GameModeRewardType.all);
         
@@ -960,6 +868,7 @@ public class MainScreenControllers : MonoBehaviour
     {
         GameFeaturesNeedNotify.ForEach(gameFeature =>
         {
+            if (gameFeature == null || !gameFeature.gameObject.activeInHierarchy) return;
             print("needNotifyGameObjects " + JsonConvert.SerializeObject(needNotifyGameObjects));
             print("gameFeature.gameObject.name " + gameFeature.gameObject.name);
                
@@ -988,6 +897,7 @@ public class MainScreenControllers : MonoBehaviour
     private IEnumerator IE_LoadSkeleton(SkeletonDataAsset asset)
     {
         yield return new WaitForSeconds(0.01f);
+        if (SkeleBuildingLeaderBoard == null || asset == null) yield break;
        
         SkeleBuildingLeaderBoard.skeletonDataAsset = asset;
         SkeleBuildingLeaderBoard.Initialize(true);
@@ -1019,22 +929,18 @@ public class MainScreenControllers : MonoBehaviour
     private void LoadModals()
     {
         LoadModal(GeneralSettingModalReference, (modal) => generalSettingModal = modal);
-        LoadModal(FriendListPopupReference, (modal) => friendListPopup = modal);
         LoadModal(InventoryModalReference, (modal) => inventoryModal = modal);
         LoadModal(BrokkModalReference, (modal) => brokkModal = modal);
-        LoadModal(BattlePassModalReference, (modal) => battlePassModal = modal);
-        LoadModal(QuestModalReference, (modal) => questModal = modal);
-        LoadModal(LeaderBoardModalReference, (modal) => leaderBoardModal = modal);
         LoadModal(ProfileModalReference, (modal) => profileModal = modal);
         LoadModal(LibraryModalReference, (modal) => libraryModal = modal);
         LoadModal(ArtworkConstructionModal, (modal) => artworkConstructionModal = modal);
-        LoadModal(BettingHouseModal, (modal) => bettingHouseModal = modal);
-        LoadModal(MarketPLayModal, (modal) => marketPlayModal = modal);
     }
 
     // Hàm tải từng modal và lưu vào biến
     private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
     {
+        if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
+        _loadedModalRefs.Add(modalReference);
         modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
         {
             if (handle.Status == AsyncOperationStatus.Succeeded)
@@ -1044,7 +950,7 @@ public class MainScreenControllers : MonoBehaviour
             }
             else
             {
-                Debug.LogError($"Failed to load {modalReference.RuntimeKey}.");
+                Debug.LogWarning($"Failed to load {modalReference.RuntimeKey}.");
             }
         };
     }
@@ -1055,25 +961,19 @@ public class MainScreenControllers : MonoBehaviour
     // Hàm giải phóng tất cả modals khi không cần nữa (ví dụ khi scene kết thúc)
     private void ReleaseModals()
     {
-        ReleaseModal(GeneralSettingModalReference);
-        ReleaseModal(FriendListPopupReference);
-        ReleaseModal(InventoryModalReference);
-        ReleaseModal(BrokkModalReference);
-        ReleaseModal(BattlePassModalReference);
-        ReleaseModal(QuestModalReference);
-        ReleaseModal(LeaderBoardModalReference);
-        ReleaseModal(ProfileModalReference);
-        ReleaseModal(LibraryModalReference);
-        ReleaseModal(ArtworkConstructionModal);
-        ReleaseModal(BettingHouseModal);
+        foreach (var modalRef in _loadedModalRefs)
+        {
+            ReleaseModal(modalRef);
+        }
+        _loadedModalRefs.Clear();
     }
 
     // Hàm giải phóng từng modal
     private void ReleaseModal(AssetReference modalReference)
     {
-        if (modalReference != null)
+        if (modalReference != null && modalReference.RuntimeKeyIsValid())
         {
-            modalReference.ReleaseAsset();       // Giải phóng tài nguyên
+            modalReference.ReleaseAsset();
             Debug.Log($"{modalReference.RuntimeKey} released successfully.");
         }
     }

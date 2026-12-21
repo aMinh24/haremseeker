@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BaseTutorial;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -62,7 +63,12 @@ public class BaseTutorialController : MonoBehaviour
         
         // Compose data
         var mission = Common.BaseTutorialMissionContentData.Mission.Find(item => item.Id == currentMission.Id);
-        var achievement = Common.gameConfig.GameStorage.QuestDictionary[QuestCategories.tutorial.ToString()].Achievements.FirstOrDefault(item => item.Id == currentMission.Id);
+        var questDict = Common.gameConfig.GameStorage.QuestDictionary;
+        RpcAchievement achievement = null;
+        if (questDict != null && questDict.TryGetValue(QuestCategories.tutorial.ToString(), out var tutorialGroup) && tutorialGroup?.Achievements != null)
+        {
+            achievement = tutorialGroup.Achievements.FirstOrDefault(item => item.Id == currentMission.Id);
+        }
         
         var baseTutorialData = new BaseTutorialMission(mission,currentMission,achievement);
         

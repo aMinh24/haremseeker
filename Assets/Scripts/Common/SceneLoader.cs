@@ -127,13 +127,39 @@ public class SceneLoader
             }
             catch (Exception e)
             {
+                _isLoadingScene = false;
                 Logger.Exception(e);
             }
 
         });
     }
 
+    private AsyncOperation TryCreateBuiltInSceneOp(
+        GameScenes scene,
+        Action<GameScenes> onAfterLoad = null,
+        Action onComplete = null)
+    {
+        var sceneName = scene.ToString();
+        if (!Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            return null;
+        }
 
+        var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
+        if (op == null)
+        {
+            return null;
+        }
+
+        op.completed += (_) =>
+        {
+            onAfterLoad?.Invoke(scene);
+            OnSceneLoaded?.Invoke();
+            _isLoadingScene = false;
+            onComplete?.Invoke();
+        };
+        return op;
+    }
 
     private IEnumerator LoadSceneWithProgressCallback(
         GameScenes scene,
@@ -141,6 +167,18 @@ public class SceneLoader
         Action onComplete = null,
         Action<object> onLoading = null)
     {
+        var builtInOp = TryCreateBuiltInSceneOp(scene: scene, onAfterLoad: onAfterLoad, onComplete: onComplete);
+        if (builtInOp != null)
+        {
+            while (!builtInOp.isDone)
+            {
+                onLoading?.Invoke(builtInOp.progress);
+                yield return null;
+            }
+            onLoading?.Invoke(1f);
+            yield break;
+        }
+
         var loadSceneOp = CreateLoadSceneTask(scene: scene, onAfterLoad: onAfterLoad, onComplete: onComplete);
         while (!loadSceneOp.IsDone)
         {
@@ -158,6 +196,15 @@ public class SceneLoader
         Action onComplete = null
         )
     {
+        var builtInOp = TryCreateBuiltInSceneOp(scene: scene, onAfterLoad: onAfterLoad, onComplete: onComplete);
+        if (builtInOp != null)
+        {
+            var tcs = new TaskCompletionSource<bool>();
+            builtInOp.completed += (_) => tcs.TrySetResult(true);
+            await tcs.Task;
+            return;
+        }
+
         var loadSceneOp = CreateLoadSceneTask(scene: scene, onAfterLoad: onAfterLoad, onComplete: onComplete);
         await loadSceneOp.Task;
     }
@@ -171,6 +218,12 @@ public class SceneLoader
         var loadSceneOp = Addressables.LoadSceneAsync(_currentScene.ToString());
         loadSceneOp.Completed += (opHandler) =>
         {
+            if (opHandler.Status != AsyncOperationStatus.Succeeded)
+            {
+                _isLoadingScene = false;
+                Logger.Warning("SceneLoader", $"Addressables.LoadSceneAsync failed for {_currentScene}: {opHandler.OperationException?.Message}");
+                return;
+            }
             onAfterLoad?.Invoke(scene);
             OnSceneLoaded?.Invoke();
             _isLoadingScene = false;

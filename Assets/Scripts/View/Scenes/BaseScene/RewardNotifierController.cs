@@ -30,10 +30,13 @@ public class RewardNotifierController : MonoBehaviour
 
     void Start()
     {
-        rewardNotifier.button.onClick.AddListener(() =>
+        if (rewardNotifier != null && rewardNotifier.button != null)
         {
-            onClick?.Invoke();
-        });
+            rewardNotifier.button.onClick.AddListener(() =>
+            {
+                onClick?.Invoke();
+            });
+        }
     }
 
     public async Task ToggleButton(GameModeRewardType type)
@@ -78,7 +81,10 @@ public class RewardNotifierController : MonoBehaviour
             category: category.ToString()
         );
         
-        foreach (var achievement in rs?.FirstOrDefault().Value?.Achievements)
+        var achievements = rs?.FirstOrDefault().Value?.Achievements;
+        if (achievements == null) return false;
+
+        foreach (var achievement in achievements)
         {
             if (QuestManager.CheckCanClaim(achievement) && !QuestManager.CheckIsClaimed(achievement))
             {
@@ -92,6 +98,9 @@ public class RewardNotifierController : MonoBehaviour
     
     public void SetActive(bool isActive)
     {
-        rewardNotifier.icon.gameObject.SetActive(isActive);
+        if (rewardNotifier != null && rewardNotifier.icon != null)
+        {
+            rewardNotifier.icon.gameObject.SetActive(isActive);
+        }
     }
 }

@@ -1013,7 +1013,7 @@ public class Common
         yield return skeleton;
     }
     public static IEnumerator Delay(Action callback = null){
-        yield return new WaitForEndOfFrame();
+        yield return null;
         callback?.Invoke();
     }
     public static IEnumerator DelayForSeconds(float second, Action callback = null){
@@ -1915,7 +1915,7 @@ public class Common
             camera.transform.position =
                 new Vector3(pos.x + (random.Next(0, maxAmplitude) - random.Next(0, maxAmplitude)) / 100F, pos.y, pos.z);
             remain -= Time.deltaTime;
-            yield return new WaitForEndOfFrame();
+            yield return null;
             yield return new WaitUntil(() => Time.timeScale != 0);
         }
 
@@ -2196,88 +2196,25 @@ public class Common
 
     public static IEnumerator checkInternetConnection(Action<bool> action, float timeout = 8f)
     {
-        if (Application.internetReachability == NetworkReachability.NotReachable)
-        {
-            Debug.Log("Checked internet false in case 1");
-            action(false);
-            yield break;
-        }
-
-        //turn off all ping to 8.8.8.8
-        /*var ping = new Ping("8.8.8.8"); // Google's public DNS server
-        var startTime = Time.time;
-
-        while (!ping.isDone && Time.time - startTime < timeout)
-        {
-            Debug.Log("Checked internet false in case 2"+(Time.time - startTime) );
-            yield return null;
-        }*/
-
-       
-        var request = new UnityWebRequest("https://google.com");
-        yield return request.SendWebRequest();
-         
-        Debug.Log("Checked internet false in case 3.5:"+request.result);
-        if (request.result == UnityWebRequest.Result.ConnectionError || 
-        request.result == UnityWebRequest.Result.ProtocolError)
-        {
-            Debug.Log("Checked internet false in case 3");
-            action(false);
-        }
-        else
-        {
-            Debug.Log("Checked internet false in case 4");
-            action(true);
-        }
-       
-
+        action?.Invoke(true);
+        yield break;
     }
 
 
 
-    public static async Task<bool> CheckInternetConnectionAsync(float timeout = 5f)
+    public static Task<bool> CheckInternetConnectionAsync(float timeout = 5f)
     {
-        // Check basic reachability
-        if (Application.internetReachability == NetworkReachability.NotReachable)
-        {
-            return false;
-        }
-
-        // Perform ping check
-        /*var pingSuccessful = await PingServerAsync("8.8.8.8", timeout);
-        if (!pingSuccessful)
-        {
-            return false;
-        }*/
-
-        // Check connection to a specific server using HttpClient
-        var serverReachable = await CheckServerReachabilityAsync("https://google.com", timeout);
-        return serverReachable;
+        return Task.FromResult(true);
     }
 
-    private static async Task<bool> PingServerAsync(string ipAddress, float timeout)
+    private static Task<bool> PingServerAsync(string ipAddress, float timeout)
     {
-        var ping = new Ping(ipAddress);
-        var startTime = Time.time;
-        while (!ping.isDone && Time.time - startTime < timeout)
-        {
-            await Task.Delay(10); // Wait briefly before checking again
-        }
-        return ping.isDone && ping.time >= 0;
+        return Task.FromResult(true);
     }
 
-    private static async Task<bool> CheckServerReachabilityAsync(string url, float timeout)
+    private static Task<bool> CheckServerReachabilityAsync(string url, float timeout)
     {
-        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(timeout) };
-        try
-        {
-            var response = await client.GetAsync(url);
-            return response.IsSuccessStatusCode;
-        }
-        catch
-        {
-            return false;
-        }
+        return Task.FromResult(true);
     }
 
 
@@ -3025,7 +2962,7 @@ public class Common
 
     public static bool ProductionTaskValid(RpcResource buildingData)
     {
-        if (!buildingData.Resources.Any()) return false;
+        if (buildingData?.Resources == null || !buildingData.Resources.Any()) return false;
         // print($"ProductionTaskValid {buildingData.Id} {buildingData.Name} {buildingData.ResourceId}");
 
         foreach (var resourceTask in buildingData.Resources.Values)
@@ -3060,14 +2997,14 @@ public class Common
             Debug.Log($"Resource BLUEPRINT with ID {resourceId} not found.");
             return null;
         }
-        if (GameSettingsController.Instance.gameSettings.langCode == "en")
+        if (GameSettingsController.Instance?.gameSettings?.langCode == "en")
         {
             return resource.Name;
         }
         if (string.IsNullOrEmpty(resource.Properties)) return resource.Name;
         var propertiesItem = JsonConvert.DeserializeObject<PropertiesResource>(resource.Properties);
 
-        var itemNameByLang = GameSettingsController.Instance.gameSettings.langCode switch
+        var itemNameByLang = GameSettingsController.Instance?.gameSettings?.langCode switch
         {
             "vi" => propertiesItem?.name_vi,
             "fr" => propertiesItem?.name_fr,
@@ -3089,14 +3026,14 @@ public class Common
             Debug.Log($"Resource with ID {resourceId} not found.");
             return null;
         }
-        if (GameSettingsController.Instance.gameSettings.langCode == "en")
+        if (GameSettingsController.Instance?.gameSettings?.langCode == "en")
         {
             return resource.Name;
         }
         if (string.IsNullOrEmpty(resource.Properties)) return resource.Name;
         var propertiesItem = JsonConvert.DeserializeObject<PropertiesResource>(resource.Properties);
 
-        var itemNameByLang = GameSettingsController.Instance.gameSettings.langCode switch
+        var itemNameByLang = GameSettingsController.Instance?.gameSettings?.langCode switch
         {
             "vi" => propertiesItem?.name_vi,
             "fr" => propertiesItem?.name_fr,
@@ -3117,14 +3054,14 @@ public class Common
             Debug.Log($"Resource with ID {buildingId} not found.");
             return null;
         }
-        if (GameSettingsController.Instance.gameSettings.langCode == "en")
+        if (GameSettingsController.Instance?.gameSettings?.langCode == "en")
         {
             return resource.Name;
         }
         if (string.IsNullOrEmpty(resource.Properties)) return resource.Name;
         var propertiesItem = JsonConvert.DeserializeObject<PropertiesResource>(resource.Properties);
 
-        var itemNameByLang = GameSettingsController.Instance.gameSettings.langCode switch
+        var itemNameByLang = GameSettingsController.Instance?.gameSettings?.langCode switch
         {
             "vi" => propertiesItem?.name_vi,
             "fr" => propertiesItem?.name_fr,
@@ -3210,7 +3147,7 @@ public class Common
     {
         get
         {
-            var rs = GetAspectRatio() != ScreenAspectRatio.WideRatio195_9;
+            var rs = GetAspectRatio() == ScreenAspectRatio.iPadRatio4_3;
             Logger.ConditionalInfo("Is tablet?", isTrue: rs);
             return rs;
         }

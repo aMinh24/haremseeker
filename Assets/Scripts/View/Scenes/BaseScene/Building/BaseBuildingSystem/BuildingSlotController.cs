@@ -265,13 +265,13 @@ public class BuildingSlotController : MonoBehaviour
                     lockedSlot2D.gameObject.SetActive(true);
                 }
 
-                stakeOut2D.gameObject.SetActive(false);
-                buildingSlot2D.gameObject.SetActive(false);
+                if (stakeOut2D != null) stakeOut2D.gameObject.SetActive(false);
+                if (buildingSlot2D != null) buildingSlot2D.gameObject.SetActive(false);
                 break;
             
             case BuildingSlotState.Default:
-                stakeOut2D.gameObject.SetActive(true);
-                buildingSlot2D.gameObject.SetActive(true);
+                if (stakeOut2D != null) stakeOut2D.gameObject.SetActive(true);
+                if (buildingSlot2D != null) buildingSlot2D.gameObject.SetActive(true);
                 if (lockedSlot2D != null)
                 {
                     lockedSlot2D.gameObject.SetActive(false);
@@ -284,15 +284,17 @@ public class BuildingSlotController : MonoBehaviour
                     lockedSlot2D.gameObject.SetActive(false);
                 }
 
-                stakeOut2D.gameObject.SetActive(false);
+                if (stakeOut2D != null) stakeOut2D.gameObject.SetActive(false);
 
                 break;
         }
 
-        slotPointerBehavior.enabled = (State == BuildingSlotState.Default);
-        slotButton.interactable = (State == BuildingSlotState.Default);
+        if (slotPointerBehavior != null)
+            slotPointerBehavior.enabled = (State == BuildingSlotState.Default);
+        if (slotButton != null)
+            slotButton.interactable = (State == BuildingSlotState.Default);
 
-        if (buildingPointerBehavior)
+        if (buildingPointerBehavior != null)
             buildingPointerBehavior.enabled = (State == BuildingSlotState.HasBuilding);
     }
 
@@ -337,32 +339,35 @@ public class BuildingSlotController : MonoBehaviour
         {
             ClearTooltipInstances();
 
-            if (buildingData.ItemSets.Contains("mining") ||
-                Common.IsMainHall(buildingData.ResourceId)
+            if ((buildingData?.ItemSets != null && buildingData.ItemSets.Contains("mining")) ||
+                Common.IsMainHall(buildingData?.ResourceId)
             )
             {
                 CheckResourceClaimStatus();
 
             }
-            else if (buildingData.ItemSets.Contains("produce"))
+            else if (buildingData?.ItemSets != null && buildingData.ItemSets.Contains("produce"))
             {
                 CheckProducingStatus();
             }
-            else if (buildingData.ResourceId == "BD-18")
+            else if (buildingData?.ResourceId == "BD-18")
             {
                 // temp disable
                 // CheckBettingResultStatus();
             }
 
-            if (buildingData.ResourceId == "BD-08")
+            if (buildingData?.ResourceId == "BD-08")
             {
                 CheckPendingProductionStatus();
             }
 
-            if (buildingData.ResourceId == "BD-15")
+            if (buildingData?.ResourceId == "BD-15" && !string.IsNullOrEmpty(buildingData.Properties))
             {
                 var properties = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
-                CheckAvailableResourceStatus(properties.productRecipe.FirstOrDefault().Key);
+                if (properties?.productRecipe != null && properties.productRecipe.Count > 0)
+                {
+                    CheckAvailableResourceStatus(properties.productRecipe.FirstOrDefault().Key);
+                }
             }
 
             return;
@@ -444,32 +449,35 @@ public class BuildingSlotController : MonoBehaviour
         ClearTooltipInstances();
 
         if (
-            buildingData.ItemSets.Contains("mining") ||
-            Common.IsMainHall(buildingData.ResourceId)
+            (buildingData?.ItemSets != null && buildingData.ItemSets.Contains("mining")) ||
+            Common.IsMainHall(buildingData?.ResourceId)
         )
         {
             CheckResourceClaimStatus();
 
         }
-        else if (buildingData.ItemSets.Contains("produce"))
+        else if (buildingData?.ItemSets != null && buildingData.ItemSets.Contains("produce"))
         {
             CheckProducingStatus();
         }
-        else if (buildingData.ResourceId == "BD-18")
+        else if (buildingData?.ResourceId == "BD-18")
         {
             // temp disable
             // CheckBettingResultStatus();
         }
 
-        if (buildingData.ResourceId == "BD-08")
+        if (buildingData?.ResourceId == "BD-08")
         {
             CheckPendingProductionStatus();
         }
 
-        if (buildingData.ResourceId == "BD-15")
+        if (buildingData?.ResourceId == "BD-15" && !string.IsNullOrEmpty(buildingData.Properties))
         {
             var properties = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
-            CheckAvailableResourceStatus(properties.productRecipe.FirstOrDefault().Key);
+            if (properties?.productRecipe != null && properties.productRecipe.Count > 0)
+            {
+                CheckAvailableResourceStatus(properties.productRecipe.FirstOrDefault().Key);
+            }
         }
     }
 
@@ -671,9 +679,10 @@ public class BuildingSlotController : MonoBehaviour
             BuildingType.Produce.ToString().ToLower()
         };
 
-        if (Common.IsMainHall(_buildingData.ResourceId)) return true;
+        if (Common.IsMainHall(_buildingData?.ResourceId)) return true;
 
         return (
+            _buildingData?.ItemSets != null &&
             _buildingData.ItemSets.ToList().Find(item => validItemSets.IndexOf(item) != -1) is not null &&
             !_buildingData.ItemSets.Contains(string.Join(",", invalidBuildingType))
         );
@@ -682,7 +691,7 @@ public class BuildingSlotController : MonoBehaviour
     {
         if (!IsClaimable()) return;
 
-        var canClaim = _buildingData?.PendingResources.FirstOrDefault().Value > 0;
+        var canClaim = _buildingData?.PendingResources != null && _buildingData.PendingResources.FirstOrDefault().Value > 0;
 
         if (canClaim)
             RenderClaimResourceButton(_buildingData?.PendingResources);
@@ -749,10 +758,8 @@ public class BuildingSlotController : MonoBehaviour
         }
 
 
-        if (_claimButton != null)
+        if (_claimButton != null && property?.productRecipe != null && property.productRecipe.Count > 0)
         {
-            // var resourceToolTip = _ClaimButton.GetComponent<ResourceTooltip>();
-
             var harvestResourceRatio = property.GetHarvestResourceRatio(property.productRecipe, buildingData.PendingResources);
 
             _claimButton.SetProgress(harvestResourceRatio);
@@ -787,38 +794,11 @@ public class BuildingSlotController : MonoBehaviour
         );
     }
 
-    public async Task CheckBettingResultStatus()
+    public Task CheckBettingResultStatus()
     {
-        var bettingMatchResult = "";
-
-        if (
-            // _bettingHouseEndTime == DateTime.MinValue
-            // Common.allowFetchBettingAPI
-            _allowFetchBettingAPI
-        )
-        {
-            try
-            {
-                var bettingMatch = await ServerController.Instance.Rpc.GetBettingMatch(Common.gameConfig.Session);
-
-                if (
-                    bettingMatch.Item1 != null &&
-                    !string.IsNullOrEmpty(bettingMatch?.Item2?.Result)
-                )
-                {
-                    bettingMatchResult = bettingMatch?.Item2?.Result;
-                    CreateBuildingTooltipButton(BuildingTooltip.BuildingTooltipType.BellNotify, buildingData.ResourceId, isActive: !string.IsNullOrEmpty(bettingMatchResult));
-                }
-            }
-            catch (Exception e)
-            {
-            }
-            finally
-            {
-                // Common.allowFetchBettingAPI = false;
-                _allowFetchBettingAPI = false;
-            }
-        }
+        _allowFetchBettingAPI = false;
+        OfflineNetworkGuard.Default.RecordBlocked("BuildingSlotController.CheckBettingResultStatus", "BettingHouse disabled offline");
+        return Task.CompletedTask;
     }
 
     private void CreateBuildingTooltipButton(

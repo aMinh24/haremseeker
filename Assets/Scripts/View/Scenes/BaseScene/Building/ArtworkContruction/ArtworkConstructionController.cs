@@ -59,11 +59,17 @@ public class ArtworkConstructionController : MonoBehaviour
     {
         set
         {
-            productionSection.BuildingInstanceId = value;
-            productionSection.RefreshUI();
+            if (productionSection != null)
+            {
+                productionSection.BuildingInstanceId = value;
+                productionSection.RefreshUI();
+            }
 
-            constructionSection.BuildingInstanceId = value;
-            constructionSection.RefreshUI();
+            if (constructionSection != null)
+            {
+                constructionSection.BuildingInstanceId = value;
+                constructionSection.RefreshUI();
+            }
         }
     }
     private RpcResource BuildingData =>

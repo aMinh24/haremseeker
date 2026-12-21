@@ -107,17 +107,25 @@ public class UnitInfo
 
         if (customStorage is null)
         {
+            var gameGears = Common.gameConfig?.GameStorage?.Gears;
+            if (gears == null || gameGears == null) return result;
             foreach (var gearId in gears)
             {
-                var gearResourceShard = Common.gameConfig.GameStorage.Gears.FirstOrDefault(x => x.Id == gearId);
-                if (gearResourceShard == null) continue;
+                var gearResourceShard = gameGears.FirstOrDefault(x => x.Id == gearId);
+                if (gearResourceShard == null || string.IsNullOrEmpty(gearResourceShard.Properties)) continue;
                 
                 var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
+                if (gear == null || string.IsNullOrEmpty(gear.mainstat)) continue;
                 var level = forceLevel0 ? 0 : GameStorage.GetEquipmentLevel(id, gearId, customEquipments);
-                var key = gear.mainstat.ToLower().Replace("maxhp", "hp");
-                var value = level == 0 ? 0 : gear.levels[level - 1];
+                var key = gear.mainstat.ToLower().Replace("maxhp", "hp").Replace("rf", "eql");
+                var value = (level <= 0 || gear.levels == null || gear.levels.Count == 0)
+                    ? 0
+                    : gear.levels[Math.Min(level - 1, gear.levels.Count - 1)];
                 Logger.Info("liveStat", $"id = {gearId} (level = {level}, value = {value}, data = {JsonConvert.SerializeObject(gear)})");
-                result[key]+=  value;
+                if (result.ContainsKey(key))
+                {
+                    result[key] += value;
+                }
             }
         }
         else
@@ -156,16 +164,24 @@ public class UnitInfo
 
         if (customStorage is null)
         {
-            if (string.IsNullOrEmpty(userResourceId)) return result;
+            var gameGears = Common.gameConfig?.GameStorage?.Gears;
+            if (string.IsNullOrEmpty(userResourceId) || gears == null || gameGears == null) return result;
             foreach (var gearId in gears)
             {
-                var gearResourceShard = Common.gameConfig.GameStorage.Gears.First(x => x.Id == gearId);
+                var gearResourceShard = gameGears.FirstOrDefault(x => x.Id == gearId);
+                if (gearResourceShard == null || string.IsNullOrEmpty(gearResourceShard.Properties)) continue;
                 var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
-                var key = gear.mainstat.ToLower().Replace("maxhp", "hp");
+                if (gear == null || string.IsNullOrEmpty(gear.mainstat)) continue;
+                var key = gear.mainstat.ToLower().Replace("maxhp", "hp").Replace("rf", "eql");
                 var level = GameStorage.GetEquipmentLevel2(userResourceId, gearId);
-                var value = level == 0 ? 0 : gear.levels[level - 1];
+                var value = (level <= 0 || gear.levels == null || gear.levels.Count == 0)
+                    ? 0
+                    : gear.levels[Math.Min(level - 1, gear.levels.Count - 1)];
                 Logger.Info("liveStat2", $"id = {gearId} (level = {level}, value = {value}, data = {JsonConvert.SerializeObject(gear)})");
-                result[key] += value;
+                if (result.ContainsKey(key))
+                {
+                    result[key] += value;
+                }
             }
         }
         else
@@ -194,13 +210,19 @@ public class UnitInfo
             {"eql", eql},
         };
 
-        foreach (var item in gearLevels.Where(x=>x.Id == userResourceId))
+        var gameGears3 = Common.gameConfig?.GameStorage?.Gears;
+        if (gearLevels == null || gameGears3 == null) return result;
+        foreach (var item in gearLevels.Where(x => x.Id == userResourceId))
         {
-            var gearResourceShard = Common.gameConfig.GameStorage.Gears.FirstOrDefault(x => x.Id == item.GearId);
-            if (gearResourceShard is null) continue;
+            var gearResourceShard = gameGears3.FirstOrDefault(x => x.Id == item.GearId);
+            if (gearResourceShard is null || string.IsNullOrEmpty(gearResourceShard.Properties)) continue;
             var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
-            
-            result[gear.mainstat.ToLower().Replace("maxhp", "hp")] += gear.levels[Math.Max(item.Level - 1, 0)];
+            if (gear == null || string.IsNullOrEmpty(gear.mainstat) || gear.levels == null || gear.levels.Count == 0) continue;
+            var key = gear.mainstat.ToLower().Replace("maxhp", "hp").Replace("rf", "eql");
+            if (result.ContainsKey(key))
+            {
+                result[key] += gear.levels[Math.Clamp(item.Level - 1, 0, gear.levels.Count - 1)];
+            }
         }
 
         Logger.Info("liveStat3", $"final stat = {JsonConvert.SerializeObject(result)}");

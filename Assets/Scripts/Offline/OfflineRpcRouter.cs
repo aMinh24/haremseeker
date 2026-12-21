@@ -470,6 +470,7 @@ namespace HaremSeeker.Offline
                 if (src == null || dest == null) return Task.FromResult(false);
 
                 dest.Star = Math.Max(dest.Star, src.Star) + 1;
+                dest.Rarity = Math.Max(dest.Rarity, src.Rarity) + 1;
                 dest.UpdateTime = DateTime.UtcNow.ToString("O");
                 state.Resources.Remove(src);
                 _storage.SaveState(state);
@@ -709,7 +710,15 @@ namespace HaremSeeker.Offline
 
         public Task<IEnumerable<string>> BuildingGacha(ISession session, string resourceId)
         {
-            var pool = new[] { "B-02", "B-03", "B-04", "B-05", "B-06", "B-10" };
+            var pool = new[]
+            {
+                ("BD-02", "Gold Mine", "R-01", "mining"),
+                ("BD-03", "Wealth Flow", "R-04", "mining"),
+                ("BD-04", "Crystal Quarry", "R-02", "mining"),
+                ("BD-05", "Stone Mine", "R-06", "mining"),
+                ("BD-06", "Lumber Mill", "R-03", "mining"),
+                ("BD-10", "Steel Manufacture", "R-11", "produce")
+            };
             lock (_lock)
             {
                 var state = _storage.LoadOrCreateState();
@@ -722,21 +731,25 @@ namespace HaremSeeker.Offline
                     }
                 }
 
-                var bldCode = pool[(int)(_randomDouble() * pool.Length) % pool.Length];
+                var pick = pool[(int)(_randomDouble() * pool.Length) % pool.Length];
                 state.NextSequenceId++;
                 var newId = $"bld-{state.NextSequenceId}";
                 var now = DateTime.UtcNow.ToString("O");
+                var itemSets = pick.Item4 == "produce"
+                    ? new List<string> { "produce", "feature" }
+                    : new List<string> { pick.Item4 };
                 state.Resources.Add(new RpcResource
                 {
                     Id = newId,
-                    ResourceId = bldCode,
-                    Name = bldCode,
+                    ResourceId = pick.Item1,
+                    Name = pick.Item2,
                     Category = "building",
                     Count = 1,
                     Star = 1,
                     Rarity = 1,
-                    Properties = "{}",
+                    Properties = OfflineStorageRepository.BuildSimpleRecipeProperties(pick.Item3, pick.Item4 == "produce" ? 99 : 1000),
                     Units = new List<string>(),
+                    ItemSets = itemSets,
                     Resources = new Dictionary<string, RpcResourceOnTask>(),
                     PendingResources = new Dictionary<string, int>(),
                     PendingFailResources = new Dictionary<string, int>(),

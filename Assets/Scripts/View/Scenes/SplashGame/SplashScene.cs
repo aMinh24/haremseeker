@@ -46,8 +46,11 @@ public partial class SplashScene : MonoBehaviour
 
     private void Start()
     {
-        var gameSettings = GameSettingsController.Instance.gameSettings;
-        Common.gameConfig.AnimatedGameBg = GameSettingsController.Instance.gameSettings.graphicQuality == GraphicQuality.Best;
+        if (GameSettingsController.Instance?.gameSettings != null)
+        {
+            Common.gameConfig.AnimatedGameBg = GameSettingsController.Instance.gameSettings.graphicQuality == GraphicQuality.Best;
+            GameSettingsController.Instance.gameSettings.IsfirstLogin = false;
+        }
         
         Logger.Info("Logger says hi!");
         MouseMgr.SetVisible(false);
@@ -60,7 +63,10 @@ public partial class SplashScene : MonoBehaviour
 
     private IEnumerator OfflineBootRoutine()
     {
-        LoadingSenceGame.Reset();
+        if (LoadingSenceGame != null)
+        {
+            LoadingSenceGame.Reset();
+        }
         AuthenticateProgress(value: .5f, duration: .25f);
         yield return null;
         GotoGame();
@@ -86,11 +92,13 @@ public partial class SplashScene : MonoBehaviour
             
             try
             {
-                if (GameSettingsController.Instance.gameSettings.autoLogin)
+                if (LoadingSenceGame != null)
                 {
-                    // StartCoroutine(IE_CountGameLogin());
-                    
                     LoadingSenceGame.loadingPrefix = LanguageKeys.SplashSceneLoadingResourceTitle.Text();
+                }
+
+                if (GQLController.Instance != null)
+                {
                     isLoggedIn = await GQLController.Instance.InitAuth(AuthenticateProgress);
                 }
             }
@@ -98,7 +106,6 @@ public partial class SplashScene : MonoBehaviour
             {
                 print("SplashScene > InitAuth - Error: " + e.Message);
                 isLoggedIn = false;
-                // Loader.SetActive(false);
             }
         
             _isLoggingIn = false;
@@ -107,28 +114,12 @@ public partial class SplashScene : MonoBehaviour
        
             Logger.Info("HoaiNam", "GoToGame 2");
 
-            if(isLoggedIn)
+            if (!isLoggedIn)
             {
-                Logger.Info("HoaiNam", "GoToGame 3");
-
-                StartCoroutine(IE_GoToGame(isLoggedIn: true));
-                Logger.Info("HoaiNam", "GoToGame 4");
-
+                Logger.Warning("SplashScene", "Offline InitAuth returned false; continuing directly to BaseScene.");
             }
-            else
-            {
-                Logger.Info("HoaiNam", "GoToGame 5");
 
-
-                StartCoroutine(Common.delayCoroutine(0.5f, () =>
-                {
-                    Logger.Info("HoaiNam", "GoToGame 6");
-                    StartCoroutine(IE_GoToGame(isLoggedIn: false));
-                    Logger.Info("HoaiNam", "GoToGame 7");
-                }));
-                Logger.Info("HoaiNam", "GoToGame 8");
-
-            }
+            StartCoroutine(IE_GoToGame(isLoggedIn: true));
         }
         catch (Exception e)
         {
@@ -138,13 +129,14 @@ public partial class SplashScene : MonoBehaviour
 
     private void AuthenticateProgress(object value)
     {
-        if (value is not float percent) return;
+        if (value is not float percent || LoadingSenceGame == null) return;
         percent *= 100f;
         StartCoroutine(LoadingSenceGame.FillToPercentage(percent, .2f));
     }
 
     private void AuthenticateProgress(float value, float duration = -1f)
     {
+        if (LoadingSenceGame == null) return;
         var fillDuration = (duration > 0) ? duration : .5f;
         var percent = value * 100;
         StartCoroutine(LoadingSenceGame.FillToPercentage(percent, fillDuration));
@@ -160,39 +152,13 @@ public partial class SplashScene : MonoBehaviour
     {
         Logger.Info("HoaiNam", "IE_GoToGame");
         isStarted = true;
-        if (GameSettingsController.Instance.gameSettings.IsfirstLogin)
-        {
-            //creat and log creat guest
-            Common.gameConfig.LoginGuest.OnSubmitGuest(true,
-                () =>
-                {
-                    // Loader.SetActive(true);
-                },
-                () =>
-                {
-                    // Loader.SetActive(false);
-                },
-                onLoading: AuthenticateProgress,
-                context: this,
-                prefabSelectLang: prefabSelectLang);
-            yield break;
-        }
-
-        
-        if (!isLoggedIn)
-        {
-            Common.LoadScene(GameScenes.Login, showLoading: false, onLoading: AuthenticateProgress, context: this);
-        }
-        else
-        {
-            OnLoggedIn();
-        }
+        OnLoggedIn();
         yield return null;
     }
 
     public void ManualLogin()
     {
-        Common.LoadScene(GameScenes.Login, showLoading: false, onLoading: AuthenticateProgress, context: this);
+        StartCoroutine(OfflineBootRoutine());
     }
 
     private IEnumerator IE_CountGameLogin(int counter = 10) {
@@ -200,27 +166,14 @@ public partial class SplashScene : MonoBehaviour
         yield return new WaitForSeconds(counter);
         if (!_isLoggingIn) yield break;
        
-        Logger.Info("HoaiNam", "Wait for log in finish => manual login");
-        yield return IE_GoToGame();
+        Logger.Info("HoaiNam", "Wait for log in finish => offline boot");
+        yield return IE_GoToGame(true);
     }
     
     public void OnLoggedIn()
     {
-        if (Common.gameConfig.getGuideView(1))
-        {
-            Common.LoadScene(GameScenes.BaseScene, shouldCleanUpAddressable: true, showLoading: false,
-                onLoading: AuthenticateProgress, context: this);
-        }
-        else
-        {
-            Common.LoadScene(GameScenes.Game01, new RSLoadSceneData()
-            {
-                initGameData = new RSInitGameData()
-                {
-                    gameMode = GameMode.Tutorial
-                }
-            }, forceClearPersistentAddressable: true, showLoading: false, onLoading: AuthenticateProgress, context: this);
-        }
+        Common.LoadScene(GameScenes.BaseScene, shouldCleanUpAddressable: true, showLoading: false,
+            onLoading: AuthenticateProgress, context: this);
     }
 
     private void OnDestroy()

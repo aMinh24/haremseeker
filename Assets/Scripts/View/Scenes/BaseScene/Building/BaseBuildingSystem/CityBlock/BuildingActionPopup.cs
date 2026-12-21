@@ -177,7 +177,10 @@ public class BuildingActionPopup : MonoBehaviour
 		buttonInfo.gameObject.name = "info";
 		buttonRemove.gameObject.name = "remove";
 
-		clickOutsideDetector.OnClickOutside = CloseModal;
+		if (clickOutsideDetector != null)
+		{
+			clickOutsideDetector.OnClickOutside = CloseModal;
+		}
 	}
 
 	private void Start()
@@ -313,15 +316,7 @@ public class BuildingActionPopup : MonoBehaviour
 			switch (buildingData.ResourceId)
 			{
 				case "BD-18":
-					//Common.LoadScene(GameScenes.BettingHouse);
-					ModalController.Instance.OpenModal(
-						BettingHouseModal,
-						showPopupAnimation:false,
-						onBeforeModalSpawn: modal =>
-						{
-							OnModalClose?.Invoke();
-						}
-						);
+					OfflineNetworkGuard.Default.RecordBlocked("BuildingActionPopup.OpenBettingHouseModal", "BettingHouse disabled offline");
 					break;
 
 				default: break;
@@ -519,7 +514,7 @@ public class BuildingActionPopup : MonoBehaviour
 	public Task KeepInChestBox()
 	{
 		// Check if producing is in progress
-		if (selectedSlot.buildingData.ItemSets.Contains("produce"))
+		if (selectedSlot?.buildingData?.ItemSets != null && selectedSlot.buildingData.ItemSets.Contains("produce"))
 		{
 			var isProducing = Common.ProductionTaskValid(selectedSlot.buildingData);
 			if (isProducing)
@@ -536,7 +531,7 @@ public class BuildingActionPopup : MonoBehaviour
 		}
 		
 		// Check if producing building has unclaimed item
-		if (selectedSlot.buildingData.ItemSets.Contains("produce"))
+		if (selectedSlot?.buildingData?.ItemSets != null && selectedSlot.buildingData.ItemSets.Contains("produce"))
 		{
 			if (selectedSlot.buildingData.PendingResources.Any())
 			{

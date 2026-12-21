@@ -420,13 +420,16 @@ public class ProductionBuildingController : MonoBehaviour
 
     private int CalculateProductionQuantity(int currentQuantity, int requiredQuantity)
     {
+        if (requiredQuantity <= 0) return 99;
         int roundedValue = Mathf.RoundToInt(currentQuantity / requiredQuantity);
         return roundedValue;
     }
 
     private async Task SetRequirementResources()
     {
+        if (_productionMethod?.resources == null) return;
         var resourceList = Common.gameConfig.GameStorage.Resources;
+        if (resourceList == null) return;
         int minProductValue = int.MaxValue;
         int limitQuantityProduction = 99;
         if (!(_requirementResourceList.Count > 0))
@@ -441,7 +444,7 @@ public class ProductionBuildingController : MonoBehaviour
                 controller.materialData = resource;
 
                 var currentResource = resourceList.Values.ToList().Find(product => product.ResourceId == resource.id);
-                controller.currentResourceAmount = currentResource.Count;
+                controller.currentResourceAmount = currentResource?.Count ?? 0;
                 controller.materialQuantity = _productionQuantity;
 
 
@@ -456,7 +459,7 @@ public class ProductionBuildingController : MonoBehaviour
 
                 if (_maxNumber > limitQuantityProduction)
                 {
-                    _maxNumber = _productRecipeList.FirstOrDefault().maxCapacity;
+                    _maxNumber = _productRecipeList?.FirstOrDefault()?.maxCapacity ?? limitQuantityProduction;
                 }
 
                 isSufficient.Add(controller.isSufficient);
@@ -483,7 +486,7 @@ public class ProductionBuildingController : MonoBehaviour
             foreach (var rResource in _requirementResourceList)
             {
                 var currentResource = resourceList.Values.ToList().Find(product => product.ResourceId == rResource.materialData.id);
-                rResource.currentResourceAmount = currentResource.Count;
+                rResource.currentResourceAmount = currentResource?.Count ?? 0;
 
                 rResource.materialQuantity = ProductionQuantity;
 
@@ -498,7 +501,7 @@ public class ProductionBuildingController : MonoBehaviour
                 }
                 if (_maxNumber > limitQuantityProduction)
                 {
-                    _maxNumber = _productRecipeList.FirstOrDefault().maxCapacity;
+                    _maxNumber = _productRecipeList?.FirstOrDefault()?.maxCapacity ?? limitQuantityProduction;
 
                 }
 
@@ -520,11 +523,13 @@ public class ProductionBuildingController : MonoBehaviour
 
     private void SetBuildingProperty()
     {
+        if (string.IsNullOrEmpty(BuildingData?.Properties)) return;
         _property = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
+        if (_property?.productRecipe == null || _property.productRecipe.Count == 0) return;
         _productKey = _property.productRecipe.First().Key ?? "";
 
         _productRecipeList = _property.ProductRecipeToList();
-        _productionMethod = Common.GetValueOrDefault(_productRecipeList[0].input, "default");
+        _productionMethod = _productRecipeList.Count > 0 ? Common.GetValueOrDefault(_productRecipeList[0].input, "default") : null;
     }
 
     private async Task SetBuildingProductionRate(string productKey)
@@ -543,10 +548,11 @@ public class ProductionBuildingController : MonoBehaviour
 
     private int GetPendingProductQuantity()
     {
-        var productId = _productRecipeList[0].output.Count == 1 ? _productRecipeList[0].output[0] : null;
-        var quantity = BuildingData.PendingResources[productId];
-
-        return quantity;
+        var productId = _productRecipeList != null && _productRecipeList.Count > 0 && _productRecipeList[0].output?.Count == 1
+            ? _productRecipeList[0].output[0]
+            : null;
+        if (string.IsNullOrEmpty(productId) || BuildingData?.PendingResources == null) return 0;
+        return BuildingData.PendingResources.TryGetValue(productId, out var quantity) ? quantity : 0;
     }
 
     private void ShowButtons(bool isActive)
