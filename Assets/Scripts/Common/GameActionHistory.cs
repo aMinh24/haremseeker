@@ -2,7 +2,7 @@ using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
-using Nakama;
+using HaremSeeker.Offline;
 using System.Linq;
 using Game;
 

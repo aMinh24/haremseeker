@@ -11,7 +11,7 @@ using Game.Rougelike.Constants;
 using Game.Rougelike.Entities;
 using Game.TowerMode;
 using Game.WaveDefense;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using Unity.VisualScripting;

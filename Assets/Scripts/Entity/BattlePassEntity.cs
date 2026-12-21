@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 
 public class ResourceQuantity

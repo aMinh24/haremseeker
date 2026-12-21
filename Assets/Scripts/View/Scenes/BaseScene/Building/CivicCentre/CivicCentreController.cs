@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using EditorCools;
-using Nakama;
+using HaremSeeker.Offline;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using Game;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine.Rendering;
 using UnityEngine.Serialization;

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 using System.Threading.Tasks;
 using Game;
 using GameChat;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using NaughtyAttributes;
 using Unity.VisualScripting;

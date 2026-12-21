@@ -1,5 +1,5 @@
 using DG.Tweening;
-using Nakama;
+using HaremSeeker.Offline;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;

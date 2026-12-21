@@ -4,7 +4,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using Constants;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using GameChat;
 using UnityEngine;

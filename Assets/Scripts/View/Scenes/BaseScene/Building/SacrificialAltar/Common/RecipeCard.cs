@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using System;
 using System.Threading.Tasks;
-using Nakama;
+using HaremSeeker.Offline;
 
 public class RecipeCard : MonoBehaviour {
     public Image product;

@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Game;
 using Game.Generator;
-using Nakama;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;

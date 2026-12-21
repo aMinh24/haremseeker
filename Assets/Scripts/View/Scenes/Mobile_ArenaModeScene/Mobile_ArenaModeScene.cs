@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Game;
-using Nakama;
+using HaremSeeker.Offline;
 using UnityEngine;
 
 namespace Mobile.UI

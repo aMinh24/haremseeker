@@ -5,7 +5,7 @@ using System.Linq;
 using System;
 using Game;
 using NaughtyAttributes;
-using Nakama;
+using HaremSeeker.Offline;
 using UnityEngine.Serialization;
 
 public class TowerModeSceneController : MonoBehaviour

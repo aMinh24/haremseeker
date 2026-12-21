@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using BaseTutorial;
 using Constants;
 using DG.Tweening;
-using Nakama;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using Spine.Unity;

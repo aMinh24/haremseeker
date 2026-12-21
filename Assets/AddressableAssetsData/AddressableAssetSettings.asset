@@ -17,10 +17,10 @@ MonoBehaviour:
     serializedVersion: 2
     Hash: b44395fe8093c8422d9472eecb7b337b
   m_OptimizeCatalogSize: 0
-  m_BuildRemoteCatalog: 1
+  m_BuildRemoteCatalog: 0
   m_BundleLocalCatalog: 0
   m_CatalogRequestsTimeout: 0
-  m_DisableCatalogUpdateOnStart: 0
+  m_DisableCatalogUpdateOnStart: 1
   m_IgnoreUnsupportedFilesInBuild: 0
   m_UniqueBundleIds: 0
   m_NonRecursiveBuilding: 1
@@ -41,7 +41,7 @@ MonoBehaviour:
   m_ContentStateBuildPathProfileVariableName: <default settings path>
   m_CustomContentStateBuildPath: 
   m_ContentStateBuildPath: 
-  m_BuildAddressablesWithPlayerBuild: 0
+  m_BuildAddressablesWithPlayerBuild: 1
   m_overridePlayerVersion: 
   m_GroupAssets:
   - {fileID: 11400000, guid: 4f3851296a8bd48ae8fa6433e5450c2e, type: 2}
@@ -98,9 +98,9 @@ MonoBehaviour:
       - m_Id: f9b862869d4ad4a5694062cf00cbdea6
         m_Value: '{UnityEngine.AddressableAssets.Addressables.RuntimePath}/[BuildTarget]'
       - m_Id: 1db0f6b6badcf46fb93a9035f7799e67
-        m_Value: ServerData/[BuildTarget]
+        m_Value: '[UnityEngine.AddressableAssets.Addressables.BuildPath]/[BuildTarget]'
       - m_Id: 0ec4b806d146947e89edcea05af8c9a3
-        m_Value: http://[PrivateIpAddress]:[HostingServicePort]
+        m_Value: '{UnityEngine.AddressableAssets.Addressables.RuntimePath}/[BuildTarget]'
     - m_InheritedParent: 
       m_Id: f70280fe54b4b4a3d802b34b3f8b6f79
       m_ProfileName: S3_Storage
@@ -112,9 +112,9 @@ MonoBehaviour:
       - m_Id: f9b862869d4ad4a5694062cf00cbdea6
         m_Value: '{UnityEngine.AddressableAssets.Addressables.RuntimePath}/[BuildTarget]'
       - m_Id: 1db0f6b6badcf46fb93a9035f7799e67
-        m_Value: ServerData/[BuildTarget]
+        m_Value: '[UnityEngine.AddressableAssets.Addressables.BuildPath]/[BuildTarget]'
       - m_Id: 0ec4b806d146947e89edcea05af8c9a3
-        m_Value: https://mb-s3.ewr1.vultrobjects.com/[BuildTarget]
+        m_Value: '{UnityEngine.AddressableAssets.Addressables.RuntimePath}/[BuildTarget]'
     m_ProfileEntryNames:
     - m_Id: 24f160040cc584da0a2ae0afff324c96
       m_Name: BuildTarget

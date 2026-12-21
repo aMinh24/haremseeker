@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using TMPro;

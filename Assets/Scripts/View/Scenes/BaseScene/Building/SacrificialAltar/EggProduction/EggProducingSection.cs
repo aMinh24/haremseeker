@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine.UI;
 using Newtonsoft.Json;
-using Nakama;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 using UnityEngine.AddressableAssets;
 

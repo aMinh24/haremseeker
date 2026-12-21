@@ -3,13 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
-using Firebase.Analytics;
 using Game;
 using Newtonsoft.Json;
-using Unity.Services.Analytics;
-using Unity.Services.Core;
 using UnityEngine;
-using UnityEvent = Unity.Services.Analytics.Event;
 
 public enum EventName
 {
@@ -28,7 +24,6 @@ public class Tracker: MonoBehaviour
         }
 
         private List<Action<string, Dictionary<string, object>>> _trackerHandlers = new List<Action<string, Dictionary<string, object>>>();
-      //  private BaseTenjin _tenjin;
         
         private void Awake()
         {
@@ -48,231 +43,17 @@ public class Tracker: MonoBehaviour
         
         public void Init(ServerConfig serverConfig)
         {
-                Logger.Info("Tracker Debug", "Init");
-                // switch (Application.platform)
-                // {
-                //         #if UNITY_EDITOR
-                //         case RuntimePlatform.OSXEditor:
-                //                 if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.macOSEnabled)
-                //                 {
-                //                         _trackerHandler = UseUnityAnalytic;
-                //                 }
-                //                 break;   
-                //         #endif
-                //         case RuntimePlatform.OSXPlayer:
-                //         case RuntimePlatform.LinuxPlayer:
-                //                 if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.macOSEnabled)
-                //                 {
-                //                         _trackerHandler = UseUnityAnalytic;
-                //                 }
-                //                 break;
-                //         case RuntimePlatform.WindowsPlayer:
-                //                 if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.windowsEnabled)
-                //                 {
-                //                         _trackerHandler = UseUnityAnalytic;
-                //                 }
-                //                 break;
-                //         case RuntimePlatform.IPhonePlayer:
-                //                 if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.iOSEnabled)
-                //                 {
-                //                         _trackerHandler =  UseFireBaseAnalytic;
-                //                 }
-                //                 break;
-                //         case RuntimePlatform.Android:
-                //                 if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.androidEnabled)
-                //                 {
-                //                         _trackerHandler =  UseFireBaseAnalytic;
-                //                 }
-                //                 break;
-                //         default: break;
-                // }
-
-                if (IsUsingUnityAnalytics(serverConfig))
-                {
-                        _trackerHandlers.Add(UseUnityAnalytic);    
-                }
-                if (IsUsingFirebaseAnalytics(serverConfig))
-                {
-                        _trackerHandlers.Add(UseFireBaseAnalytic);    
-                }
-                /*if (IsUsingAppflyers(serverConfig))
-                {
-                        _trackerHandlers.Add(UseAppFlyersAnalytic);    
-                }
-                if (IsUsingTenjin(serverConfig))
-                {
-                        _trackerHandlers.Add(UseTenjin);
-                }*/
-                
-                Logger.Info("Tracker Debug", $"platform: {Application.platform} | Tools: {JsonConvert.SerializeObject(_trackerHandlers?.Select(method => method.GetMethodInfo().Name))}");
-        }
-
-        private bool IsUsingUnityAnalytics(ServerConfig serverConfig)
-        {
-                switch (Application.platform)
-                {
-                        case RuntimePlatform.OSXPlayer:
-                        case RuntimePlatform.LinuxPlayer:
-                                return serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.macOSEnabled;
-                        case RuntimePlatform.WindowsPlayer:
-                                return serverConfig.unityAnalytics.enabled &&
-                                       serverConfig.unityAnalytics.windowsEnabled;
-                        case RuntimePlatform.IPhonePlayer:
-                                return serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.iOSEnabled;
-                        case RuntimePlatform.Android:
-                                return serverConfig.unityAnalytics.enabled &&
-                                       serverConfig.unityAnalytics.androidEnabled;
-                        default:
-                                return serverConfig.unityAnalytics.enabled && Application.isEditor;
-                }  
-        }
-        
-        private bool IsUsingFirebaseAnalytics(ServerConfig serverConfig)
-        {
-                switch (Application.platform)
-                {
-                        case RuntimePlatform.OSXPlayer:
-                        case RuntimePlatform.LinuxPlayer:
-                                return serverConfig.firebaseAnalytics.enabled && serverConfig.firebaseAnalytics.macOSEnabled;
-                        case RuntimePlatform.WindowsPlayer:
-                                return serverConfig.firebaseAnalytics.enabled &&
-                                       serverConfig.firebaseAnalytics.windowsEnabled;
-                        case RuntimePlatform.IPhonePlayer:
-                                return serverConfig.firebaseAnalytics.enabled && serverConfig.firebaseAnalytics.iOSEnabled;
-                        case RuntimePlatform.Android:
-                                return serverConfig.firebaseAnalytics.enabled &&
-                                       serverConfig.firebaseAnalytics.androidEnabled;
-                        default:
-                                return serverConfig.firebaseAnalytics.enabled && Application.isEditor;
-                }  
-        }
-        
-        private bool IsUsingAppflyers(ServerConfig serverConfig)
-        {
-                switch (Application.platform)
-                {
-                        case RuntimePlatform.OSXPlayer:
-                        case RuntimePlatform.LinuxPlayer:
-                        case RuntimePlatform.WindowsPlayer:
-                                return false;
-                        case RuntimePlatform.IPhonePlayer:
-                        case RuntimePlatform.Android:
-                                return true;
-                        default:
-                                return Application.isEditor;
-                }  
-        }
-        
-        private bool IsUsingTenjin(ServerConfig serverConfig)
-        {
-                switch (Application.platform)
-                {
-                        case RuntimePlatform.OSXPlayer:
-                        case RuntimePlatform.LinuxPlayer:
-                        case RuntimePlatform.WindowsPlayer:
-                                return false;
-                        case RuntimePlatform.IPhonePlayer:
-                        case RuntimePlatform.Android:
-                                return true;
-                        default:
-                                return Application.isEditor;
-                }  
+                Logger.Info("Tracker Debug", "Init (offline no-op)");
+                _trackerHandlers.Clear();
         }
 
         public void SetUserCustomId(string userId)
         {
-              //  AppsFlyer.setCustomerUserId(userId);
-                FirebaseAnalytics.SetUserId(userId);
-                UnityServices.ExternalUserId = userId;
-                Logger.ValidInfo("[Tracker] Service custom id loaded", userId);
+                Logger.ValidInfo("[Tracker] Offline custom id set", userId);
         }
-        
-        /*public void SetTenjin(BaseTenjin tenjin)
-        {
-                _tenjin = tenjin;
-        }*/
-        
+
         void OnApplicationPause(bool pauseStatus)
         {
-                if (pauseStatus) return;
-                Reconnect();
-        }
-
-        /// <summary>
-        /// Reconnect alalytics
-        /// </summary>
-        private void Reconnect()
-        {
-             //   _tenjin?.Connect();
-        }
-        
-        /*private static void UseTenjin(string eventName, Dictionary<string, object> data = null)
-        {
-                Logger.Info("Tracker Debug " + $"Tenjin | event {eventName} |data: " + JsonConvert.SerializeObject(data));
-                
-                if (Instance._tenjin is null)
-                {
-                        Logger.Warning("Tracker Debug", "Tenjin is null");
-                        return;
-                }
-                
-                Instance._tenjin.SendEvent(eventName, JsonConvert.SerializeObject(data));
-        }*/
-        
-        /*private static void UseAppFlyersAnalytic(string eventName, Dictionary<string, object> data = null)
-        {
-                Logger.Info("Tracker Debug " + $"AppFlyers | event {eventName} |data: " + JsonConvert.SerializeObject(data));
-                
-                Dictionary<string, string> eventValues = new Dictionary<string, string>();
-                if (data != null)
-                {
-                        data.Keys.ToList().ForEach(key =>
-                        {
-                                eventValues.Add(key, data[key].ToString());
-                        });
-                }
-                AppsFlyer.sendEvent(eventName, eventValues);
-        }*/
-
-        private static void UseUnityAnalytic(string eventName, Dictionary<string, object> data = null)
-        {
-                Logger.Info("Tracker Debug " + $"UA | event {eventName} |data: " + JsonConvert.SerializeObject(data));
-
-                var customEvent = new CustomEvent(eventName);
-
-                if (data != null)
-                {
-                        foreach (var item in data)
-                        {
-                                customEvent.SetCustomParameter(item.Key, item.Value);
-                        }
-                }
-
-                AnalyticsService.Instance.RecordEvent(customEvent);
-        }
-
-        private static void UseFireBaseAnalytic(string eventName, Dictionary<string, object> data = null)
-        {
-                Logger.Info("Tracker Debug " + $"Firebase | event {eventName}| data: " + JsonConvert.SerializeObject(data));
-                
-                if (data != null)
-                {
-                        var eventParameters = new List<Parameter>() {};
-                
-                        foreach (var item in data)
-                        {
-                                eventParameters.Add(Fb_CreateCustomParameter(item.Key, item.Value));
-                        }
-                        
-                        FirebaseAnalytics.LogEvent(
-                                eventName,
-                                eventParameters.ToArray()
-                        );
-                
-                        return;
-                }
-                
-                FirebaseAnalytics.LogEvent(eventName);
         }
 
         private void ExecuteHandlers(string eventName, Dictionary<string, object> data = null)
@@ -521,33 +302,6 @@ public class Tracker: MonoBehaviour
                 });
         }
         
-        private static Parameter Fb_CreateCustomParameter(string parameterName, object value)
-        {
-                if (value is string)
-                {
-                        return new Parameter(parameterName,(string)value);
-                }
-                if (value is float)
-                {
-                        
-                        return new Parameter(parameterName,(float)value);
-                }
-                if (value is int){
-                        return new Parameter(parameterName,(int)value);
-                }
-                if (value is bool)
-                {
-                        return new Parameter(parameterName,Convert.ToInt32(value));
-                }
-
-                if (value != null)
-                {
-                        return new Parameter(parameterName,JsonConvert.SerializeObject(value));
-                }
-
-                return null;
-        }
-        
         public class Utility
         {
                 public static UnitConfigListTrack GetUnitConfigListTrack(List<UnitConfig> units)
@@ -625,40 +379,4 @@ public class Tracker: MonoBehaviour
                 }
                 
         }        
-}
-
-public class CustomEvent : UnityEvent
-{
-        public CustomEvent(string name) : base(name)
-        {
-        }
-
-        public void SetCustomParameter(string parameterName, object value)
-        {
-                if (value is string)
-                {
-                        SetParameter(parameterName,(string)value);
-                        return;
-                }
-                if (value is float)
-                {
-                        SetParameter(parameterName,(float)value);
-                        return;
-                }
-                if (value is int)
-                {
-                        SetParameter(parameterName,(int)value);
-                        return;
-                }
-                if (value is bool)
-                {
-                        SetParameter(parameterName,(bool)value);
-                        return;
-                }
-
-                if (value != null)
-                {
-                        SetParameter(parameterName,JsonConvert.SerializeObject(value));
-                }
-        }
 }

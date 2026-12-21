@@ -6,17 +6,8 @@ using UnityEngine;
 using UnityEngine.UI;
 
 using NaughtyAttributes;
-using Unity.Services.Analytics;
-using Unity.Services.Core;
-using Unity.Services.Core.Environments;
 #if UNITY_IPHONE
 using UnityEngine.iOS;
-#endif
-
-
-#if UNITY_ANDROID || UNITY_IPHONE
-using Firebase.Analytics;
-using Firebase.Crashlytics;
 #endif
 
 
@@ -64,335 +55,22 @@ public partial class SplashScene : MonoBehaviour
         
         Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
-        StartCoroutine(CheckInternetAndLoadData());
-        InitAnalyticsAndCrashlytics();
+        StartCoroutine(OfflineBootRoutine());
     }
 
-    private static async void InitFirebaseConfig(ServerConfig serverConfig)
-    {
-        if (!serverConfig.firebaseAnalytics.enabled && !serverConfig.firebaseAnalytics.enabled) return;
-        
-        await Firebase.FirebaseApp.CheckAndFixDependenciesAsync().ContinueWith(task => {
-            var dependencyStatus = task.Result;
-            if (dependencyStatus == Firebase.DependencyStatus.Available)
-            {
-                var isAnalyticsEnabled = false;
-                var isCrashlyticsEnabled = false;
-
-                switch (Application.platform)
-                {
-                    case RuntimePlatform.OSXPlayer:
-                    case RuntimePlatform.LinuxPlayer:
-                        if (serverConfig.firebaseAnalytics.enabled && serverConfig.firebaseAnalytics.macOSEnabled)
-                        {
-                            isAnalyticsEnabled = true;
-                        }
-                        
-                        if (serverConfig.firebaseCrashlytics.enabled && serverConfig.firebaseCrashlytics.macOSEnabled)
-                        {
-                            isCrashlyticsEnabled = true;
-                        }
-                        break;
-                    case RuntimePlatform.WindowsPlayer:
-                    {
-                        if (serverConfig.firebaseAnalytics.enabled && serverConfig.firebaseAnalytics.windowsEnabled)
-                        {
-                            isAnalyticsEnabled = true;
-                        }
-                        
-                        if (serverConfig.firebaseCrashlytics.enabled && serverConfig.firebaseCrashlytics.windowsEnabled)
-                        {
-                            isCrashlyticsEnabled = true;
-                        }
-
-                        break;
-                    }
-                    case RuntimePlatform.IPhonePlayer:
-                        if (serverConfig.firebaseAnalytics.enabled && serverConfig.firebaseAnalytics.iOSEnabled)
-                        {
-                            isAnalyticsEnabled = true;
-                        }
-                        
-                        if (serverConfig.firebaseCrashlytics.enabled && serverConfig.firebaseCrashlytics.iOSEnabled)
-                        {
-                            isCrashlyticsEnabled = true;
-                        }
-                        break;
-                    case RuntimePlatform.Android:
-                        if (serverConfig.firebaseAnalytics.enabled && serverConfig.firebaseAnalytics.androidEnabled)
-                        {
-                            isAnalyticsEnabled = true;
-                        }
-                        
-                        if (serverConfig.firebaseCrashlytics.enabled && serverConfig.firebaseCrashlytics.androidEnabled)
-                        {
-                            isCrashlyticsEnabled = true;
-                        }
-                        break;
-                    default:
-                        if(Application.isEditor)
-                        {
-                            isCrashlyticsEnabled = true;
-                            isAnalyticsEnabled = true;
-                        }
-                        break;
-                }
-                #if UNITY_ANDROID || UNITY_IPHONE
-                if(isAnalyticsEnabled)
-                {
-                    FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
-                    print($"Firebase analytics initialized done.");
-                }
-                if(isCrashlyticsEnabled)
-                {
-                    Crashlytics.ReportUncaughtExceptionsAsFatal = true;
-                    
-                    print($"Firebase crashlytics initialized done.");
-                }
-                #endif
-            }
-            else
-            {
-                UnityEngine.Debug.LogError(System.String.Format(
-                    "Could not resolve all Firebase dependencies: {0}",dependencyStatus));
-                // Firebase Unity SDK is not safe to use here.
-            }
-        });
-    }
-
-    /*private static void InitTenjin(ServerConfig serverConfig)
-    {
-        var apiKey = "";
-        
-        #if UNITY_IPHONE
-        apiKey = "TVMDUKWN58EMXQUWJYGNG4NSDQYJXZ2Z";
-        if (ServerController.IsDevServer)
-        {
-            apiKey = "ZFHYAQRFWQAW1CSFS6H8JNBQANMCMSKF";
-        }
-        #elif UNITY_ANDROID
-        apiKey = "EIZNEFC5VAWSF9TUV5KYYYZSQ4Y15WUF";
-        if (ServerController.IsDevServer)
-        {
-            apiKey = "GTWKHSGSMAKJYCVPTX7FCQZVDDSXT9LA";
-        }
-        #endif
-
-        if (apiKey == "") return;
-        var instance = Tenjin.getInstance(apiKey);
-
-#if UNITY_ANDROID
-            instance.SetAppStoreType(AppStoreType.googleplay);
-#endif
-
-        
-        
-        
-#if UNITY_IOS
-      if (new Version(Device.systemVersion).CompareTo(new Version("14.0")) >= 0) {
-        // Tenjin wrapper for requestTrackingAuthorization
-        instance.RequestTrackingAuthorizationWithCompletionHandler((status) => {
-          Debug.Log("===> App Tracking Transparency Authorization Status: " + status);
-
-          // Sends install/open event to Tenjin
-          instance.Connect();
-
-        });
-      }
-      else {
-          instance.Connect();
-      }
-#elif UNITY_ANDROID
-
-        // Sends install/open event to Tenjin
-        instance.Connect();
-
-#endif
-        instance.SendEvent("Event Connect");
-        
-        
-        Tracker.Instance?.SetTenjin(instance);
-    }
-
-    private static void InitAppFlyers(ServerConfig serverConfig)
-    {
-        // if (!serverConfig.appflyersAnalytics.enabled && !serverConfig.appflyersAnalytics.enabled) return;
-        
-        #if UNITY_IOS && !UNITY_EDITOR
-        AppsFlyer.waitForATTUserAuthorizationWithTimeoutInterval(60);
-        #endif
-        
-        AppsFlyer.setIsDebug(ServerController.IsDevServer);
-        #if UNITY_ANDROID
-        if (ServerController.IsDevServer)
-        {
-            AppsFlyer.initSDK("hGsVTBdaZSApp35huj7cvb", "com.MonsterStudiosInc.RuneSeeker");
-        }
-        else
-        {
-            // AppsFlyer.initSDK("hGsVTBdaZSApp35huj7cvb", "com.MonsterStudiosInc.RuneSeeker");
-        }
-        #elif UNITY_IPHONE
-        if (ServerController.IsDevServer)
-        {
-            AppsFlyer.initSDK("hGsVTBdaZSApp35huj7cvb", "6476439155");
-            print("init SDK AppsFlyer dev");
-            // AppsFlyer.initSDK("hGsVTBdaZSApp35huj7cvb", "com.Monster-Studios-Inc.RuneSeeker");
-        }
-        else
-        {
-            AppsFlyer.initSDK("hGsVTBdaZSApp35huj7cvb", "6476439155");
-            print("init SDK AppsFlyer pro");
-            // AppsFlyer.initSDK("hGsVTBdaZSApp35huj7cvb", "com.MonsterStudiosInc.RuneSeeker");
-        }
-        #endif
-        
-        var consent = AppsFlyerConsent.ForGDPRUser(true, true);
-        AppsFlyer.setConsentData(consent);
-        
-        AppsFlyer.setCustomerUserId("demoId");
-        
-        AppsFlyer.startSDK();
-    }*/
-
-    private static async void InitUnityAnalytics(ServerConfig serverConfig)
-    {
-        try
-        {
-            var isEnabled = false;
-            switch (Application.platform)
-            {
-                case RuntimePlatform.OSXPlayer:
-                case RuntimePlatform.LinuxPlayer:
-                    if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.macOSEnabled)
-                    {
-                        isEnabled = true;
-                    }
-                    break;
-                case RuntimePlatform.WindowsPlayer:
-                {
-                    if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.windowsEnabled)
-                    {
-                        isEnabled = true;
-                    }
-                    
-                    break;
-                }
-                case RuntimePlatform.IPhonePlayer:
-                    if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.iOSEnabled)
-                    {
-                        isEnabled = true;
-                    }
-                    
-                    break;
-                case RuntimePlatform.Android:
-                    if (serverConfig.unityAnalytics.enabled && serverConfig.unityAnalytics.androidEnabled)
-                    {
-                        isEnabled = true;
-                    }
-                    
-                    break;
-                default:
-                    if(Application.isEditor)
-                    {
-                        isEnabled = true;
-                    }
-                    break;
-            }
-
-            if (!isEnabled) return;
-            var options = new InitializationOptions();
-            var env = ServerController.IsDevServer ? "development" : "production";
-            options.SetEnvironmentName(env);
-            
-            await UnityServices.InitializeAsync(options);
-            AnalyticsService.Instance.StartDataCollection();
-            
-            Tracker.Instance.Init(serverConfig);
-            Logger.NotificationInfo($"Unity analytics initialized done. ({env})");
-        }
-        catch (ConsentCheckException e)
-        {
-            print(e.ToString());
-            print($"Unity analytics initialized ERROR.");
-        }
-        
-        
-    }
-    
-    private static async void InitAnalyticsAndCrashlytics()
-    {
-        var serverConfig = await GameStorage.GetServerConfig();
-        
-        #if UNITY_ANDROID || UNITY_IPHONE
-        InitFirebaseConfig(serverConfig);
-        /*InitAppFlyers(serverConfig);
-        InitTenjin(serverConfig);*/
-        #endif
-        
-        InitUnityAnalytics(serverConfig);
-    }
-    
-    
-
-    private IEnumerator CheckInternetAndLoadData()
+    private IEnumerator OfflineBootRoutine()
     {
         LoadingSenceGame.Reset();
-        // StartCoroutine(LoadingSenceGame.FillToPercentage(100, 30));
-        
-        const float checkInterval = 0.25f; // Interval between checks
-        const float timeout = 10f; // Timeout for internet connection check
-        var checks = 0;
-        var isInternetChecked = false;
-
-        while (checks < 3)
-        {
-            checks++;
-            Debug.Log("Checking internet connection, attempt: " + checks);
-
-            yield return StartCoroutine(Common.checkInternetConnection((isConnected) =>
-            {
-                isInternetChecked = isConnected;
-            }, timeout));
-
-
-            if (isInternetChecked)
-            {
-                if(Application.platform == RuntimePlatform.Android)
-                {
-                    ListAllAddressableGroups(); // -> CheckForUpate
-                }
-                else
-                {
-                    AuthenticateProgress(value: .5f, duration: 1f);
-                    CheckForUpdate();
-                }
-                
-                yield break;
-            }
-            else
-            {
-                yield return new WaitForSeconds(checkInterval);
-            }
-
-        }
-
-        Debug.Log("Failed to check internet connection after 3 attempts."+isInternetChecked);
-        if (!isInternetChecked)
-        {
-            ShowRetryDialog();
-        }
+        AuthenticateProgress(value: .5f, duration: .25f);
+        yield return null;
+        GotoGame();
     }
     
     
 
     private void ShowRetryDialog()
     {
-        ModalController.Instance.ShowAlert(LanguageKeys.LoginDialogErrorSessionExpiredTitle.Text(), LanguageKeys.ErrorNoInternet.Text(), okText: LanguageKeys.CommonOkBtn.Text(), onOk:
-            () =>
-            {
-                StartCoroutine(CheckInternetAndLoadData());
-            } );
+        StartCoroutine(OfflineBootRoutine());
     }
     
 
@@ -472,44 +150,10 @@ public partial class SplashScene : MonoBehaviour
         StartCoroutine(LoadingSenceGame.FillToPercentage(percent, fillDuration));
     }
 
-    public async void CheckForUpdate()
+    public void CheckForUpdate()
     {
-        Logger.Info("HoaiNam", "CheckForUpdate");
-
         isStarted = true;
-        
-        var result = await AutoUpdate.CheckForUpdate();
-        if (!result.newVersionAvailable)
-        {
-            GotoGame();
-            return;
-        }
-
-        if (result.forceUpdate)
-        {
-            ModalController.Instance.ShowAlert(
-                title: "New Version", 
-                message: result.message,
-                okText: "Download",
-                onOk: () =>
-                {
-                    AutoUpdate.DownloadNewVersion(result.versionConfig);
-                    Common.QuitApplication(true);
-                } );
-        }
-        else
-        {
-            ModalController.Instance.ShowConfirm(
-                title: "New Version", 
-                message: result.message, 
-                okText:"OK", cancelText: "Cancel", 
-                onOk: () =>
-                {   
-                    AutoUpdate.DownloadNewVersion(result.versionConfig);
-                    Common.QuitApplication(true);
-                }, 
-                onCancel: GotoGame);
-        }
+        GotoGame();
     }
 
     private IEnumerator IE_GoToGame(bool isLoggedIn = false)

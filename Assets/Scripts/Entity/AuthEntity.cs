@@ -1,6 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Serialization;

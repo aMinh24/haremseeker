@@ -7,7 +7,7 @@ using Constants;
 using Game;
 using Game.Rougelike.Entities;
 using JetBrains.Annotations;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine.Serialization;
@@ -364,22 +364,6 @@ public class ServerConfig
 	[JsonProperty("drag_merge_delay")]
 	public float dragMergeDelay;
 	
-	[JsonProperty("firebase_enabled")]
-	public bool firebaseEnabled;
-	
-	[JsonProperty("firebase_analytics")]
-	public ServerPlatformSetting firebaseAnalytics;
-	
-	[JsonProperty("appflyers_analytics")]
-	public ServerPlatformSetting appflyersAnalytics;
-	
-	[JsonProperty("firebase_crashlytics")]
-	public ServerPlatformSetting firebaseCrashlytics;
-	
-	[JsonProperty("unity_analytics")]
-	public ServerPlatformSetting unityAnalytics;
-	
-
 	[JsonProperty("unit_info")]
 	public bool showUnitInfo;
 	

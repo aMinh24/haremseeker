@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine.UI;
 using EditorCools;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 
 public class QuestsPopupController : MonoBehaviour

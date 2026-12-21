@@ -7,8 +7,7 @@ using System.Collections;
 using System.Linq;
 using Game;
 using NaughtyAttributes;
-using Nakama;
-using Nakama.TinyJson;
+using HaremSeeker.Offline;
 
 public class ArenaSceneController : MonoBehaviour
 {

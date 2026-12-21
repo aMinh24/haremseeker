@@ -39,16 +39,21 @@ namespace AmplifyShaderEditor
 
 		private void DisplayShaderContext( ParentNode node, Rect r )
 		{
-			if ( m_dummyCommand == null )
-				m_dummyCommand = new MenuCommand( this, 0 );
+			GenericMenu menu = new GenericMenu();
+			ShaderInfo[] shaders = ShaderUtil.GetAllShaderInfo();
+			for ( int i = 0; i < shaders.Length; i++ )
+			{
+				string shaderName = shaders[ i ].name;
+				if ( string.IsNullOrEmpty( shaderName ) || shaderName.StartsWith( "Hidden/", StringComparison.Ordinal ) )
+					continue;
 
-			if ( m_dummyMaterial == null )
-				m_dummyMaterial = new Material( Shader.Find( "Hidden/ASESShaderSelectorUnlit" ) );
-
-#pragma warning disable 0618
-			UnityEditorInternal.InternalEditorUtility.SetupShaderMenu( m_dummyMaterial );
-#pragma warning restore 0618
-			EditorUtility.DisplayPopupMenu( r, ShaderPoputContext, m_dummyCommand );
+				bool isCurrent = string.Equals( shaderName, m_fallbackShader, StringComparison.Ordinal );
+				menu.AddItem( new GUIContent( shaderName ), isCurrent, () =>
+				{
+					OnSelectedShaderPopup( shaderName, Shader.Find( shaderName ) );
+				} );
+			}
+			menu.DropDown( r );
 		}
 
 		private void OnSelectedShaderPopup( string command, Shader shader )

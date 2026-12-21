@@ -5,7 +5,7 @@ using TMPro;
 using System;
 using System.Threading.Tasks;
 using System.Linq;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using System.Collections;
 

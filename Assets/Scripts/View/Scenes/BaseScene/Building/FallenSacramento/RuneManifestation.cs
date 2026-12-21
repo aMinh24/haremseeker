@@ -6,8 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using dnntung.Tutorial;
-using Nakama;
-using ApiResponseException = Nakama.Console.ApiResponseException;
+using HaremSeeker.Offline;
 
 public class RuneManifestation : MonoBehaviour {
     [Header("UI")]

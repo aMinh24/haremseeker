@@ -4,7 +4,7 @@ using UnityEngine;
 using System;
 using System.Linq;
 using Game.Modals.BrokkrForge;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine.UI;

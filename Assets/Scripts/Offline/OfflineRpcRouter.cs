@@ -1,0 +1,1636 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace HaremSeeker.Offline
+{
+    /// <summary>
+    /// Local offline implementation of all 85+ RuneSeeker RPC methods.
+    /// Category A: real state persisted via OfflineStorageRepository + Resources/Jsons configs.
+    /// Category B: safe offline stub responses recorded via OfflineNetworkGuard.RecordStubbed.
+    /// Category C: online-only actions disabled offline and recorded via OfflineNetworkGuard.RecordBlocked.
+    /// </summary>
+    public sealed class OfflineRpcRouter
+    {
+        private readonly OfflineStorageRepository _storage;
+        private readonly OfflineAuthProvider _auth;
+        private readonly OfflineNetworkGuard _guard;
+        private readonly Func<double> _randomDouble;
+        private readonly object _lock = new object();
+
+        public OfflineStorageRepository Storage => _storage;
+        public OfflineAuthProvider Auth => _auth;
+        public OfflineNetworkGuard Guard => _guard;
+
+        public OfflineRpcRouter(
+            OfflineStorageRepository storage,
+            OfflineAuthProvider auth = null,
+            OfflineNetworkGuard guard = null,
+            Func<double> randomDouble = null)
+        {
+            _storage = storage ?? throw new ArgumentNullException(nameof(storage));
+            _auth = auth ?? new OfflineAuthProvider(_storage);
+            _guard = guard ?? OfflineNetworkGuard.Default;
+            var rng = new Random();
+            _randomDouble = randomDouble ?? (() => rng.NextDouble());
+        }
+
+        #region Category A — Base & Resources
+
+        public Task<RpcCastle> GetCastle(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                state.Castle.HeroLevel = state.Hero.Level;
+                return Task.FromResult(CloneJson(state.Castle));
+            }
+        }
+
+        public Task<IEnumerable<RpcResource>> ListGameResource(ISession session, string category, string itemSets = "")
+        {
+            var cat = (category ?? string.Empty).Trim().ToLowerInvariant();
+            var list = new List<RpcResource>();
+            var now = DateTime.UtcNow.ToString("O");
+
+            if (cat == "building")
+            {
+                var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Buildings");
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    try
+                    {
+                        var arr = JObject.Parse(raw)["buildings"] as JArray;
+                        if (arr != null)
+                        {
+                            foreach (var b in arr)
+                            {
+                                list.Add(new RpcResource
+                                {
+                                    Id = b["id"]?.ToString() ?? string.Empty,
+                                    ResourceId = b["id"]?.ToString() ?? string.Empty,
+                                    Name = b["name"]?.ToString() ?? string.Empty,
+                                    Description = b["desc"]?.ToString() ?? string.Empty,
+                                    Category = "building",
+                                    Properties = b.ToString(Formatting.None),
+                                    Count = 1,
+                                    Star = 1,
+                                    StartTime = now,
+                                    UpdateTime = now
+                                });
+                            }
+                        }
+                    }
+                    catch { /* Fallback to state below */ }
+                }
+            }
+
+            if (list.Count == 0)
+            {
+                lock (_lock)
+                {
+                    var state = _storage.LoadOrCreateState();
+                    list = FilterResources(state.Resources, cat, itemSets);
+                }
+            }
+
+            return Task.FromResult<IEnumerable<RpcResource>>(list);
+        }
+
+        public Task<IEnumerable<RpcResource>> ListResource(ISession session, string category = "", string itemSets = "")
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var result = FilterResources(state.Resources, category, itemSets);
+                return Task.FromResult<IEnumerable<RpcResource>>(result);
+            }
+        }
+
+        public Task<IEnumerable<RpcResource>> ListResourceOnMap(ISession session, IEnumerable<string> userResourceIds = null)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var filterIds = userResourceIds?.Where(x => !string.IsNullOrEmpty(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                IEnumerable<RpcResource> query = state.Resources.Where(r =>
+                    r != null &&
+                    string.Equals(r.Category, "building", StringComparison.OrdinalIgnoreCase) &&
+                    !string.IsNullOrEmpty(r.Slot));
+
+                if (filterIds != null && filterIds.Count > 0)
+                {
+                    query = state.Resources.Where(r => r != null && filterIds.Contains(r.Id));
+                }
+
+                return Task.FromResult<IEnumerable<RpcResource>>(CloneJson(query.ToList()));
+            }
+        }
+
+        public Task<IEnumerable<RpcResourceShard>> ListResourceShard(ISession session, string category)
+        {
+            var cat = (category ?? string.Empty).Trim().ToLowerInvariant();
+            var list = new List<RpcResourceShard>();
+
+            if (cat == "gear")
+            {
+                var slots = new[] { "weapon", "armor", "ring", "talisman" };
+                var mainStats = new[] { "ATK", "HP", "SPD", "RF" };
+                var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Gears");
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    try
+                    {
+                        var gears = JObject.Parse(raw)["gears"] as JArray;
+                        if (gears != null)
+                        {
+                            for (int i = 0; i < gears.Count; i++)
+                            {
+                                var g = gears[i];
+                                var id = g["id"]?.ToString() ?? $"E-0{i + 1}";
+                                var props = new
+                                {
+                                    id,
+                                    name = g["name"]?.ToString() ?? id,
+                                    slot = slots[i % slots.Length],
+                                    mainstat = mainStats[i % mainStats.Length],
+                                    levels = new[] { 1, 2, 3, 4, 5 },
+                                    max_level = 5
+                                };
+                                list.Add(new RpcResourceShard
+                                {
+                                    Id = id,
+                                    Category = "gear",
+                                    Properties = JsonConvert.SerializeObject(props)
+                                });
+                            }
+                        }
+                    }
+                    catch { /* Return empty or fallback */ }
+                }
+
+                if (list.Count == 0)
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var id = $"E-0{i + 1}";
+                        list.Add(new RpcResourceShard
+                        {
+                            Id = id,
+                            Category = "gear",
+                            Properties = JsonConvert.SerializeObject(new
+                            {
+                                id,
+                                name = $"Gear {id}",
+                                slot = slots[i],
+                                mainstat = mainStats[i],
+                                levels = new[] { 1, 2, 3, 4, 5 },
+                                max_level = 5
+                            })
+                        });
+                    }
+                }
+            }
+
+            return Task.FromResult<IEnumerable<RpcResourceShard>>(list);
+        }
+
+        public Task<int> CountUserResource(ISession session, string resourceId)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                return Task.FromResult(GetResourceCount(state, resourceId));
+            }
+        }
+
+        public Task<bool> AddResourceToMap(ISession session, string userResourceId, string slot, string property)
+        {
+            if (string.IsNullOrEmpty(userResourceId)) return Task.FromResult(false);
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var target = state.Resources.FirstOrDefault(r => r.Id == userResourceId || r.ResourceId == userResourceId);
+                if (target == null) return Task.FromResult(false);
+                target.Slot = slot ?? string.Empty;
+                if (!string.IsNullOrEmpty(property)) target.Properties = property;
+                target.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> DeleteResourceToMap(ISession session, string userResourceId, string slot)
+        {
+            if (string.IsNullOrEmpty(userResourceId)) return Task.FromResult(false);
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var target = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (target == null) return Task.FromResult(false);
+                target.Slot = string.Empty;
+                target.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> CollectResources(ISession session, string userResourceId, int position = 0)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (building == null) return Task.FromResult(false);
+
+                building.PendingResources ??= new Dictionary<string, int>();
+                if (building.PendingResources.Count > 0)
+                {
+                    foreach (var kv in building.PendingResources.ToList())
+                    {
+                        AddResource(state, kv.Key, Math.Max(0, kv.Value));
+                    }
+                    building.PendingResources.Clear();
+                }
+                else
+                {
+                    // Collect baseline yield for completed job / idle mine
+                    AddResource(state, "R-01", 100);
+                }
+
+                building.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> AddUnitToMap(ISession session, string userResourceId, string slot, string property, string unit)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (building == null) return Task.FromResult(false);
+
+                var units = building.Units?.ToList() ?? new List<string>();
+                if (!string.IsNullOrEmpty(unit) && !units.Contains(unit)) units.Add(unit);
+                building.Units = units;
+                building.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> DeleteUnitToMap(ISession session, string userResourceId, string slot, string property, string unit)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (building == null) return Task.FromResult(false);
+
+                var units = building.Units?.ToList() ?? new List<string>();
+                units.RemoveAll(u => u == unit);
+                building.Units = units;
+                building.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> AddResourceToUnit(ISession session, string unitResourceId, string cardResourceId)
+        {
+            if (string.IsNullOrEmpty(unitResourceId) || string.IsNullOrEmpty(cardResourceId))
+            {
+                return Task.FromResult(false);
+            }
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                // Ensure card is only equipped on one unit
+                foreach (var kv in state.UnitCards)
+                {
+                    kv.Value.RemoveAll(c => c == cardResourceId);
+                }
+                if (!state.UnitCards.TryGetValue(unitResourceId, out var list))
+                {
+                    list = new List<string>();
+                    state.UnitCards[unitResourceId] = list;
+                }
+                if (!list.Contains(cardResourceId)) list.Add(cardResourceId);
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> DeleteResourceToUnit(ISession session, string unitResourceId, string cardResourceId)
+        {
+            if (string.IsNullOrEmpty(unitResourceId) || string.IsNullOrEmpty(cardResourceId))
+            {
+                return Task.FromResult(false);
+            }
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (state.UnitCards.TryGetValue(unitResourceId, out var list))
+                {
+                    list.RemoveAll(c => c == cardResourceId);
+                    _storage.SaveState(state);
+                }
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<Dictionary<string, RpcCards>> ListResourceOnUnit(ISession session, string[] unitResourceIds)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var result = new Dictionary<string, RpcCards>();
+                var ids = unitResourceIds ?? state.UnitCards.Keys.ToArray();
+
+                foreach (var unitId in ids)
+                {
+                    if (string.IsNullOrEmpty(unitId)) continue;
+                    var cardIds = state.UnitCards.TryGetValue(unitId, out var equipped) ? equipped : new List<string>();
+                    var cards = state.Resources.Where(r => r != null && cardIds.Contains(r.Id)).ToList();
+                    result[unitId] = new RpcCards { Cards = CloneJson(cards) };
+                }
+
+                return Task.FromResult(result);
+            }
+        }
+
+        public Task<bool> StartProduceToMap(ISession session, string userResourceId, string slot, string property, int quantity, int position, bool useInstant = false)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (building == null) return Task.FromResult(false);
+
+                var qty = Math.Max(1, quantity);
+                var now = DateTime.UtcNow;
+                var end = useInstant ? now : now.AddMinutes(5 * qty);
+                var key = string.IsNullOrEmpty(property) ? $"pos_{position}" : property;
+
+                building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
+                building.Resources[key] = new RpcResourceOnTask
+                {
+                    Stat = 1,
+                    SubStat = 0,
+                    Position = position,
+                    Quantity = qty,
+                    QuantityUsed = 0,
+                    StartTime = now.ToString("O"),
+                    EndTime = end.ToString("O")
+                };
+
+                if (useInstant && !string.IsNullOrEmpty(property))
+                {
+                    building.PendingResources ??= new Dictionary<string, int>();
+                    building.PendingResources[property] = (building.PendingResources.TryGetValue(property, out var cur) ? cur : 0) + qty;
+                }
+
+                building.UpdateTime = now.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> StopProduceToMap(ISession session, string userResourceId, string slot, string property, int quantity, int position)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (building == null) return Task.FromResult(false);
+
+                building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
+                var key = string.IsNullOrEmpty(property) ? $"pos_{position}" : property;
+                building.Resources.Remove(key);
+                building.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> SkipProduceJob(ISession session, string userResourceId, string slot, string property, int quantity, int position, string resourceIdRequire, int amountRequire)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (!string.IsNullOrEmpty(resourceIdRequire) && amountRequire > 0)
+                {
+                    if (!TrySpendResource(state, resourceIdRequire, amountRequire))
+                    {
+                        return Task.FromResult(false);
+                    }
+                }
+
+                var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
+                if (building != null)
+                {
+                    var now = DateTime.UtcNow.ToString("O");
+                    var key = string.IsNullOrEmpty(property) ? $"pos_{position}" : property;
+                    building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
+                    if (building.Resources.TryGetValue(key, out var task))
+                    {
+                        task.EndTime = now;
+                    }
+                    if (!string.IsNullOrEmpty(property) && quantity > 0)
+                    {
+                        building.PendingResources ??= new Dictionary<string, int>();
+                        building.PendingResources[property] = (building.PendingResources.TryGetValue(property, out var cur) ? cur : 0) + quantity;
+                    }
+                    building.UpdateTime = now;
+                }
+
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> MergeBuilding(ISession session, string srcUserResourceId, string destUserResourceId)
+        {
+            if (string.IsNullOrEmpty(srcUserResourceId) || string.IsNullOrEmpty(destUserResourceId) || srcUserResourceId == destUserResourceId)
+            {
+                return Task.FromResult(false);
+            }
+
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var src = state.Resources.FirstOrDefault(r => r.Id == srcUserResourceId);
+                var dest = state.Resources.FirstOrDefault(r => r.Id == destUserResourceId);
+                if (src == null || dest == null) return Task.FromResult(false);
+
+                dest.Star = Math.Max(dest.Star, src.Star) + 1;
+                dest.UpdateTime = DateTime.UtcNow.ToString("O");
+                state.Resources.Remove(src);
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> ExchangeResource(ISession session, int quantityCrystal, string resourceId, int quantityExchange)
+        {
+            if (quantityCrystal < 0 || quantityExchange < 0 || string.IsNullOrEmpty(resourceId))
+            {
+                return Task.FromResult(false);
+            }
+
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (!TrySpendResource(state, "R-02", quantityCrystal))
+                {
+                    return Task.FromResult(false);
+                }
+                AddResource(state, resourceId, quantityExchange);
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        #endregion
+
+        #region Category A — Hero, Deck, Gear, Gacha
+
+        public Task<RpcHero> GetHero(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                return Task.FromResult(CloneJson(state.Hero));
+            }
+        }
+
+        public Task<int> UpgradeUnitLevel(ISession session, string userResourceId)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var unit = state.Resources.FirstOrDefault(r => r.Id == userResourceId && string.Equals(r.Category, "unit", StringComparison.OrdinalIgnoreCase));
+                if (unit == null) return Task.FromResult(0);
+
+                var goldCost = 200 * Math.Max(1, unit.Star);
+                if (!TrySpendResource(state, "R-01", goldCost))
+                {
+                    return Task.FromResult(unit.Star);
+                }
+
+                unit.Star = Math.Min(10, Math.Max(1, unit.Star) + 1);
+                unit.UpdateTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return Task.FromResult(unit.Star);
+            }
+        }
+
+        public Task<RpcResourceOnTask> EstimateStat(ISession session, string userResourceId, string property, IEnumerable<string> units)
+        {
+            var unitCount = units?.Count() ?? 0;
+            var now = DateTime.UtcNow;
+            var stat = 100 + unitCount * 25;
+            return Task.FromResult(new RpcResourceOnTask
+            {
+                Stat = stat,
+                SubStat = unitCount * 5,
+                Position = 0,
+                Quantity = 1,
+                QuantityUsed = 0,
+                StartTime = now.ToString("O"),
+                EndTime = now.AddMinutes(30).ToString("O")
+            });
+        }
+
+        public Task<Dictionary<int, RpcGearUpgrade>> GetGearConfig(ISession session)
+        {
+            var result = new Dictionary<int, RpcGearUpgrade>();
+            var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/GearUpgrade");
+            if (!string.IsNullOrEmpty(raw))
+            {
+                try
+                {
+                    var arr = JArray.Parse(raw);
+                    foreach (var item in arr)
+                    {
+                        var level = item["level"]?.Value<int>() ?? 0;
+                        if (level <= 0) continue;
+                        var rateDouble = item["success_rate"]?.Value<double>() ?? 1.0;
+                        result[level] = new RpcGearUpgrade
+                        {
+                            Blueprint = item["blueprint"]?.Value<int>() ?? 0,
+                            Rate = (int)Math.Round(rateDouble * 100.0),
+                            Resources = new List<RpcResourceQuantity>
+                            {
+                                new RpcResourceQuantity { Id = "R-01", Quantity = item["R-01"]?.Value<int>() ?? 0 },
+                                new RpcResourceQuantity { Id = "R-11", Quantity = item["R-11"]?.Value<int>() ?? 0 }
+                            }
+                        };
+                    }
+                }
+                catch { /* Fallback below */ }
+            }
+
+            if (result.Count == 0)
+            {
+                result[1] = new RpcGearUpgrade
+                {
+                    Blueprint = 0,
+                    Rate = 100,
+                    Resources = new List<RpcResourceQuantity>
+                    {
+                        new RpcResourceQuantity { Id = "R-01", Quantity = 300 },
+                        new RpcResourceQuantity { Id = "R-11", Quantity = 10 }
+                    }
+                };
+            }
+
+            return Task.FromResult(result);
+        }
+
+        public Task<IEnumerable<RpcGearLevel>> ListGearLevel(ISession session, string opponentId)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                return Task.FromResult<IEnumerable<RpcGearLevel>>(CloneJson(state.GearLevels));
+            }
+        }
+
+        public async Task<int> UpgradeGearLevel(ISession session, string userResourceId, string gearId)
+        {
+            var config = await GetGearConfig(session);
+
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var entry = state.GearLevels.FirstOrDefault(g => g.Id == userResourceId && g.GearId == gearId);
+                if (entry == null)
+                {
+                    entry = new RpcGearLevel { Id = userResourceId, GearId = gearId, Level = 0, UpgradeTime = DateTime.UtcNow.ToString("O") };
+                    state.GearLevels.Add(entry);
+                }
+
+                var nextLevel = entry.Level + 1;
+                if (!config.TryGetValue(nextLevel, out var upgradeCfg))
+                {
+                    return entry.Level;
+                }
+
+                // Check all resource requirements before spending
+                foreach (var req in upgradeCfg.Resources ?? Enumerable.Empty<RpcResourceQuantity>())
+                {
+                    if (req.Quantity > 0 && GetResourceCount(state, req.Id) < req.Quantity)
+                    {
+                        return entry.Level;
+                    }
+                }
+
+                foreach (var req in upgradeCfg.Resources ?? Enumerable.Empty<RpcResourceQuantity>())
+                {
+                    if (req.Quantity > 0) TrySpendResource(state, req.Id, req.Quantity);
+                }
+
+                var roll = _randomDouble() * 100.0;
+                if (roll < upgradeCfg.Rate)
+                {
+                    entry.Level = nextLevel;
+                }
+                entry.UpgradeTime = DateTime.UtcNow.ToString("O");
+                _storage.SaveState(state);
+                return entry.Level;
+            }
+        }
+
+        public Task<IEnumerable<string>> CardGacha(ISession session, int quantity = 1)
+        {
+            var count = Math.Max(1, quantity);
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (!TrySpendResource(state, "R-31", count))
+                {
+                    throw new ApiResponseException(400, "Quantity balance fail.", 3);
+                }
+
+                var drawn = new List<string>();
+                var now = DateTime.UtcNow.ToString("O");
+                for (int i = 0; i < count; i++)
+                {
+                    var uc = $"UC-{((int)(_randomDouble() * 10) + 1):00}";
+                    var hc = $"HC-{((int)(_randomDouble() * 10) + 1):00}";
+                    var cardKey = $"{uc}|{hc}";
+                    state.NextSequenceId++;
+                    state.Resources.Add(new RpcResource
+                    {
+                        Id = $"card-{state.NextSequenceId}",
+                        ResourceId = cardKey,
+                        Name = cardKey,
+                        Category = "card",
+                        Count = 1,
+                        Star = 1,
+                        Rarity = 1,
+                        Properties = "{}",
+                        StartTime = now,
+                        UpdateTime = now
+                    });
+                    drawn.Add(cardKey);
+                }
+
+                _storage.SaveState(state);
+                return Task.FromResult<IEnumerable<string>>(drawn);
+            }
+        }
+
+        public Task<IEnumerable<string>> BlueprintGacha(ISession session, int quantity = 1)
+        {
+            var count = Math.Max(1, quantity);
+            var pool = new[] { "BP|E-01", "BP|E-02", "BP|E-03", "BP|E-04" };
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var drawn = new List<string>();
+                for (int i = 0; i < count; i++)
+                {
+                    var bpId = pool[(int)(_randomDouble() * pool.Length) % pool.Length];
+                    AddResource(state, bpId, 1, "blueprint");
+                    drawn.Add(bpId);
+                }
+                _storage.SaveState(state);
+                return Task.FromResult<IEnumerable<string>>(drawn);
+            }
+        }
+
+        public Task<IEnumerable<string>> BuildingGacha(ISession session, string resourceId)
+        {
+            var pool = new[] { "B-02", "B-03", "B-04", "B-05", "B-06", "B-10" };
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (!string.IsNullOrEmpty(resourceId))
+                {
+                    var costItem = state.Resources.FirstOrDefault(r => r.ResourceId == resourceId && string.Equals(r.Category, "resource", StringComparison.OrdinalIgnoreCase));
+                    if (costItem != null && costItem.Count > 0)
+                    {
+                        costItem.Count = OfflineStorageRepository.ClampNonNegative(costItem.Count - 1);
+                    }
+                }
+
+                var bldCode = pool[(int)(_randomDouble() * pool.Length) % pool.Length];
+                state.NextSequenceId++;
+                var newId = $"bld-{state.NextSequenceId}";
+                var now = DateTime.UtcNow.ToString("O");
+                state.Resources.Add(new RpcResource
+                {
+                    Id = newId,
+                    ResourceId = bldCode,
+                    Name = bldCode,
+                    Category = "building",
+                    Count = 1,
+                    Star = 1,
+                    Rarity = 1,
+                    Properties = "{}",
+                    Units = new List<string>(),
+                    Resources = new Dictionary<string, RpcResourceOnTask>(),
+                    PendingResources = new Dictionary<string, int>(),
+                    PendingFailResources = new Dictionary<string, int>(),
+                    StartTime = now,
+                    UpdateTime = now
+                });
+
+                _storage.SaveState(state);
+                return Task.FromResult<IEnumerable<string>>(new[] { newId });
+            }
+        }
+
+        public Task<bool> SellRune(ISession session, string[] userResourceIds, int quantity = 0)
+        {
+            if (userResourceIds == null || userResourceIds.Length == 0) return Task.FromResult(false);
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var sold = 0;
+                foreach (var id in userResourceIds)
+                {
+                    var idx = state.Resources.FindIndex(r => r.Id == id && string.Equals(r.Category, "card", StringComparison.OrdinalIgnoreCase));
+                    if (idx < 0) continue;
+                    state.Resources.RemoveAt(idx);
+                    foreach (var kv in state.UnitCards)
+                    {
+                        kv.Value.RemoveAll(c => c == id);
+                    }
+                    sold++;
+                }
+
+                if (sold > 0)
+                {
+                    AddResource(state, "R-01", sold * 100);
+                    _storage.SaveState(state);
+                }
+                return Task.FromResult(sold > 0);
+            }
+        }
+
+        #endregion
+
+        #region Category A — Modes, Matches, Rewards, Progression
+
+        public Task<RpcIds> GetIdsRandom(ISession session, int count)
+        {
+            var safeCount = Math.Max(0, count);
+            var ids = new List<string>(safeCount);
+            for (int i = 0; i < safeCount; i++) ids.Add(Guid.NewGuid().ToString());
+            return Task.FromResult(new RpcIds { ids = ids });
+        }
+
+        public Task<bool> CreateRsMatchPlayed(ISession session, RsMatch rsMatch)
+        {
+            if (rsMatch == null) return Task.FromResult(false);
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (string.IsNullOrEmpty(rsMatch.MatchId)) rsMatch.MatchId = Guid.NewGuid().ToString();
+                if (string.IsNullOrEmpty(rsMatch.UserId)) rsMatch.UserId = _auth.GetSession().UserId;
+                if (string.IsNullOrEmpty(rsMatch.CreateTime)) rsMatch.CreateTime = DateTime.UtcNow.ToString("O");
+                state.MatchHistory.Insert(0, rsMatch);
+                if (state.MatchHistory.Count > 100) state.MatchHistory.RemoveRange(100, state.MatchHistory.Count - 100);
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<IEnumerable<RsMatch>> ListRsMatchPlayed(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                return Task.FromResult<IEnumerable<RsMatch>>(CloneJson(state.MatchHistory));
+            }
+        }
+
+        public Task<IEnumerable<RsMatch>> ListMatchHistory(ISession session, string gameMode)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var list = string.IsNullOrEmpty(gameMode)
+                    ? state.MatchHistory
+                    : state.MatchHistory.Where(m => string.Equals(m.GameMode, gameMode, StringComparison.OrdinalIgnoreCase)).ToList();
+                return Task.FromResult<IEnumerable<RsMatch>>(CloneJson(list));
+            }
+        }
+
+        public Task<IEnumerable<string>> ListRecentRsMatchPlayed(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                return Task.FromResult<IEnumerable<string>>(state.MatchHistory.Take(20).Select(m => m.MatchId).ToList());
+            }
+        }
+
+        public Task<List<RpcResourceQuantity>> MatchReward(ISession session, string matchId)
+        {
+            var rewards = new List<RpcResourceQuantity>();
+            if (string.IsNullOrEmpty(matchId)) return Task.FromResult(rewards);
+
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (state.ClaimedMatchRewards.Contains(matchId))
+                {
+                    return Task.FromResult(rewards);
+                }
+
+                state.ClaimedMatchRewards.Add(matchId);
+                rewards.Add(new RpcResourceQuantity { Id = "R-01", Quantity = 150 });
+                rewards.Add(new RpcResourceQuantity { Id = "R-11", Quantity = 5 });
+                AddResource(state, "R-01", 150);
+                AddResource(state, "R-11", 5);
+                _storage.SaveState(state);
+                return Task.FromResult(rewards);
+            }
+        }
+
+        public Task<RpcAccountStats> GetAccountStats(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                return Task.FromResult(new RpcAccountStats
+                {
+                    TotalRune = state.Resources.Count(r => string.Equals(r.Category, "card", StringComparison.OrdinalIgnoreCase)),
+                    TotalUnit = state.Resources.Count(r => string.Equals(r.Category, "unit", StringComparison.OrdinalIgnoreCase)),
+                    TotalBuilding = state.Resources.Count(r => string.Equals(r.Category, "building", StringComparison.OrdinalIgnoreCase)),
+                    TotalDaysUp = Math.Max(1, state.TotalDaysUp),
+                    TotalMatchComplete = state.MatchHistory.Count,
+                    RankInTower = state.TowerEntries.Count > 0 ? 1 : 0,
+                    RankInArena = 0,
+                    MaxFuelRoguelike = state.MaxFuelRoguelike,
+                    MaxWaveDefense = state.MaxWaveDefense,
+                    TotalStageComplete = state.ClaimedCampaignRewards.Count,
+                    TopUnits = state.Resources
+                        .Where(r => string.Equals(r.Category, "unit", StringComparison.OrdinalIgnoreCase))
+                        .Take(3)
+                        .Select(u => new RpcTopUnit { ResourceId = u.ResourceId, TotalMatch = state.MatchHistory.Count })
+                        .ToList()
+                });
+            }
+        }
+
+        public Task<MatchStats> GetMatchStats(ISession session)
+        {
+            return Task.FromResult(new MatchStats { PvpCounter = 0 });
+        }
+
+        public Task<bool> UpdateXp(ISession session, string action, Dictionary<string, object> metadata)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var gain = 25;
+                if (metadata != null && metadata.TryGetValue("xp", out var xpObj) && int.TryParse(xpObj?.ToString(), out var customXp) && customXp > 0)
+                {
+                    gain = customXp;
+                }
+
+                state.Hero.Xp += gain;
+                while (state.Hero.Xp >= Math.Max(1, state.Hero.NextXp))
+                {
+                    state.Hero.Xp -= Math.Max(1, state.Hero.NextXp);
+                    state.Hero.Level++;
+                    state.Hero.NextXp = state.Hero.Level * 100;
+                }
+                state.Castle.HeroLevel = state.Hero.Level;
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<RpcRoguelike> GetRoguelikeMap(ISession session, string roguelikeId)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (roguelikeId == "-1" && !string.IsNullOrEmpty(state.CurrentRoguelikeId) && state.RoguelikeMaps.TryGetValue(state.CurrentRoguelikeId, out var latest))
+                {
+                    return Task.FromResult(CloneJson(latest));
+                }
+
+                if (!string.IsNullOrEmpty(roguelikeId) && roguelikeId != "-1" && state.RoguelikeMaps.TryGetValue(roguelikeId, out var existing))
+                {
+                    return Task.FromResult(CloneJson(existing));
+                }
+
+                var mapData = OfflineStorageRepository.TryLoadResourceText("Jsons/DemoRougelikeMapData2")
+                              ?? OfflineStorageRepository.TryLoadResourceText("Jsons/DemoRougelikeMapData")
+                              ?? "{}";
+                var newId = Guid.NewGuid().ToString("N");
+                var created = new RpcRoguelike
+                {
+                    Id = newId,
+                    MapData = mapData,
+                    MetaData = "{}"
+                };
+                state.CurrentRoguelikeId = newId;
+                state.RoguelikeMaps[newId] = created;
+                _storage.SaveState(state);
+                return Task.FromResult(CloneJson(created));
+            }
+        }
+
+        public Task<bool> UpdateRoguelikeMap(ISession session, string roguelikeId, string metaData)
+        {
+            if (string.IsNullOrEmpty(roguelikeId)) return Task.FromResult(false);
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (!state.RoguelikeMaps.TryGetValue(roguelikeId, out var map))
+                {
+                    map = new RpcRoguelike { Id = roguelikeId, MapData = "{}" };
+                    state.RoguelikeMaps[roguelikeId] = map;
+                }
+                map.MetaData = metaData ?? "{}";
+                state.CurrentRoguelikeId = roguelikeId;
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<List<RpcResourceQuantity>> RoguelikeLootReward(ISession session, int mapModifier)
+        {
+            var scale = Math.Max(1, mapModifier);
+            var rewards = new List<RpcResourceQuantity>
+            {
+                new RpcResourceQuantity { Id = "R-01", Quantity = 100 * scale },
+                new RpcResourceQuantity { Id = "R-11", Quantity = 3 * scale }
+            };
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                foreach (var r in rewards) AddResource(state, r.Id, r.Quantity);
+                _storage.SaveState(state);
+            }
+            return Task.FromResult(rewards);
+        }
+
+        public Task<List<RpcResourceQuantity>> RoguelikeReward(ISession session, int lightFuel, float mapModifier)
+        {
+            var fuel = Math.Max(0, lightFuel);
+            var mult = Math.Max(1f, mapModifier);
+            var gold = (int)Math.Round(100 * Math.Max(1, fuel) * mult);
+            var iron = (int)Math.Round(5 * Math.Max(1, fuel) * mult);
+            var rewards = new List<RpcResourceQuantity>
+            {
+                new RpcResourceQuantity { Id = "R-01", Quantity = gold },
+                new RpcResourceQuantity { Id = "R-11", Quantity = iron }
+            };
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (fuel > state.MaxFuelRoguelike) state.MaxFuelRoguelike = fuel;
+                foreach (var r in rewards) AddResource(state, r.Id, r.Quantity);
+                _storage.SaveState(state);
+            }
+            return Task.FromResult(rewards);
+        }
+
+        public Task<Dictionary<string, int>> CampaignReward(ISession session, string campaignId, string stageId, string mode, bool claim = true)
+        {
+            var rewards = LookupCampaignStageReward(stageId, mode);
+            if (!claim || string.IsNullOrEmpty(stageId))
+            {
+                return Task.FromResult(rewards);
+            }
+
+            var claimKey = $"{campaignId}|{stageId}|{mode}".ToLowerInvariant();
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (state.ClaimedCampaignRewards.Contains(claimKey))
+                {
+                    // Repeat clear grants reduced farming gold only, preventing duplicate first-clear reward exploit
+                    var repeat = new Dictionary<string, int> { ["R-01"] = Math.Max(50, rewards.TryGetValue("R-01", out var g) ? g / 4 : 50) };
+                    AddResource(state, "R-01", repeat["R-01"]);
+                    _storage.SaveState(state);
+                    return Task.FromResult(repeat);
+                }
+
+                state.ClaimedCampaignRewards.Add(claimKey);
+                foreach (var kv in rewards)
+                {
+                    AddResource(state, kv.Key, Math.Max(0, kv.Value));
+                }
+                _storage.SaveState(state);
+                return Task.FromResult(rewards);
+            }
+        }
+
+        public Task<Tuple<RpcWaveDefense, RpcWaveDefense>> GetWaveDefenseDaily(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                EnsureDailyTicketsReset(state);
+                var goodDesc = "Ignis allied Heroes gain 30% ATK.";
+                var badDesc = "Enemies gain 15% ATK.";
+
+                var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/WaveDefenseBuffDebuff");
+                if (!string.IsNullOrEmpty(raw))
+                {
+                    try
+                    {
+                        var en = JObject.Parse(raw)["en"] as JObject;
+                        if (en != null)
+                        {
+                            goodDesc = en[state.ActiveWaveGoodId]?.ToString() ?? goodDesc;
+                            badDesc = en[state.ActiveWaveBadId]?.ToString() ?? badDesc;
+                        }
+                    }
+                    catch { /* Use fallback descriptions */ }
+                }
+
+                return Task.FromResult(Tuple.Create(
+                    new RpcWaveDefense { Id = state.ActiveWaveGoodId, Type = "good", Description = goodDesc },
+                    new RpcWaveDefense { Id = state.ActiveWaveBadId, Type = "bad", Description = badDesc }
+                ));
+            }
+        }
+
+        public Task<bool> UseWaveDefense(ISession session, string waveType = "wave_defense")
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                EnsureDailyTicketsReset(state);
+                if (string.Equals(waveType, "light_fuel", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (state.LightFuelTickets <= 0) return Task.FromResult(false);
+                    state.LightFuelTickets = OfflineStorageRepository.ClampNonNegative(state.LightFuelTickets - 1);
+                }
+                else
+                {
+                    if (state.WaveDefenseTickets <= 0) return Task.FromResult(false);
+                    state.WaveDefenseTickets = OfflineStorageRepository.ClampNonNegative(state.WaveDefenseTickets - 1);
+                }
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<Dictionary<string, int>> WaveDefenseReward(ISession session, int totalWave)
+        {
+            var waves = Math.Max(0, totalWave);
+            var rewards = new Dictionary<string, int>
+            {
+                ["R-01"] = waves * 120,
+                ["R-11"] = waves * 4,
+                ["R-02"] = waves >= 5 ? waves * 2 : 0
+            };
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                if (waves > state.MaxWaveDefense) state.MaxWaveDefense = waves;
+                foreach (var kv in rewards)
+                {
+                    if (kv.Value > 0) AddResource(state, kv.Key, kv.Value);
+                }
+                _storage.SaveState(state);
+            }
+            return Task.FromResult(rewards);
+        }
+
+        public Task<IEnumerable<string>> WaveDefenseTicket(ISession session, string waveType = "wave_defense")
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                EnsureDailyTicketsReset(state);
+                var count = string.Equals(waveType, "light_fuel", StringComparison.OrdinalIgnoreCase)
+                    ? state.LightFuelTickets
+                    : state.WaveDefenseTickets;
+                var tickets = Enumerable.Range(1, count).Select(i => $"{waveType}-{i}").ToList();
+                return Task.FromResult<IEnumerable<string>>(tickets);
+            }
+        }
+
+        public Task<bool> UseLightFuel(ISession session) => UseWaveDefense(session, "light_fuel");
+        public Task<IEnumerable<string>> LightFuelTicket(ISession session) => WaveDefenseTicket(session, "light_fuel");
+
+        public Task<RpcResponseClimb> ListTowerClimb(ISession session)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var owner = state.TowerEntries.FirstOrDefault(e => e.UserId == _auth.GetSession().UserId)
+                            ?? new RpcTowerClimb { UserId = _auth.GetSession().UserId, Rank = 1, Metadata = state.TowerOwnerMetadata };
+                return Task.FromResult(new RpcResponseClimb
+                {
+                    OwnerData = CloneJson(owner),
+                    Data = CloneJson(state.TowerEntries.ToArray())
+                });
+            }
+        }
+
+        public Task<RpcResponseClimb> ListTowerClimbAroundUser(ISession session) => ListTowerClimb(session);
+
+        public Task<bool> RegisterTowerClimb(ISession session, object payload = null)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var userId = _auth.GetSession().UserId;
+                var meta = payload != null ? JsonConvert.SerializeObject(payload) : "{}";
+                state.TowerOwnerMetadata = meta;
+                var existing = state.TowerEntries.FirstOrDefault(e => e.UserId == userId);
+                if (existing == null)
+                {
+                    state.TowerEntries.Add(new RpcTowerClimb { UserId = userId, Rank = 1, Metadata = meta });
+                }
+                else
+                {
+                    existing.Metadata = meta;
+                }
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        public Task<bool> StoreDataTowerClimb(ISession session, object payload = null) => RegisterTowerClimb(session, payload);
+
+        public Task<bool> UpdateTowerClimb(ISession session, string opponentId)
+        {
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                var userId = _auth.GetSession().UserId;
+                var existing = state.TowerEntries.FirstOrDefault(e => e.UserId == userId);
+                if (existing == null)
+                {
+                    state.TowerEntries.Add(new RpcTowerClimb { UserId = userId, Rank = 1, Metadata = state.TowerOwnerMetadata });
+                }
+                _storage.SaveState(state);
+                return Task.FromResult(true);
+            }
+        }
+
+        #endregion
+
+        #region Category B — Safe Offline Stubs
+
+        public Task<bool> DataLog(ISession session, object payload)
+        {
+            _guard.RecordStubbed("DataLog");
+            return Task.FromResult(true);
+        }
+
+        public Task<string> GetParameter(string key)
+        {
+            _guard.RecordStubbed($"GetParameter:{key}");
+            switch (key)
+            {
+                case "game_config":
+                    return Task.FromResult(JsonConvert.SerializeObject(new
+                    {
+                        debug_mode = false,
+                        debug_users = Array.Empty<string>(),
+                        drag_merge_delay = 0.25f,
+                        unit_info = true
+                    }));
+                case "unit_level_upgrade_resource":
+                    return Task.FromResult(JsonConvert.SerializeObject(new
+                    {
+                        unit_level_upgrade_resource = Array.Empty<object>()
+                    }));
+                default:
+                    return Task.FromResult(string.Empty);
+            }
+        }
+
+        public Task<IEnumerable<RpcParameter>> GetParameters()
+        {
+            _guard.RecordStubbed("GetParameters");
+            return Task.FromResult<IEnumerable<RpcParameter>>(Array.Empty<RpcParameter>());
+        }
+
+        public Task<RpcServerInfo> GetServerInfo()
+        {
+            _guard.RecordStubbed("GetServerInfo");
+            return Task.FromResult(new RpcServerInfo
+            {
+                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+            });
+        }
+
+        public Task<IEnumerable<RpcUserInfo>> GetUsersInfo(ISession session, string[] ids)
+        {
+            _guard.RecordStubbed("GetUsersInfo");
+            var account = _auth.GetAccount();
+            var list = new List<RpcUserInfo>();
+            if (ids == null || ids.Contains(account.User.Id))
+            {
+                list.Add(new RpcUserInfo
+                {
+                    Id = account.User.Id,
+                    UserName = account.User.Username,
+                    DisplayName = account.User.DisplayName,
+                    AvatarUrl = account.User.AvatarUrl,
+                    AvatarFrameUrl = account.User.AvatarFrameUrl,
+                    Level = _storage.LoadOrCreateState().Hero.Level
+                });
+            }
+            return Task.FromResult<IEnumerable<RpcUserInfo>>(list);
+        }
+
+        public Task<RpcAccountInfo> GetAccountInfo(ISession session)
+        {
+            _guard.RecordStubbed("GetAccountInfo");
+            var account = _auth.GetAccount();
+            var hero = _storage.LoadOrCreateState().Hero;
+            return Task.FromResult(new RpcAccountInfo
+            {
+                Id = account.User.Id,
+                UserName = account.User.Username,
+                DisplayName = account.User.DisplayName,
+                AvatarUrl = account.User.AvatarUrl,
+                AvatarFrameUrl = account.User.AvatarFrameUrl,
+                Level = hero.Level,
+                Xp = hero.Xp
+            });
+        }
+
+        public Task<IEnumerable<RpcDailyReward>> ListDailyReward(ISession session)
+        {
+            _guard.RecordStubbed("ListDailyReward");
+            return Task.FromResult<IEnumerable<RpcDailyReward>>(Array.Empty<RpcDailyReward>());
+        }
+
+        public Task<bool> ClaimDailyReward(ISession session)
+        {
+            _guard.RecordStubbed("ClaimDailyReward");
+            return Task.FromResult(false);
+        }
+
+        public Task<Dictionary<string, RpcAchievements>> ListAchievement(ISession session, string achievementId = "", string category = "")
+        {
+            _guard.RecordStubbed("ListAchievement");
+            return Task.FromResult(new Dictionary<string, RpcAchievements>());
+        }
+
+        public Task<IEnumerable<RpcClaimAchievement>> ClaimAchievement(ISession session, string achievementId)
+        {
+            _guard.RecordStubbed("ClaimAchievement");
+            return Task.FromResult<IEnumerable<RpcClaimAchievement>>(Array.Empty<RpcClaimAchievement>());
+        }
+
+        public Task<Dictionary<string, RpcAchievements>> ListHeroLevelAchievement(ISession session)
+        {
+            _guard.RecordStubbed("ListHeroLevelAchievement");
+            return Task.FromResult(new Dictionary<string, RpcAchievements>());
+        }
+
+        public Task<IEnumerable<RpcClaimAchievement>> ClaimHeroLevelAchievement(ISession session, string heroLevelId)
+        {
+            _guard.RecordStubbed("ClaimHeroLevelAchievement");
+            return Task.FromResult<IEnumerable<RpcClaimAchievement>>(Array.Empty<RpcClaimAchievement>());
+        }
+
+        #endregion
+
+        #region Category C — Offline Disabled
+
+        public Task<bool> UpdateAccount(ISession session, string json)
+        {
+            _guard.RecordBlocked("UpdateAccount");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> UpdateWallet(ISession session, Dictionary<string, long> changeSet, Dictionary<string, object> metadata)
+        {
+            _guard.RecordBlocked("UpdateWallet");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> ChangePassword(ISession session, string currentPassword, string password)
+        {
+            _guard.RecordBlocked("ChangePassword");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> DeleteAccount(ISession session)
+        {
+            _guard.RecordBlocked("DeleteAccount");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> SendOtp(string email)
+        {
+            _guard.RecordBlocked("SendOtp");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> SendOtpLink(string email)
+        {
+            _guard.RecordBlocked("SendOtpLink");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> SendResetOtp(string email)
+        {
+            _guard.RecordBlocked("SendResetOtp");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> VerifyResetOtp(string email, string otp, string password)
+        {
+            _guard.RecordBlocked("VerifyResetOtp");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> UpdateAccountInfo(ISession session, string displayName, string avatarUrl, string avatarFrameUrl)
+        {
+            _guard.RecordBlocked("UpdateAccountInfo");
+            return Task.FromResult(false);
+        }
+
+        public Task<RpcMatch> CreateMatch(ISession session, object payload)
+        {
+            _guard.RecordBlocked("CreateMatch");
+            return Task.FromResult<RpcMatch>(null);
+        }
+
+        public Task<bool> ChallengeMatch(ISession session, string matchId, string receiverId, string password = null)
+        {
+            _guard.RecordBlocked("ChallengeMatch");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> CancelChallengeMatch(ISession session, string matchId, string receiverId)
+        {
+            _guard.RecordBlocked("CancelChallengeMatch");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> AddChallenge(ISession session, string achievementId)
+        {
+            _guard.RecordBlocked("AddChallenge");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> DeleteChallenge(ISession session, string achievementId)
+        {
+            _guard.RecordBlocked("DeleteChallenge");
+            return Task.FromResult(false);
+        }
+
+        public Task ClaimArenaReward(ISession session, string indexReward)
+        {
+            _guard.RecordBlocked("ClaimArenaReward");
+            return Task.CompletedTask;
+        }
+
+        public Task<object> GetOpponentData(ISession session, string userId)
+        {
+            _guard.RecordBlocked("GetOpponentData");
+            return Task.FromResult<object>(null);
+        }
+
+        public Task<RpcResponseOpponentData> GetOpponentData2(ISession session, string userId)
+        {
+            _guard.RecordBlocked("GetOpponentData2");
+            return Task.FromResult(new RpcResponseOpponentData
+            {
+                Units = Array.Empty<RpcResource>(),
+                Cards = Array.Empty<RpcResource>(),
+                UnitCards = Array.Empty<RpcResourceUnitCard>(),
+                GearLevels = Array.Empty<RpcGearLevel>()
+            });
+        }
+
+        public Task<IEnumerable<string>> ListChannelByMode(ISession session, string roomName, int mode = 4)
+        {
+            _guard.RecordBlocked("ListChannelByMode");
+            return Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
+        }
+
+        public Task<IEnumerable<RpcMatch>> ListMatch(ISession session, string query)
+        {
+            _guard.RecordBlocked("ListMatch");
+            return Task.FromResult<IEnumerable<RpcMatch>>(Array.Empty<RpcMatch>());
+        }
+
+        public Task<IEnumerable<string>> ListUserBySearch(ISession session, string kw)
+        {
+            _guard.RecordBlocked("ListUserBySearch");
+            return Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
+        }
+
+        public Task<IEnumerable<RpcLeaderboard>> ListLeaderBoard(ISession session)
+        {
+            _guard.RecordBlocked("ListLeaderBoard");
+            return Task.FromResult<IEnumerable<RpcLeaderboard>>(Array.Empty<RpcLeaderboard>());
+        }
+
+        public Task<bool> UnBlockFriend(ISession session, string userId)
+        {
+            _guard.RecordBlocked("UnBlockFriend");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> ReportAbuse(ISession session, string content)
+        {
+            _guard.RecordBlocked("ReportAbuse");
+            return Task.FromResult(false);
+        }
+
+        public Task<RpcResponseBetOpponentData> GetBetOpponentData(ISession session, string bettingMatchId)
+        {
+            _guard.RecordBlocked("GetBetOpponentData");
+            return Task.FromResult(new RpcResponseBetOpponentData());
+        }
+
+        public Task<Tuple<BettingMatch, BettingPlace>> GetBettingMatch(ISession session)
+        {
+            _guard.RecordBlocked("GetBettingMatch");
+            return Task.FromResult(Tuple.Create<BettingMatch, BettingPlace>(null, null));
+        }
+
+        public Task<bool> PlaceBettingMatch(ISession session, string bettingMatchId, string betUserId)
+        {
+            _guard.RecordBlocked("PlaceBettingMatch");
+            return Task.FromResult(false);
+        }
+
+        public Task<IEnumerable<RpcClaimAchievement>> ClaimBettingMatch(ISession session)
+        {
+            _guard.RecordBlocked("ClaimBettingMatch");
+            return Task.FromResult<IEnumerable<RpcClaimAchievement>>(Array.Empty<RpcClaimAchievement>());
+        }
+
+        public Task<IEnumerable<BattlePass>> GetBattlePasses(ISession session)
+        {
+            _guard.RecordBlocked("GetBattlePasses");
+            return Task.FromResult<IEnumerable<BattlePass>>(Array.Empty<BattlePass>());
+        }
+
+        public Task<bool> BuyBattlePassLevel(ISession session, string battlePassId, int numLevel)
+        {
+            _guard.RecordBlocked("BuyBattlePassLevel");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> UnlockBattlePassPremium(ISession session, string battlePassId, bool isPremiumPlus)
+        {
+            _guard.RecordBlocked("UnlockBattlePassPremium");
+            return Task.FromResult(false);
+        }
+
+        public Task<bool> BuyItemIAP(ISession session, string store, string productId, string transactionId, string metaData)
+        {
+            _guard.RecordBlocked("BuyItemIAP", "IAP disabled offline");
+            return Task.FromResult(false);
+        }
+
+        public Task<IEnumerable<string>> TestApi(ISession session, string resourceId)
+        {
+            _guard.RecordBlocked("TestApi");
+            return Task.FromResult<IEnumerable<string>>(Array.Empty<string>());
+        }
+
+        #endregion
+
+        #region Helpers
+
+        private static List<RpcResource> FilterResources(List<RpcResource> all, string category, string itemSets)
+        {
+            var cat = (category ?? string.Empty).Trim().ToLowerInvariant();
+            IEnumerable<RpcResource> query = all.Where(r => r != null);
+
+            if (!string.IsNullOrEmpty(cat))
+            {
+                if (cat == "buildingonmap")
+                {
+                    query = query.Where(r => string.Equals(r.Category, "building", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(r.Slot));
+                }
+                else
+                {
+                    query = query.Where(r => string.Equals(r.Category, cat, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            if (!string.IsNullOrEmpty(itemSets))
+            {
+                var setTokens = itemSets.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                if (setTokens.Count > 0)
+                {
+                    query = query.Where(r => r.ItemSets != null && r.ItemSets.Any(s => setTokens.Contains(s)));
+                }
+            }
+
+            return CloneJson(query.ToList());
+        }
+
+        private static int GetResourceCount(OfflineBackendState state, string resourceId)
+        {
+            if (string.IsNullOrEmpty(resourceId)) return 0;
+            var res = state.Resources.FirstOrDefault(r => string.Equals(r.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase));
+            return OfflineStorageRepository.ClampNonNegative(res?.Count ?? 0);
+        }
+
+        private static void AddResource(OfflineBackendState state, string resourceId, int amount, string category = "resource")
+        {
+            if (string.IsNullOrEmpty(resourceId) || amount <= 0) return;
+            var res = state.Resources.FirstOrDefault(r => string.Equals(r.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase));
+            if (res == null)
+            {
+                state.NextSequenceId++;
+                res = new RpcResource
+                {
+                    Id = $"{category}-{state.NextSequenceId}",
+                    ResourceId = resourceId,
+                    Name = resourceId,
+                    Category = category,
+                    Count = 0,
+                    Star = 1,
+                    Rarity = 1,
+                    Properties = "{}",
+                    StartTime = DateTime.UtcNow.ToString("O"),
+                    UpdateTime = DateTime.UtcNow.ToString("O")
+                };
+                state.Resources.Add(res);
+            }
+            res.Count = OfflineStorageRepository.ClampNonNegative(res.Count + amount);
+            res.UpdateTime = DateTime.UtcNow.ToString("O");
+        }
+
+        private static bool TrySpendResource(OfflineBackendState state, string resourceId, int amount)
+        {
+            if (amount <= 0) return true;
+            var res = state.Resources.FirstOrDefault(r => string.Equals(r.ResourceId, resourceId, StringComparison.OrdinalIgnoreCase));
+            if (res == null || res.Count < amount) return false;
+            res.Count = OfflineStorageRepository.ClampNonNegative(res.Count - amount);
+            res.UpdateTime = DateTime.UtcNow.ToString("O");
+            return true;
+        }
+
+        private static void EnsureDailyTicketsReset(OfflineBackendState state)
+        {
+            var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+            if (state.LastTicketResetDate != today)
+            {
+                state.LastTicketResetDate = today;
+                state.ActiveWaveDate = today;
+                state.WaveDefenseTickets = Math.Max(3, state.WaveDefenseTickets);
+                state.LightFuelTickets = Math.Max(3, state.LightFuelTickets);
+                state.TotalDaysUp++;
+            }
+        }
+
+        private static Dictionary<string, int> LookupCampaignStageReward(string stageId, string mode)
+        {
+            var rewards = new Dictionary<string, int> { ["R-01"] = 250, ["R-02"] = 1, ["R-11"] = 1 };
+            var mult = (mode ?? "easy").ToLowerInvariant() switch
+            {
+                "normal" => 2,
+                "hard" => 3,
+                _ => 1
+            };
+
+            var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Campaigns");
+            if (!string.IsNullOrEmpty(raw) && !string.IsNullOrEmpty(stageId))
+            {
+                try
+                {
+                    var stages = JObject.Parse(raw)["campaigns"] as JArray;
+                    var stage = stages?.FirstOrDefault(s => string.Equals(s["id"]?.ToString(), stageId, StringComparison.OrdinalIgnoreCase));
+                    if (stage != null)
+                    {
+                        rewards["R-01"] = Math.Max(1, (stage["gold"]?.Value<int>() ?? 250) * mult);
+                        var crystalId = stage["crystalId"]?.ToString();
+                        var crystalDrop = (stage["crystalDrop"]?.Value<int>() ?? 1) * mult;
+                        if (!string.IsNullOrEmpty(crystalId)) rewards[crystalId] = crystalDrop;
+                        var ironId = stage["ironId"]?.ToString();
+                        var ironDrop = (stage["ironDrop"]?.Value<int>() ?? 1) * mult;
+                        if (!string.IsNullOrEmpty(ironId)) rewards[ironId] = ironDrop;
+                    }
+                }
+                catch { /* Keep defaults */ }
+            }
+            return rewards;
+        }
+
+        private static T CloneJson<T>(T value)
+        {
+            if (value == null) return default;
+            return JsonConvert.DeserializeObject<T>(JsonConvert.SerializeObject(value));
+        }
+
+        #endregion
+    }
+}

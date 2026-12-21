@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine.UI;

@@ -13,7 +13,7 @@ using Spine.Unity;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.WaveDefense.Entities;
-using Nakama;
+using HaremSeeker.Offline;
 
 namespace Game
 {

@@ -206,24 +206,34 @@ namespace AmplifyShaderEditor
 		
 		private void DisplayShaderContext( UndoParentNode node, Rect r )
 		{
-			if( m_dummyCommand == null )
-				m_dummyCommand = new MenuCommand( this, 0 );
+			string currentValue = ( m_items != null && m_currentUsePassIdx >= 0 && m_currentUsePassIdx < m_items.Count && m_items[ m_currentUsePassIdx ] != null )
+				? m_items[ m_currentUsePassIdx ].Value
+				: string.Empty;
 
-			if( m_dummyMaterial == null )
-				m_dummyMaterial = new Material( Shader.Find( "Hidden/ASESShaderSelectorUnlit" ) );
+			GenericMenu menu = new GenericMenu();
+			ShaderInfo[] shaders = ShaderUtil.GetAllShaderInfo();
+			for( int i = 0; i < shaders.Length; i++ )
+			{
+				string shaderName = shaders[ i ].name;
+				if( string.IsNullOrEmpty( shaderName ) || shaderName.StartsWith( "Hidden/", StringComparison.Ordinal ) )
+					continue;
 
-#pragma warning disable 0618
-			UnityEditorInternal.InternalEditorUtility.SetupShaderMenu( m_dummyMaterial );
-#pragma warning restore 0618
-			EditorUtility.DisplayPopupMenu( r, ShaderPoputContext, m_dummyCommand );
+				bool isCurrent = string.Equals( shaderName, currentValue, StringComparison.Ordinal );
+				menu.AddItem( new GUIContent( shaderName ), isCurrent, () =>
+				{
+					OnSelectedShaderPopup( shaderName, Shader.Find( shaderName ) );
+				} );
+			}
+			menu.DropDown( r );
 		}
 
 		private void OnSelectedShaderPopup( string command, Shader shader )
 		{
-			if( shader != null )
+			if( shader != null && m_items != null && m_currentUsePassIdx >= 0 && m_currentUsePassIdx < m_items.Count && m_items[ m_currentUsePassIdx ] != null )
 			{
 				UIUtils.MarkUndoAction();
-				Undo.RecordObject( m_owner, "Selected Use Pass shader" );
+				if( m_owner != null )
+					Undo.RecordObject( m_owner, "Selected Use Pass shader" );
 				m_items[ m_currentUsePassIdx ].Value = shader.name;
 			}
 		}

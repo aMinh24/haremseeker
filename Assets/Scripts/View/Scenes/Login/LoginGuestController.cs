@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game;
-using Nakama;
+using HaremSeeker.Offline;
 using UnityEngine;
 
 public class LoginGuestController : MonoBehaviour

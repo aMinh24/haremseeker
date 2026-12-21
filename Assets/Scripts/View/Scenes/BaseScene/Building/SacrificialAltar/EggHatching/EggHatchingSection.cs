@@ -6,7 +6,7 @@ using System;
 using System.Collections;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
-using Nakama;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 
 public class EggHatchingSection : MonoBehaviour

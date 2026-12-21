@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Mobile.UI.Modals;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;

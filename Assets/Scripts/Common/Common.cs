@@ -15,7 +15,7 @@ using DG.Tweening;
 using Game;
 using Game.Rougelike.Entities;
 using Game.WaveDefense.Entities;
-using Nakama;
+using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Spine.Unity;

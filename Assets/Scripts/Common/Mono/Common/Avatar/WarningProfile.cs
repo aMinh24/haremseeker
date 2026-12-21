@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Nakama;
+using HaremSeeker.Offline;
 using UnityEngine;
 using UnityEngine.UI;
 

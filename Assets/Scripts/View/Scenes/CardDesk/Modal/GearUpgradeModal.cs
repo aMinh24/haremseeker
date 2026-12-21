@@ -267,7 +267,7 @@ public class GearUpgradeModal : MonoBehaviour
     {
         ModalTitle.text = name;
         if (imgUri == null) return;
-        AsyncOperationHandle<Sprite> SpriteHandle = Addressables.LoadAsset<Sprite>(imgUri);
+        AsyncOperationHandle<Sprite> SpriteHandle = Addressables.LoadAssetAsync<Sprite>(imgUri);
         SpriteHandle.Completed += SpriteCompleted;
     }
 

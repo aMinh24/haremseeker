@@ -9,7 +9,7 @@ using dnntung.Tutorial;
 using Game;
 using Game.Rougelike;
 using GameChat;
-using Nakama;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using Spine.Unity;
@@ -385,7 +385,6 @@ public class MainScreenControllers : MonoBehaviour
             (asset, data, skeletonDataAsset) => StartCoroutine(IE_LoadSkeleton(skeletonDataAsset))));
         //Init Sound backGround
         SoundManager.Instance.FadeInBgVolume(0.5f);
-        IAPManager.Instance.RestorePendingTransactions(); //check lại các hóa đơn đang pending
     }
    
     private void HandleOnSceneLoaded()

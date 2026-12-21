@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Nakama;
+using HaremSeeker.Offline;
 using TMPro;
 using UnityEngine;
 

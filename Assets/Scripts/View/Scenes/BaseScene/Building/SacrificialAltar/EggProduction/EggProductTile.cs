@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System;
-using Nakama;
+using HaremSeeker.Offline;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
