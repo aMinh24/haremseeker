@@ -2120,34 +2120,12 @@ public class Common
 
 
 
-    public static async Task<Texture2D> getRemoteTexture(string url)
+    public static Task<Texture2D> getRemoteTexture(string url)
     {
-        using (var www = UnityWebRequestTexture.GetTexture(url))
-        {
-            // begin request:
-            var asyncOp = www.SendWebRequest();
-
-            // await until it's done: 
-            while (asyncOp.isDone == false)
-                await Task.Delay(1000 / 30); //30 hertz
-
-            // read results:
-            if (www.result == UnityWebRequest.Result.ConnectionError ||
-                www.result == UnityWebRequest.Result.ProtocolError)
-            // if( www.result!=UnityWebRequest.Result.Success )// for Unity >= 2020.1
-            {
-                // log error:
-#if DEBUG
-                Debug.Log($"{www.error}, URL:{www.url}");
-#endif
-
-                // nothing to return on error:
-                return null;
-            }
-
-            // return valid results:
-            return DownloadHandlerTexture.GetContent(www);
-        }
+        OfflineNetworkGuard.Default.RecordBlocked(
+            string.IsNullOrEmpty(url) ? "Common.getRemoteTexture" : url,
+            "Remote texture download disabled in offline mode");
+        return Task.FromResult<Texture2D>(null);
     }
 
     public static string md5Hash(string input)

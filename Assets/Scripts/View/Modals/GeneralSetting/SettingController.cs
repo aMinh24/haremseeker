@@ -3,6 +3,7 @@
 using System.Collections.Generic;
     using NaughtyAttributes;
     using TMPro;
+using HaremSeeker.Offline;
 using UnityEngine;
 
 public class SettingController : MonoBehaviour
@@ -96,8 +97,8 @@ public class SettingController : MonoBehaviour
     public void OpenURlPolicy()
     {
         SoundManager.Instance.PlaySfx(SfxClips.Click);
-        // Open the URL in the default web browser
-        Application.OpenURL("https://www.runeseeker.com/privacy");
+        OfflineNetworkGuard.Default.RecordBlocked("SettingController.OpenURlPolicy", "External URL disabled in offline mode");
+        Debug.Log("[Offline] External privacy policy link disabled in offline mode.");
     }
 
     public void OpenModalChangePass()

@@ -135,8 +135,10 @@ namespace Spine.Unity {
 						state.ClearTrack(0);
 						skeleton.SetToSetupPose();
 						if (!string.IsNullOrEmpty(startingAnimation)) {
-							state.SetAnimation(0, startingAnimation, startingLoop);
-							Update(0f);
+							if (skeleton.Data.FindAnimation(startingAnimation) != null) {
+								state.SetAnimation(0, startingAnimation, startingLoop);
+								Update(0f);
+							}
 						}
 					}
 				}

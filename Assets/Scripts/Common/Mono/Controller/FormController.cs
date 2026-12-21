@@ -5,6 +5,7 @@ using System;
 using TMPro;
 using System.Collections;
 using System.Linq;
+using HaremSeeker.Offline;
 using UnityEngine.Serialization;
 
 public class FormController : MonoBehaviour
@@ -112,7 +113,7 @@ public class FormController : MonoBehaviour
 
     public void OnLinkClicked()
     {
-        // Open the URL in the default web browser
-        Application.OpenURL("https://www.runeseeker.com/privacy");
+        OfflineNetworkGuard.Default.RecordBlocked("FormController.OnLinkClicked", "External URL disabled in offline mode");
+        Debug.Log("[Offline] External privacy link disabled in offline mode.");
     }
 }

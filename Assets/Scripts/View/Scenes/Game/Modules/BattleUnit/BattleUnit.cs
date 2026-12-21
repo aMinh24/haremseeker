@@ -5987,20 +5987,12 @@ removeableStatuses.Add(statusFx);
         // }
 
 
-        private async void InitDebugInfo()
+        private void InitDebugInfo()
         {
-            var showDebug = ServerController.IsDevServer;
-            
-            if(showDebug && ServerController.Instance!=null)
-            {
-                var serverConfig = await GameStorage.GetServerConfig();
-                print("InitDebugInfo " + Common.objectToJson(serverConfig));
-               // showDebug = serverConfig.debugMode && serverConfig.showUnitInfo;
-            }
-            
-            _debugHp.gameObject.SetActive(showDebug);
-            _debugBlock.gameObject.SetActive(showDebug);
-            print("InitDebugInfo >> " + showDebug);
+            // Hide placeholder "???" debug HP/block labels in offline/non-dev builds.
+            const bool showDebug = false;
+            if (_debugHp != null) _debugHp.gameObject.SetActive(showDebug);
+            if (_debugBlock != null) _debugBlock.gameObject.SetActive(showDebug);
         }
     }
 }
