@@ -1,0 +1,867 @@
+{
+  "buildings": [
+    {
+      "id": "B-02",
+      "type": 0,
+      "defaultStatus": true,
+      "defaultPos": 0,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.12f"
+      },
+      "size": 0.29,
+      "name": "Coal Mine",
+      "desc": "The open-pit mining site excavating Coal - the primary resource of Ignis element.",
+      "element": 1,
+      "classify": 0,
+      "baseStat": 3,
+      "controller": 0.02,
+      "curve": 3,
+      "rDiff": 0.01,
+      "resources": [
+        "R-05"
+      ],
+      "processInfo": {
+        "level": 1,
+        "element": "Ignis",
+        "productionRate": "150 in hour",
+        "processList": [
+          {
+            "percent": "0.54f",
+            "text": "Production: 1h 45m 12s",
+            "icon": "crystal-quarry"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/coal-mine.png",
+      "skeletonAssetUri": "CityBlock/Mothan/atlas/mo than_SkeletonData.asset"
+    },
+    {
+      "id": "B-03",
+      "type": 1,
+      "defaultStatus": true,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.16f"
+      },
+      "size": 0.31,
+      "name": "Wealth Flow",
+      "desc": "The well-designed waterwheel supplying Water - the primary resource of Aqua element.",
+      "element": 2,
+      "classify": 0,
+      "baseStat": 3,
+      "controller": 0.02,
+      "curve": 3,
+      "rDiff": 0.01,
+      "resources": [
+        "R-04"
+      ],
+      "processInfo": {
+        "level": 1,
+        "element": "Aqua",
+        "productionRate": "100 in hours",
+        "processList": [
+          {
+            "percent": "0.7f",
+            "text": "Capacity: 200/300",
+            "icon": "wealth-flow"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/waelth-flow.png",
+      "skeletonAssetUri": "CityBlock/MoNuoc/atlas/MoNuoc_SkeletonData.asset"
+    },
+    {
+      "id": "B-04",
+      "type": 2,
+      "defaultStatus": true,
+      "defaultPos": 2,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.16f"
+      },
+      "size": 0.29,
+      "name": "Crystal Quarry",
+      "desc": "The place where precious stones are hunted to be consumed as Crystal - a superior currency.",
+      "element": 2,
+      "classify": 0,
+      "baseStat": 3,
+      "controller": 0.02,
+      "curve": 3,
+      "rDiff": 0.01,
+      "resources": [
+        "R-02"
+      ],
+      "processInfo": {
+        "level": 2,
+        "element": "Aqua",
+        "productionRate": "175 in hour",
+        "processList": [
+          {
+            "percent": "0.54f",
+            "text": "Production: 1h 45m 12s",
+            "icon": "crystal-quarry"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/crystal-quarry.png",
+      "skeletonAssetUri": "CityBlock/MoNgoc/atlas/MoNgoc_SkeletonData.asset"
+    },
+    {
+      "id": "B-05",
+      "type": 3,
+      "defaultStatus": true,
+      "defaultPos": 3,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.16f"
+      },
+      "size": 0.29,
+      "name": "Stone Mine",
+      "desc": "The construction built on a discovered quarry excavating Stone - the primary resource of Terra element.",
+      "element": 0,
+      "classify": 0,
+      "baseStat": 3,
+      "controller": 0.02,
+      "curve": 3,
+      "rDiff": 0.01,
+      "resources": [
+        "R-06"
+      ],
+      "processInfo": {
+        "level": 3,
+        "element": "Terra",
+        "productionRate": "200 in hour",
+        "processList": [
+          {
+            "percent": "0.66f",
+            "text": "Production: 1h 45m 12s",
+            "icon": "stone-mine"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/stone-mine.png",
+      "skeletonAssetUri": "CityBlock/MoDa/atlas/MoDa_SkeletonData.asset"
+    },
+    {
+      "id": "B-06",
+      "type": 4,
+      "defaultStatus": true,
+      "defaultPos": 4,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.16f"
+      },
+      "size": 0.282,
+      "name": "Lumber Mill",
+      "desc": "The lumberyard that supplies Wood - the primary resource of Aer element.",
+      "element": 3,
+      "classify": 0,
+      "baseStat": 3,
+      "controller": 0.02,
+      "curve": 3,
+      "rDiff": 0.01,
+      "resources": [
+        "R-03"
+      ],
+      "processInfo": {
+        "level": 2,
+        "element": "Aer",
+        "productionRate": "175 in hour",
+        "processList": [
+          {
+            "percent": "0.54f",
+            "text": "Production: 1h 45m 12s",
+            "icon": "lumber-mill"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/lumber-mill.png",
+      "skeletonAssetUri": "CityBlock/XuongGo/atlas/XuongGo_SkeletonData.asset"
+    },
+    {
+      "id": "B-08",
+      "type": 5,
+      "defaultStatus": true,
+      "defaultPos": 8,
+      "coordinates": {
+        "x": "0.08f",
+        "y": "0.14f"
+      },
+      "size": 0.298,
+      "name": "Sacrificial Altar",
+      "desc": "The temple of life, where ritual sacrifices are practiced to haphazardly procreate Unit controlled by players.",
+      "element": 2,
+      "classify": 1,
+      "baseStat": 20,
+      "controller": 0.8,
+      "curve": 3,
+      "rDiff": 0.02,
+      "resources": [
+        "R-03"
+      ],
+      "processInfo": {
+        "level": 3,
+        "element": "Aqua",
+        "processList": [
+          {
+            "percent": "0.7f",
+            "text": "Hatch: 1h 37m 46s",
+            "icon": "egg-01"
+          },
+          {
+            "percent": "0.2f",
+            "text": "Production: 47m 46s",
+            "icon": "egg-02"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/sacrificial-altar.png",
+      "skeletonAssetUri": "CityBlock/Toaptrung/atlas/To ap trung_SkeletonData.asset"
+    },
+    {
+      "id": "B-09",
+      "type": 8,
+      "defaultStatus": false,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.2f"
+      },
+      "size": 0.28,
+      "name": "Refined Workshop",
+      "desc": "Resources are the currencies used to purchase and upgrade assets.",
+      "element": 0,
+      "classify": 1,
+      "baseStat": 20,
+      "controller": 0.8,
+      "curve": 3,
+      "rDiff": 0.02,
+      "resources": [
+        "R-03"
+      ],
+      "products": [
+        {
+          "id": "R-12",
+          "productionTime": 30600,
+          "resources": [
+            {
+              "id": "R-05",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1021
+            }
+          ]
+        },
+        {
+          "id": "R-13",
+          "productionTime": 5100,
+          "resources": [
+            {
+              "id": "R-05",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1034
+            }
+          ]
+        },
+        {
+          "id": "R-14",
+          "productionTime": 30600,
+          "resources": [
+            {
+              "id": "R-03",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1034
+            }
+          ]
+        },
+        {
+          "id": "R-15",
+          "productionTime": 30600,
+          "resources": [
+            {
+              "id": "R-06",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1034
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-10",
+      "type": 6,
+      "defaultStatus": true,
+      "defaultPos": 12,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.16f"
+      },
+      "size": 0.31,
+      "name": "Steel Manufacture",
+      "desc": "The ironworks that manufacture Smithing Iron for upgrading equipments’ quality.",
+      "element": 0,
+      "classify": 1,
+      "baseStat": 20,
+      "controller": 0.8,
+      "curve": 3,
+      "rDiff": 0.02,
+      "resources": [
+        "R-03"
+      ],
+      "processInfo": {
+        "level": 3,
+        "element": "Terra",
+        "processList": [
+          {
+            "percent": "0.66f",
+            "text": "Production: 1h 45m 12s",
+            "icon": "steel"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/steel-manufacture.png",
+      "skeletonAssetUri": "CityBlock/Mosat/atlas/MoSat_SkeletonData.asset"
+    },
+    {
+      "id": "B-11",
+      "type": 10,
+      "defaultStatus": false,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.2f"
+      },
+      "size": 0.28,
+      "name": "Artwork Contruction",
+      "desc": "Resources are the currencies used to purchase and upgrade assets.",
+      "element": 3,
+      "classify": 1,
+      "baseStat": 20,
+      "controller": 0.8,
+      "curve": 3,
+      "rDiff": 0.02,
+      "resources": [
+        "R-03"
+      ],
+      "products": [
+        {
+          "id": "R-16",
+          "productionTime": 30600,
+          "resources": [
+            {
+              "id": "R-05",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1021
+            }
+          ]
+        },
+        {
+          "id": "R-17",
+          "productionTime": 5100,
+          "resources": [
+            {
+              "id": "R-05",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1034
+            }
+          ]
+        },
+        {
+          "id": "R-18",
+          "productionTime": 30600,
+          "resources": [
+            {
+              "id": "R-03",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1034
+            }
+          ]
+        },
+        {
+          "id": "R-19",
+          "productionTime": 30600,
+          "resources": [
+            {
+              "id": "R-06",
+              "quantity": 1034
+            },
+            {
+              "id": "R-01",
+              "quantity": 1034
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B-12",
+      "type": 7,
+      "defaultStatus": true,
+      "defaultPos": 13,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.16f"
+      },
+      "size": 0.305,
+      "name": "Warfare Barrack",
+      "desc": "The dojo of warriors, where efforts are presented by the Skill Scroll used to upgrade Unit’s combat skills.",
+      "element": 3,
+      "classify": 1,
+      "baseStat": 20,
+      "controller": 0.8,
+      "curve": 3,
+      "rDiff": 0.02,
+      "resources": [
+        "R-03"
+      ],
+      "processInfo": {
+        "level": 1,
+        "element": "Aer",
+        "processList": [
+          {
+            "percent": "0.2f",
+            "text": "Production: 15m 16s",
+            "icon": "warfare-barrack"
+          }
+        ]
+      },
+      "imgUri": "CityBlock/BuildingImg/warfare-barrack.png",
+      "skeletonAssetUri": "CityBlock/TraiHuanLuyen/atlas/TraiHuanLuyen_SkeletonData.asset"
+    },
+    {
+      "id": "B-13",
+      "type": 8,
+      "defaultStatus": true,
+      "defaultPos": 10,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.06f"
+      },
+      "size": 0.146,
+      "name": "Arena of Glory",
+      "desc": "The playground for glory seekers through the PVP mode.",
+      "element": 4,
+      "classify": 2,
+      "baseStat": 0,
+      "controller": 0,
+      "curve": 0,
+      "rDiff": 0,
+      "resources": [
+      ],
+      "imgUri": "CityBlock/BuildingImg/arena-of-glory.png",
+      "skeletonAssetUri": "CityBlock/Dautruong/atlas/dau truong_SkeletonData.asset"
+    },
+    {
+      "id": "B-15",
+      "type": 9,
+      "defaultStatus": false,
+      "defaultPos": 100,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.15f"
+      },
+      "size": 0.138,
+      "name": "Fallen Sacramento",
+      "desc": "The sacred place of powerful ancient slates that randomly summons Rune from relics all over the continents.",
+      "element": 4,
+      "classify": 2,
+      "baseStat": 0,
+      "controller": 0,
+      "curve": 0,
+      "rDiff": 0,
+      "resources": [
+      ],
+      "imgUri": "CityBlock/BuildingImg/fallen-sacramento.png",
+      "skeletonAssetUri": "CityBlock/Morune/atlas/MoRune_SkeletonData.asset"
+    },
+    {
+      "id": "B-16",
+      "type": 10,
+      "defaultStatus": true,
+      "defaultPos": 9,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.15f"
+      },
+      "size": 0.28,
+      "name": "Marketplace",
+      "desc": "The site where trading activities between players occur.",
+      "element": 4,
+      "classify": 2,
+      "baseStat": 0,
+      "controller": 0,
+      "curve": 0,
+      "rDiff": 0,
+      "resources": [
+      ],
+      "imgUri": "CityBlock/BuildingImg/marketplace.png",
+      "skeletonAssetUri": "CityBlock/Market/atlas/market_SkeletonData.asset"
+    },
+    {
+      "id": "B-18",
+      "type": 11,
+      "defaultStatus": true,
+      "defaultPos": 11,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.13f"
+      },
+      "size": 0.145,
+      "name": "Luckyloot Chamber",
+      "desc": "The gambling place where all depends on luck as the results of all fights from the arena can make you rich or broken.",
+      "element": 4,
+      "classify": 2,
+      "baseStat": 0,
+      "controller": 0,
+      "curve": 0,
+      "rDiff": 0,
+      "resources": [
+      ],
+      "imgUri": "CityBlock/BuildingImg/luckyloot-chamber.png",
+      "skeletonAssetUri": "CityBlock/Casino/atlas/Casino_SkeletonData.asset"
+    }
+  ],
+  "backups": [
+    {
+      "id": "B-14",
+      "type": 3,
+      "defaultStatus": false,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.2f"
+      },
+      "size": 0.28,
+      "name": "Civic Centre",
+      "desc": "Resources are the currencies used to purchase and upgrade assets.",
+      "element": 4,
+      "classify": 2,
+      "baseStat": 0,
+      "controller": 0,
+      "curve": 0,
+      "rDiff": 0,
+      "resources": [
+      ]
+    },
+    {
+      "id": "B-01",
+      "type": 0,
+      "defaultStatus": false,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.2f"
+      },
+      "size": 0.31,
+      "name": "Gold Mine",
+      "desc": "Resources are the currencies used to purchase and upgrade assets.",
+      "element": 1,
+      "classify": 0,
+      "baseStat": 100,
+      "controller": 0.02,
+      "curve": 3.5,
+      "rDiff": 0.05,
+      "resources": [
+        "R-01"
+      ]
+    },
+    {
+      "id": "B-07",
+      "type": 6,
+      "defaultStatus": false,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.2f"
+      },
+      "size": 0.28,
+      "name": "Overgeared Blacksmith",
+      "desc": "Resources are the currencies used to purchase and upgrade assets.",
+      "element": 1,
+      "classify": 1,
+      "baseStat": 20,
+      "controller": 0.8,
+      "curve": 3,
+      "rDiff": 0.02,
+      "resources": [
+        "R-03"
+      ]
+    },
+   
+    {
+      "id": "B-17",
+      "type": 15,
+      "defaultStatus": false,
+      "defaultPos": 1,
+      "coordinates": {
+        "x": "0f",
+        "y": "0.2f"
+      },
+      "size": 0.28,
+      "name": "Magus Sanctuary",
+      "desc": "Resources are the currencies used to purchase and upgrade assets.",
+      "element": 4,
+      "classify": 2,
+      "baseStat": 0,
+      "controller": 0,
+      "curve": 0,
+      "rDiff": 0,
+      "resources": [
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "R-01",
+      "name": "Gold",
+      "tag": 0,
+      "type": 1,
+      "desc": "Gold basic resource"
+    },
+    {
+      "id": "R-32",
+      "name": "Obol"
+    },
+    {
+      "id": "R-02",
+      "name": "Crystal",
+      "tag": 0,
+      "type": 2,
+      "desc": "Crystal premium resource"
+    },
+    {
+      "id": "R-03",
+      "name": "Wood",
+      "tag": 1,
+      "type": 3,
+      "desc": "Basic resource"
+    },
+    {
+      "id": "R-04",
+      "name": "Water",
+      "tag": 1,
+      "type": 4,
+      "desc": "Basic resource"
+    },
+    {
+      "id": "R-05",
+      "name": "Coal",
+      "tag": 1,
+      "type": 5,
+      "desc": "Basic resource"
+    },
+    {
+      "id": "R-06",
+      "name": "Stone",
+      "tag": 1,
+      "type": 6,
+      "desc": "Basic resource"
+    },
+    {
+      "id": "R-07",
+      "name": "1* Skill scroll",
+      "tag": 2,
+      "type": 7,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-08",
+      "name": "2* Skill scroll",
+      "tag": 2,
+      "type": 8,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-09",
+      "name": "3* Skill scroll",
+      "tag": 2,
+      "type": 9,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-10",
+      "name": "4* Skill scroll",
+      "tag": 2,
+      "type": 10,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-11",
+      "name": "Smithing Iron",
+      "tag": 2,
+      "type": 11,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-12",
+      "name": "Firestone",
+      "tag": 2,
+      "type": 12,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-13",
+      "name": "Waterstone",
+      "tag": 2,
+      "type": 13,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-14",
+      "name": "Windstone",
+      "tag": 2,
+      "type": 14,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-15",
+      "name": "Earthstone",
+      "tag": 2,
+      "type": 15,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-16",
+      "name": "Fire Frame",
+      "tag": 2,
+      "type": 16,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-17",
+      "name": "Water Frame",
+      "tag": 2,
+      "type": 17,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-18",
+      "name": "Wind Frame",
+      "tag": 2,
+      "type": 18,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-19",
+      "name": "Earth Frame",
+      "tag": 2,
+      "type": 19,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-20",
+      "name": "Universal Weapon Blueprint",
+      "tag": 2,
+      "type": 20,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-21",
+      "name": "Universal Weapon Blueprint",
+      "tag": 2,
+      "type": 21,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-22",
+      "name": "Universal Weapon Blueprint",
+      "tag": 2,
+      "type": 22,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-23",
+      "name": "Universal Weapon Blueprint",
+      "tag": 2,
+      "type": 23,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-24",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 24,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-25",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 25,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-26",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 26,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-27",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 27,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-28",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 28,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-29",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 29,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-30",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 30,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "R-31",
+      "name": "Universal Weapon Blueprint",
+      "tag": 3,
+      "type": 31,
+      "desc": "Resources are the currencies used to purchase and upgrade assets."
+    },
+    {
+      "id": "xp",
+      "name": "XP",
+      "tag": 3,
+      "type": 32,
+      "desc": "XP"
+    }
+  ]
+}
+
+

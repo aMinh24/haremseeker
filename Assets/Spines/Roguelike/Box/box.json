@@ -1,0 +1,131 @@
+{
+"skeleton": {
+	"hash": "3S1ryE27Dk8",
+	"spine": "4.0.64",
+	"x": -102.89,
+	"y": 0.61,
+	"width": 208,
+	"height": 194,
+	"images": "./images/",
+	"audio": "D:/Dự Án/Game NFT MONSTERBOX/Rougelike/box"
+},
+"bones": [
+	{ "name": "root" },
+	{
+		"name": "Story stage-lock-2",
+		"parent": "root",
+		"x": -37.33,
+		"y": 82.44,
+		"scaleX": 1.3524,
+		"scaleY": 1.3698,
+		"shearX": -21.35,
+		"shearY": 1.05
+	},
+	{
+		"name": "Story stage-lock-1",
+		"parent": "root",
+		"x": 39.45,
+		"y": 81.44,
+		"scaleX": 1.2439,
+		"scaleY": 1.2002,
+		"shearX": 22.95,
+		"shearY": 1.94
+	},
+	{ "name": "bone", "parent": "Story stage-lock-2" },
+	{ "name": "bone2", "parent": "Story stage-lock-1" },
+	{ "name": "bone3", "parent": "root", "length": 38.83 },
+	{ "name": "nap", "parent": "root", "x": 1.5, "y": 158.06 }
+],
+"slots": [
+	{ "name": "Story stage-lock-1", "bone": "bone2", "attachment": "Story stage-lock-1" },
+	{ "name": "Story stage-lock-2", "bone": "bone", "attachment": "Story stage-lock-2" },
+	{ "name": "Layer 1", "bone": "bone3", "attachment": "Layer 1" },
+	{ "name": "nap", "bone": "nap", "attachment": "nap" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"Layer 1": {
+				"Layer 1": { "x": 1.11, "y": 97.61, "width": 207, "height": 193 }
+			},
+			"nap": {
+				"nap": { "scaleX": 1.1116, "scaleY": 1.0108, "width": 44, "height": 22 }
+			},
+			"Story stage-lock-1": {
+				"Story stage-lock-1": { "width": 41, "height": 41 }
+			},
+			"Story stage-lock-2": {
+				"Story stage-lock-2": { "width": 42, "height": 42 }
+			}
+		}
+	}
+],
+"animations": {
+	"animation": {
+		"bones": {
+			"bone2": {
+				"rotate": [
+					{ "value": -359.78 },
+					{ "time": 5 }
+				]
+			},
+			"bone": {
+				"rotate": [
+					{},
+					{ "time": 5, "value": -360.19 }
+				]
+			},
+			"nap": {
+				"rotate": [
+					{
+						"value": -3.07,
+						"curve": [ 0.234, -0.49, 0.467, 2.49 ]
+					},
+					{
+						"time": 0.7,
+						"value": 2.49,
+						"curve": [ 1.122, 2.49, 1.544, -6.78 ]
+					},
+					{
+						"time": 1.9667,
+						"value": -6.78,
+						"curve": [ 2.378, -6.78, 2.789, 2.49 ]
+					},
+					{
+						"time": 3.2,
+						"value": 2.49,
+						"curve": [ 3.622, 2.49, 4.044, -6.78 ]
+					},
+					{
+						"time": 4.4667,
+						"value": -6.78,
+						"curve": [ 4.645, -6.78, 4.823, -5.05 ]
+					},
+					{ "time": 5, "value": -3.07 }
+				],
+				"translate": [
+					{
+						"curve": [ 0.422, 0, 0.844, 0, 0.422, 0, 0.844, 10.8 ]
+					},
+					{
+						"time": 1.2667,
+						"y": 10.8,
+						"curve": [ 1.678, 0, 2.089, 0, 1.678, 10.8, 2.089, 0 ]
+					},
+					{
+						"time": 2.5,
+						"curve": [ 2.922, 0, 3.344, 0, 2.922, 0, 3.344, 10.8 ]
+					},
+					{
+						"time": 3.7667,
+						"y": 10.8,
+						"curve": [ 4.178, 0, 4.589, 0, 4.178, 10.8, 4.589, 0 ]
+					},
+					{ "time": 5 }
+				]
+			}
+		}
+	}
+}
+}

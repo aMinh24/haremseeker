@@ -1,0 +1,126 @@
+{
+"skeleton": {
+	"hash": "DnUGKjqIoQ0",
+	"spine": "4.0.64",
+	"x": -51.01,
+	"y": -55.18,
+	"width": 103.03,
+	"height": 121.68,
+	"images": "./images/",
+	"audio": "D:/Dự Án/Game NFT MONSTERBOX/skill/UPDATE/Old Sifu"
+},
+"bones": [
+	{ "name": "root" },
+	{ "name": "ALL", "parent": "root", "scaleX": 0.4025, "scaleY": 0.4025 },
+	{
+		"name": "bone",
+		"parent": "ALL",
+		"length": 396.01,
+		"rotation": 90,
+		"x": -0.66,
+		"y": -109.18,
+		"scaleX": 0.5,
+		"scaleY": 0.5
+	},
+	{ "name": "CircleLight", "parent": "ALL", "rotation": 90, "x": 1.26, "y": 17.96 },
+	{ "name": "CircleLight2", "parent": "ALL", "rotation": 90, "x": 1.26, "y": 17.96 }
+],
+"slots": [
+	{ "name": "Old Sifu copy", "bone": "bone", "attachment": "Old Sifu copy" },
+	{ "name": "Old Sifu", "bone": "bone", "attachment": "Old Sifu" },
+	{ "name": "CircleLight", "bone": "CircleLight", "attachment": "CircleLight" },
+	{ "name": "CircleLight2", "bone": "CircleLight2", "attachment": "CircleLight" }
+],
+"skins": [
+	{
+		"name": "default",
+		"attachments": {
+			"CircleLight": {
+				"CircleLight": { "scaleX": 0.2294, "scaleY": 0.2294, "rotation": -90, "width": 1116, "height": 1115 }
+			},
+			"CircleLight2": {
+				"CircleLight": { "scaleX": 0.2294, "scaleY": 0.2294, "rotation": -90, "width": 1116, "height": 1115 }
+			},
+			"Old Sifu": {
+				"Old Sifu": { "x": 244.17, "rotation": -90, "width": 499, "height": 600 }
+			},
+			"Old Sifu copy": {
+				"Old Sifu copy": { "x": 248.84, "y": 0.65, "rotation": -90, "width": 499, "height": 600 }
+			}
+		}
+	}
+],
+"animations": {
+	"animation": {
+		"slots": {
+			"CircleLight": {
+				"rgba": [
+					{ "time": 0.2667, "color": "ffffffff" },
+					{ "time": 0.4667, "color": "ffffff00" }
+				]
+			},
+			"CircleLight2": {
+				"rgba": [
+					{ "time": 0.3333, "color": "ffffffff" },
+					{ "time": 0.5333, "color": "ffffff00" }
+				]
+			},
+			"Old Sifu": {
+				"rgba": [
+					{ "color": "ffffff00", "curve": "stepped" },
+					{ "time": 0.1, "color": "ffffff00" },
+					{ "time": 0.2667, "color": "ffffffff" },
+					{ "time": 0.5, "color": "ffffff00" }
+				]
+			},
+			"Old Sifu copy": {
+				"rgba": [
+					{ "color": "ffffff00", "curve": "stepped" },
+					{ "time": 0.1, "color": "ffffff00" },
+					{ "time": 0.2667, "color": "fffffffe", "curve": "stepped" },
+					{ "time": 0.5, "color": "fffffffe" },
+					{ "time": 0.5333, "color": "ffffffe7" },
+					{ "time": 0.5667, "color": "fffffffe" },
+					{ "time": 0.6, "color": "ffffffe7" },
+					{ "time": 0.6333, "color": "fffffffe" },
+					{ "time": 0.6667, "color": "ffffffe7" },
+					{ "time": 0.7, "color": "fffffffe" },
+					{ "time": 0.7333, "color": "ffffffe7" },
+					{ "time": 0.7667, "color": "ffffffff", "curve": "stepped" },
+					{ "time": 1.3333, "color": "ffffffff" },
+					{ "time": 1.6667, "color": "ffffff00" }
+				]
+			}
+		},
+		"bones": {
+			"bone": {
+				"translate": [
+					{
+						"y": -142.31,
+						"curve": [ 0.111, 0, 0.156, 0, 0.258, -142.31, 0.156, 0 ]
+					},
+					{
+						"time": 0.3333,
+						"curve": [ 0.889, 0, 1.444, 0, 0.889, 0, 1.444, 25.47 ]
+					},
+					{ "time": 2, "y": 25.47 }
+				]
+			},
+			"CircleLight": {
+				"scale": [
+					{ "x": 0, "y": 0, "curve": "stepped" },
+					{ "time": 0.1333, "x": 0, "y": 0 },
+					{ "time": 0.4667, "x": 2.085, "y": 2.085 }
+				]
+			},
+			"CircleLight2": {
+				"scale": [
+					{ "x": 0, "y": 0, "curve": "stepped" },
+					{ "time": 0.2, "x": 0, "y": 0 },
+					{ "time": 0.5333, "x": 2.085, "y": 2.085 }
+				]
+			}
+		}
+	}
+}
+}

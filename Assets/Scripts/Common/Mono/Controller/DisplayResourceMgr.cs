@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class DisplayResourceMgr : MonoBehaviour
+{
+    [Header("UI")]
+    private RectTransform _objectRTF;
+
+    public Transform ResourceListTrans;
+    public GameObject ResourceItemPrefab;
+    
+    [Header("Data")]
+    // TODO: create class for resource management
+    public static List<string> DisplayResourceList = new List<string>()
+    {
+        "R-01",
+        "R-05",
+        "R-06",
+        "R-02",
+        "R-04",
+        "R-03",
+    };
+    
+    [HideInInspector]
+    public List<DisplayResourceItem> resourceOnDisplayList;
+
+    public enum ResourceChangeMode
+    {
+        Default,
+        Animated
+    }
+    
+    public static DisplayResourceMgr Instance {get; private set;}
+    
+    private readonly Debounce _debounce = new Debounce();
+
+    private void Awake()
+    {
+        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        
+        _objectRTF = GetComponent<RectTransform>();
+
+        if (Instance == null) {
+            Instance = this;
+        }else {
+            Destroy(gameObject);
+        }
+
+        RefreshLayout();
+    }
+
+    private void Start()
+    {
+        // RefreshUI();
+    }
+
+    private ResourceChangeMode _rsChangeMode = ResourceChangeMode.Default;
+    public void SetResourceChangeMode(ResourceChangeMode mode)
+    {
+        _rsChangeMode = mode;
+        
+        switch (mode)
+        {
+            case ResourceChangeMode.Animated:
+                foreach (var resource in resourceOnDisplayList)
+                {
+                    resource.isAnimated = true;
+                }
+                break;
+            case ResourceChangeMode.Default:
+                default:
+                    break;
+        }
+    }
+    
+    public void RefreshLayout() {
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_objectRTF);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_objectRTF);
+        LayoutRebuilder.ForceRebuildLayoutImmediate(_objectRTF);
+    }
+
+    public static async Task<bool> Reload()
+    {
+        return await GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);
+    }
+    
+    private void RefreshUI()
+    {
+        foreach (var resourceId in DisplayResourceList)
+        {
+            var resource = Common.gameConfig.GameStorage.Resources.Values.FirstOrDefault(x=>x.ResourceId == resourceId);
+            if(resource is null) continue;
+            
+            var resourceObj = resourceOnDisplayList.FirstOrDefault(x => x.resourceData.ResourceId == resourceId);
+            
+            if (resourceObj is null)
+            {
+                var resourceItem = Instantiate(ResourceItemPrefab,ResourceListTrans);
+                resourceItem.SetActive(true);
+                var controller = resourceItem.GetComponent<DisplayResourceItem>();
+                controller.resourceData = resource;
+                controller.SetProductivity();
+
+                resourceOnDisplayList.Add(controller);
+            }
+            else
+            {
+                if (_rsChangeMode != ResourceChangeMode.Animated)
+                {
+                    Logger.Info("refresh resoure event", JsonConvert.SerializeObject(resource));
+                    resourceObj.resourceData = resource;
+                }
+                
+                resourceObj.SetProductivity();
+            }
+        }
+        
+        RefreshLayout();
+    }
+
+    public Transform GetResourceIconTrans(string resourceId)
+    {
+        var resource = resourceOnDisplayList.Find(rs => rs.resourceData.ResourceId == resourceId);
+
+        return resource.image.transform;
+    }
+
+    public void LogResources(string messg = ""){
+        Logger.Info("Log resources", messg);
+        foreach(var resource in resourceOnDisplayList){
+            Logger.Info("Log resources", resource.resourceData.Name + resource.resourceData.Count.ToString());
+        }
+    }
+    public void SetResourceQuantityById(string resourceId, int quantity)
+    {
+        var resource = resourceOnDisplayList.Find(rs => rs.resourceData.ResourceId == resourceId);
+        
+        resource.AddQuantity(quantity);
+        
+        _debounce.Run((() =>
+        {
+            print("SetResourceQuantityById > reload resource");
+            GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);
+        }), 3.0f , this);
+    }
+    
+    private void RefreshDataEvent(List<ResourceCategories> categories)
+    {
+        if (!categories.Contains(ResourceCategories.Resource)) return; 
+        print("RefreshDataEvent >>>");
+        RefreshUI();
+    }
+    
+    private void OnDestroy()
+    {
+        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+    }
+}

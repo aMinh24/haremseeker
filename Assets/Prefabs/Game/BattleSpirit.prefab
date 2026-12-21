@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &8436532775896869113
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3578323525977041467}
+  - component: {fileID: 1162841003575811430}
+  m_Layer: 0
+  m_Name: BattleSpirit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3578323525977041467
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8436532775896869113}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.9248, y: 0.9248, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 0
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1162841003575811430
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8436532775896869113}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8620b1812f9f8411e8fa805e2259628b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  spiritDataAsset:
+  - {fileID: 11400000, guid: efa1e337971a44c439a6086914de5490, type: 2}
+  - {fileID: 11400000, guid: 226399644e69e454486de288afd94321, type: 2}
+  - {fileID: 11400000, guid: 1efd8e96fee2e4cf397425f721cdc6d7, type: 2}
+  - {fileID: 11400000, guid: e67e7de1057a246f8b7dc3bf573ab2b6, type: 2}
+  initLightSDA: {fileID: 11400000, guid: 9cc2a401cc761460da8da5e97b406c91, type: 2}
+  lightSDA: {fileID: 11400000, guid: 36c38da2a5bd1431ea96acec3545def3, type: 2}
+  explodeDA: {fileID: 11400000, guid: 309c00dbe75144238a5094c632acfc57, type: 2}
+  damageDA: {fileID: 11400000, guid: 03f06443d10ae4b75bf8a9add26fb849, type: 2}
+  HealingFx: {fileID: 4259682295661902614, guid: f7780e5025a7d5145b1eec62fb65849f, type: 3}
+  PoisonFx: {fileID: 4259682295661902614, guid: 5fea129385bd94bf497333693ce22bad, type: 3}
+  ImpactFx: {fileID: 6414473813923098089, guid: 9d273842d85424159babc83591006656, type: 3}
+  spiritType: 0
+  isEnemy: 0
+  phaseTurnLeft: 3
+  SPD: 0

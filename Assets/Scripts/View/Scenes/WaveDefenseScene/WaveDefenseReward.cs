@@ -1,0 +1,206 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Nakama;
+using Newtonsoft.Json;
+using TMPro;
+using Unity.VisualScripting;
+using UnityEngine;
+using UnityEngine.Serialization;
+using UnityEngine.UI;
+
+public class WaveDefenseReward : MonoBehaviour
+{
+ private readonly string QuestCategory = QuestCategories.wave_defense.ToString();
+    
+    public WaveDefenseRewardTierList waveDefenseRewardTierList;
+    public List<RpcAchievement> Quests;
+
+    public CountdownTimer countdownTimer;
+    
+    public GameObject Loader;
+
+    public HeaderController TabController;
+    
+    [Header("Display Reward")] 
+    public Image displayResourceImage;
+    public TextMeshProUGUI displayTitle;
+    public TextMeshProUGUI displayDesc;
+    
+
+    public void Awake()
+    {
+        SetDisplayRewardVisibility(false);
+    }
+    private void OnEnable()
+    {
+        Open();
+        SetBattlePassTabStatus();
+    }
+
+    private void Start()
+    {
+       
+    }
+
+    private bool _isInit = true;
+    
+    public async Task Reload(bool refresh = false)
+    {
+        if (refresh)
+        {
+            await GameStorage.ReloadQuestCategory(QuestCategory);
+        }
+        
+       
+        if(_isInit) Loader.SetActive(true);
+
+        Quests = Common.gameConfig.GameStorage.QuestDictionary[QuestCategory]?.Achievements?.ToList();
+
+        if (Quests != null)
+        {
+            waveDefenseRewardTierList.Quests = Quests;
+        }
+
+        SetCountDownTimer();
+        
+        if(_isInit) Loader.SetActive(false);
+        _isInit = false;
+        SetBattlePassTabStatus();
+
+    }
+
+    // public async Task<List<RpcAchievement>> GetQuests(bool refresh = false)
+    // {
+    //     if (Quests == null || refresh)
+    //     {
+    //         var questDict = await FetchQuests();
+    //         return questDict[QuestCategory]?.Achievements.ToList();
+    //     }
+    //     
+    //     return Quests;
+    //     
+    // }
+    //
+    // public static async Task<Dictionary<string, RpcAchievements>> FetchQuests()
+    // {
+    //     try
+    //     {
+    //         var rs = await ServerController.Instance.Rpc.ListAchievement(Common.gameConfig.Session);
+    //         return rs;
+    //     }
+    //     catch (Exception e)
+    //     {
+    //         Logger.Exception(e);
+    //     }
+    //
+    //     return null;
+    // }
+
+    public int GetCurrentRewardIndex()
+    {
+        var currentIndex = 0;
+        foreach (var quest in Quests)
+        {
+            if (QuestManager.CheckCanClaim(quest))
+            {
+                currentIndex++;
+            }
+        }
+
+        return currentIndex;
+    }
+
+    // public void OnRewardSelected()
+    // {
+    //     selectedReward.isSelected = true;
+    //     RenderDisplayReward();
+    // }
+    
+    // public void RenderDisplayReward()
+    // {
+    //
+    //     var rewards = JsonConvert.DeserializeObject<List<Reward>>(selectedReward.Quest.Rewards);
+    //     var reward = rewards.First();
+    //     
+    //     if (reward != null)
+    //     {
+    //         SetDisplayRewardVisibility(true);
+    //         
+    //         displayTitle.text = $"{reward.Quantity} {Common.GetResourceName(reward.Id)}";
+    //     }
+    //     
+    // }
+
+    private void SetDisplayRewardVisibility(bool isActive)
+    {
+        displayResourceImage.gameObject.SetActive(isActive);
+        displayTitle.gameObject.SetActive(isActive);
+        displayDesc.gameObject.SetActive(isActive);
+    }
+
+    private void SetCountDownTimer()
+    {
+        var timeKey = Quests.First().TimeKey;
+        var endDate = new DateTime();
+        
+        if (timeKey.Contains("daily"))
+        {
+            endDate = DateTime.Today.AddDays(1);
+        } else if (timeKey.Contains("weekly"))
+        {
+            endDate = Common.GetLastDayOfWeek(Common.gameConfig.ServerTime);
+        }
+
+        countdownTimer.T_OnTimeOut += () =>
+        {
+            Reload(true);
+        };
+            
+        countdownTimer.Countdown(endDate.AddTicks(+1));
+    }
+
+    public void Open()
+    {
+        gameObject.SetActive(true);
+        Reload(true);
+    }
+    
+    public void Close()
+    {
+        gameObject.SetActive(false);
+    }
+
+
+    #region Notify Tab 
+
+    public void SetBattlePassTabStatus()
+    {
+     
+        var questList = Common.gameConfig.GameStorage.QuestDictionary["wave_defense"].Achievements.ToList();
+        print( "QUEST LIST: "+questList.Count);
+        
+        foreach (var quest in questList)
+        {
+            var hasNotify = CheckQuestNotifyStatus(quest);
+            if (hasNotify == true)
+            {
+                TabController.TabItemControllers[1].SetActiveIconQuest(hasNotify);
+                break;
+            }
+               
+            TabController.TabItemControllers[1].SetActiveIconQuest(false);
+        }
+        
+    }
+    private bool CheckQuestNotifyStatus(RpcAchievement quest)
+    {
+        var canClaim = QuestManager.CheckCanClaim(quest) && !QuestManager.CheckIsClaimed(quest);
+     
+        return canClaim;
+    }
+
+    #endregion
+}

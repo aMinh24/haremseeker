@@ -1,0 +1,521 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Game;
+using Mobile.UI;
+using Nakama;
+using NaughtyAttributes;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AddressableAssets;
+using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.Serialization;
+using UnityEngine.UI;
+
+namespace DreamFuel.View.Mobile_TowerModeScene
+{
+    public class Mobile_TowerModeScene : MonoBehaviour
+    {
+        [SerializeField] private UnitSelector _unitSelector;
+        [SerializeField] private Button _btnStart;
+        public GameObject Loader;
+        [SerializeField] private List<UnitAvatar> _unitAvatars;
+
+        [Header("Player list")]
+        [SerializeField] RectTransform _playerTileListRtf;
+        [SerializeField] private Mobile_PlayerTowerInfo _playerDataTileTemplate;
+        [SerializeField] private Mobile_PlayerTowerInfo _myPlayerDataTile;
+        public GameObject ListLoader;
+
+        // >>>>>>>>> 
+
+        private PlayerTowerModeData _selectedPlayer = null;
+        private List<UnitConfig> _selectedUnitConfigs = new();
+        private List<Mobile_PlayerTowerInfo> _playerTiles = new();
+        private readonly Throttle _throttle = new(1);
+        public bool HasEnoughUnitSelected => _selectedUnitConfigs.Count >= GameConfig.MAX_UNIT_SELECTION;
+        public bool HasPlayerSelected => _selectedPlayer != null;
+        [Header("Modals addressable")]// Sử dụng AssetReference
+        public AssetReference TowerRewardListModalReference; 
+        public AssetReference RankRewardModalReference; 
+        // Biến lưu trữ prefab đã tải
+        private GameObject _towerRewardListgModal;
+        private GameObject _rankRewardModal;
+        
+        
+        [SerializeField] private List<Sprite> FlatRights = new List<Sprite>();
+        [SerializeField] private Image imgRightPanel;
+        [SerializeField] private TMP_Text nameMyPlayer;
+        [SerializeField] private TMP_Text rankMyPlayer;
+        [SerializeField] private TextMeshProUGUI _timeRemain;
+
+
+        private void Awake()
+        {
+            foreach (var unitAvatar in _unitAvatars)
+            {
+                var tile = unitAvatar.GetComponent<SelectedUnitTile>();
+                tile.OnSelect = HandleOnSelectTile;
+                unitAvatar.OnDeselect = (id) => { HandleOnSelectedUnitChanged(id); };
+            }
+
+            LoadModals();
+        }
+
+        private async void Start()
+        {
+            // ListLoader.SetActive(true);
+            Loader.SetActive(true);
+
+            if (Common.gameConfig.Tower.PlayerData == null && !(await Common.gameConfig.Tower.GetPlayerData()))
+            {
+                ModalController.Instance.ShowAlert(
+                    LanguageKeys.DialogUnknownErrorTitle.Text(),
+                    LanguageKeys.DialogUnknownErrorMsg.Text(),
+                    onOk: () => { UnityThread.executeInUpdate(Exit); },
+                    okText: "Return");
+                return;
+            }
+
+            RenderPlayers(await Common.gameConfig.Tower.GetClosestTowerPlayers());
+            RenderMyData();
+
+            //get all achivement tower reward and checkCanClaim
+            await GameStorage.ReloadResourceByCategory(ResourceCategories.Quest);
+
+            StartCoroutine(CheckReward(0));
+            _unitSelector.Render(_selectedUnitConfigs);
+            _unitSelector.OnSelectedUnitChanged = HandleOnUnitSelected;
+            _unitSelector.CanSelect = !HasEnoughUnitSelected;
+            //RenderMyData();
+         
+            Loader.SetActive(false);
+            OpenTutorialModal();
+            StartCoroutine(Common.CoutdownTimeRemainToward(_timeRemain, "", () => StartCoroutine(CheckReward(5.0f))));
+         
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseModals();
+        }
+
+        private IEnumerator CheckReward(float timeDelay)
+        {
+            Loader.SetActive(true);
+            yield return new WaitForSeconds(timeDelay);
+
+            var _QuestDict = Common.gameConfig.GameStorage.QuestDictionary;
+
+            var listAchieTowerReward = _QuestDict[QuestCategories.tower_reward.ToString().ToLower()].Achievements.ToList();
+            for (int i = 0; i < listAchieTowerReward.Count; i++)
+            {
+                if (QuestManager.CheckCanClaim(listAchieTowerReward[i]) && !QuestManager.CheckIsClaimed(listAchieTowerReward[i]))
+                {
+                    ModalController.Instance.OpenModal(_rankRewardModal, modal =>
+                    {
+                        Debug.Log("CAN CLAIM REWARD TOWER :" + i);
+                        modal.GetComponent<RankingRewardController>().SetData(listAchieTowerReward[i], i);
+                    }, showPopupAnimation: false);
+                    break;
+                }
+            }
+          Loader.SetActive(false);
+        }
+
+        private void Update()
+        {
+            _btnStart.interactable = HasEnoughUnitSelected && HasPlayerSelected;
+        }
+
+        private void HandleOnSelectTile()
+        {
+            _unitSelector.OpenMenu();
+        }
+
+        private void OpenTutorialModal()
+        {
+            if (!Common.gameConfig.GameStorage.tutorialTowerCompleted)
+            {
+                ModalController.Instance.OpenGameModeTutorial(
+                    "Tower Mode",
+                    "The Tower is another PvP mode. Unlike the Arena, Tower matches are not conducted in real-time. Instead, players set up squads to confront opponents with higher ranks on the Tower mode Leaderboard. A victory leads to a rank swap with the defeated opponent. Tower matches are simulated and controlled autonomously by our AI model. \n Your chances of winning in this mode depend on your Unit choices and pre-equipped Runes for your squad before the match.\n \n Daily, you have 5 Tower challenges. Each victory earns you Crystals, and top-ranking players on the Tower Leaderboard will receive additional Crystals as rewards.",
+                    1,
+                    OnGameModeTutorialClick
+                );
+            }
+        }
+
+        private void OnGameModeTutorialClick()
+        {
+            Common.gameConfig.GameStorage.tutorialTowerCompleted = true;
+            GameStorage.Save();
+            ModalController.Instance.CloseModal();
+
+        }
+
+        private void RenderPlayers(List<PlayerTowerModeData> players)
+        {
+            if (players == null) return;
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var record = players[i];
+                var tile = Instantiate(_playerDataTileTemplate, _playerTileListRtf);
+                tile.gameObject.SetActive(true);
+                tile.ShouldShowBg = i % 2 == 0;
+                tile.CanSelect = !GameConfig.IsMe(record.id);
+                // tile.CanSelect = false;
+                tile.PlayerInfo = record;
+                tile.OnSelectForBattle = HandleOnSelectPlayer;
+                _playerTiles.Add(tile);
+         
+                tile.toggleButtonFight( tile.CanSelect);
+            }
+
+            // ListLoader.SetActive(false);
+        }
+
+        private void HandleOnSelectPlayer(PlayerTowerModeData player)
+        {
+            _selectedPlayer = player;
+            foreach (var mobilePlayerTowerInfo in _playerTiles)
+            {
+                mobilePlayerTowerInfo.IsActive = mobilePlayerTowerInfo.PlayerInfo.id == player.id;
+            }
+
+            StartChallenge();
+        }
+
+        public void StartChallenge()
+        {
+            if (!HasPlayerSelected)
+            {
+                ModalController.Instance?.ShowAlert("Error", "No player selected!");
+                return;
+            }
+            if (!HasEnoughUnitSelected)
+            {
+                ModalController.Instance?.ShowAlert(LanguageKeys.CommonAlert.Text(), "Not enought unit!");
+                return;
+            }
+            /*ModalController.Instance.ShowConfirm(LanguageKeys.ArenaDialogExitRoomTitle.Text(),
+                $"{LanguageKeys.TowerModeDialogChallengeMsg.Text()} {_selectedPlayer.name}?",
+                okText: LanguageKeys.CommonYesBtn.Text(), cancelText: LanguageKeys.CommonNoBtn.Text(), onOk: () =>
+                {
+                    Tracker.Instance.TrackActionEvent(EventName.pvpTowerChallengePlayer.ToString(), new Dictionary<string, object>()
+                    {
+                        {
+                            "opponentPower",_selectedPlayer.power
+                        },
+                        {
+                            "opponentRank",_selectedPlayer.rank
+                        },
+                        {
+                            "opponentUnitIds",string.Join(",",_selectedPlayer.unitIds)
+                        },
+                        {
+                            "opponentUnitResourceIds",string.Join(",",_selectedPlayer.unitResourceIds)
+                        }
+                    });
+                    GoToBattle(_selectedPlayer);
+                    ModalController.Instance.CloseModal();
+                });*/
+            Tracker.Instance.TrackActionEvent(EventName.pvpTowerChallengePlayer.ToString(), new Dictionary<string, object>()
+            {
+                {
+                    "opponentPower",_selectedPlayer.power
+                },
+                {
+                    "opponentRank",_selectedPlayer.rank
+                },
+                {
+                    "opponentUnitIds",string.Join(",",_selectedPlayer.unitIds)
+                },
+                {
+                    "opponentUnitResourceIds",string.Join(",",_selectedPlayer.unitResourceIds)
+                }
+            });
+            GoToBattle(_selectedPlayer);
+            // ModalController.Instance.CloseModal();
+        }
+
+        private async void GoToBattle(PlayerTowerModeData opponent)
+        {
+            Loader.SetActive(true);
+
+            var opponentData =
+                await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+            if (opponentData == null)
+            {
+                ModalController.Instance?.ShowAlert("Error", "Invalid player data!");
+                return;
+            }
+            var enemyUnits = new List<UnitConfig>();
+            var enemyStats = new PublicStorage() { unitLiveStats = new List<UnitLiveStat>() };
+
+            foreach (var unitId in opponent.unitIds)
+            {
+                //generate unit config for enemy unit
+                var index = opponent.unitIds.IndexOf(unitId);
+                var userResourceId = opponent.unitResourceIds[index];
+                var item = Common.gameConfig.Units.First(x => x.unitInfo.id == unitId);
+                enemyUnits.Add(new UnitConfig(new RpcResource()
+                {
+                    Id = userResourceId,
+                    ResourceId = unitId
+                }, item.unitInfo));
+
+
+                //gen unit live stat
+                var liveStat = item.unitInfo.liveStat3(userResourceId, opponentData.GearLevels.ToList());
+                var unitResource = opponentData.Units.FirstOrDefault(x => x.Id == userResourceId);
+                var unitLiveStat = new UnitLiveStat()
+                {
+                    hp = liveStat["hp"],
+                    atk = liveStat["atk"],
+                    spd = liveStat["spd"],
+                    eql = liveStat["eql"],
+                    id = unitId,
+                    star = unitResource?.Star ?? 1,
+                    userResourceId = userResourceId,
+                };
+                enemyStats.unitLiveStats.Add(unitLiveStat);
+            }
+
+
+            //get list card of unit
+            var enemyCardList = opponentData.Cards.Select(x => x.ResourceId).ToList();
+
+            Common.LoadScene(GameScenes.Game01, new RSLoadSceneData
+            {
+                initGameData = new RSInitGameData
+                {
+                    gameMode = GameMode.Tower,
+                    map = Common.PickFromEnum<InGameMap>(typeof(InGameMap)),
+                    towerData = new RSInitGameDataTower
+                    {
+                        myUnits = _selectedUnitConfigs,
+                        enemyUnits = enemyUnits,
+                        myTowerData = Common.gameConfig.Tower.PlayerData,
+                        enemyTowerData = opponent,
+                        enemyCards = enemyCardList,
+                        enemySpecs = enemyStats
+                    }
+                }
+            }, forceClearPersistentAddressable: true);
+        }
+
+        public void Exit()
+        {
+            _throttle.Run(() => { ModalController.Instance.CloseModal(); });
+        }
+          public  void HandleOnSelectedUnitChanged(string unitID){
+             var index = _selectedUnitConfigs.FindIndex(u => u.unitInfo.id == unitID);
+                    if (index > -1)
+                    {
+                        _selectedUnitConfigs.RemoveAt(index);
+                    }
+                  _unitSelector.SelectUnits(_selectedUnitConfigs);
+                  _unitSelector.EnableSelect();
+                  _unitSelector.CanSelect = !HasEnoughUnitSelected;
+        }
+        private async void HandleOnUnitSelected(UnitConfig config, bool isSelected)
+        {
+            var hasChanged = false;
+            Logger.Info("HandleCardSelect",
+                $"{config.unitInfo.id} | {isSelected.ToString()} | {_selectedUnitConfigs.Count}");
+            switch (isSelected)
+            {
+                case true when _selectedUnitConfigs.Count < GameConfig.MAX_UNIT_SELECTION:
+                    Logger.Info("HandleCardSelect", $"Adding {config.unitInfo.LocaleDisplayData.name}");
+                    _selectedUnitConfigs.Add(config);
+                    hasChanged = true;
+                    break;
+                case false:
+                    Logger.Info("HandleCardSelect", $"Removing {config.unitInfo.LocaleDisplayData.name}");
+                    var index = _selectedUnitConfigs.FindIndex(u => u.unitInfo.id == config.unitInfo.id);
+                    if (index > -1)
+                    {
+                        _selectedUnitConfigs.RemoveAt(index);
+                    }
+                    hasChanged = true;
+                    break;
+                    // default:
+                    //     Logger.InvalidInfo("HandleCardSelect", "Cannot add more card!");
+                    //     break;
+            }
+
+            _unitSelector.CanSelect = _selectedUnitConfigs.Count < GameConfig.MAX_UNIT_SELECTION;
+
+            if (hasChanged)
+            {
+                _unitSelector.SelectUnits(_selectedUnitConfigs);
+                RefreshSelectedUnits();
+            if(!_unitSelector.CanSelect)
+            {
+                _unitSelector.CloseMenu();
+              //  _unitSelector.DisableSelect();
+            }
+                if (HasEnoughUnitSelected) await SaveUnits();
+            }
+        }
+
+        private void RefreshSelectedUnits()
+        {
+            for (var index = 0; index < _selectedUnitConfigs.Count; index++)
+            {
+                var avatar = _unitAvatars.ElementAtOrDefault(index);
+                if (avatar == null) continue;
+                avatar.unitId = _selectedUnitConfigs.ElementAt(index).unitInfo.id;
+            }
+
+            for (var index = _selectedUnitConfigs.Count; index < GameConfig.MAX_UNIT_SELECTION; index++)
+            {
+                var avatar = _unitAvatars.ElementAtOrDefault(index);
+                if (avatar == null) continue;
+                avatar.Reset();
+            }
+        }
+
+        private void RenderMyData()
+        {
+            _myPlayerDataTile.IsMyTile = true;
+           
+            int myRanking = Common.gameConfig.Tower.PlayerData.rank;
+            _myPlayerDataTile.PlayerInfo = Common.gameConfig.Tower.PlayerData;
+            _selectedUnitConfigs = Common.gameConfig.Tower.PlayerData.unitResourceIds
+                .Select(rId => Common.gameConfig.AccountUnits
+                    .FirstOrDefault(u => u.resource.Id == rId))
+                .Where(u => u != null)
+                .ToList();
+            if (myRanking != 1)
+            {
+                rankMyPlayer.text = "#" + myRanking.ToString();
+            }
+
+            nameMyPlayer.text = _myPlayerDataTile.PlayerInfo.name;
+            ValidateFlagUI(myRanking);
+            _unitSelector.SelectUnits(_selectedUnitConfigs);
+            RefreshSelectedUnits();
+        
+        }
+        private void ValidateFlagUI(int rank)
+        {
+            try
+            {
+                int index = rank switch
+                {
+                    1 => 0,
+                    2 => 1,
+                    >= 3 and <= 5 => 2,
+                    >= 6 and <= 10 => 3,
+                    >= 11 and <= 20 => 4,
+                    >= 21 and <= 50 => 5,
+                    >= 51 => 6,
+                    _ => 6, // Default case
+                };
+                imgRightPanel.gameObject.SetActive(true);
+                imgRightPanel.sprite = FlatRights[index];
+
+            }
+            catch (Exception e)
+            {
+                imgRightPanel.gameObject.SetActive(true);
+                imgRightPanel.sprite = FlatRights[0];
+                UnityEngine.Debug.LogException(e);
+            }
+        }
+        private async Task SaveUnits()
+        {
+            Loader.SetActive(true);
+            try
+            {
+                await Common.gameConfig.Tower.SavePlayerData(_selectedUnitConfigs);
+                var myTileOnLeaderboard =
+                    _playerTiles.FirstOrDefault(item =>
+                        item.PlayerInfo.id == Common.gameConfig.Tower.PlayerData.id);
+                if (myTileOnLeaderboard != null) myTileOnLeaderboard.PlayerInfo = Common.gameConfig.Tower.PlayerData;
+                RenderMyData();
+                //  RenderUnitSpines();
+            }
+            catch (Exception e)
+            {
+                Logger.Exception(e);
+            }
+            Loader.SetActive(false);
+        }
+
+        public void OpenModalTowerRewardList()
+        {
+            ModalController.Instance.OpenModal(_towerRewardListgModal, showPopupAnimation: false);
+
+
+        }
+
+            #region Init load prefab from addressable
+
+    private void LoadModals()
+    {
+        LoadModal(TowerRewardListModalReference, (modal) => _towerRewardListgModal = modal);
+        LoadModal(RankRewardModalReference, (modal) => _rankRewardModal = modal);
+    }
+
+    // Hàm tải từng modal và lưu vào biến
+    private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
+    {
+        modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
+        {
+            if (handle.Status == AsyncOperationStatus.Succeeded)
+            {
+                onLoaded(handle.Result);
+                Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
+            }
+            else
+            {
+                Debug.LogError($"Failed to load {modalReference.RuntimeKey}.");
+            }
+        };
+    }
+
+    #endregion
+
+    #region Release Modals
+    // Hàm giải phóng tất cả modals khi không cần nữa (ví dụ khi scene kết thúc)
+    private void ReleaseModals()
+    {
+        ReleaseModal(TowerRewardListModalReference);
+        ReleaseModal(RankRewardModalReference);
+      
+    }
+
+    // Hàm giải phóng từng modal
+    private void ReleaseModal(AssetReference modalReference)
+    {
+        if (modalReference != null)
+        {
+            modalReference.ReleaseAsset();       // Giải phóng tài nguyên
+            Debug.Log($"{modalReference.RuntimeKey} released successfully.");
+        }
+    }
+    
+
+    #endregion
+        
+        #region DEBUG
+
+        [Button]
+        public void FakeModalRewardRanking()
+        {
+            ModalController.Instance.OpenModal(_rankRewardModal, modal =>
+            {
+                Debug.Log("CAN CLAIM REWARD TOWER :");
+            }, showPopupAnimation: false);
+        }
+
+
+        #endregion 
+    }
+}

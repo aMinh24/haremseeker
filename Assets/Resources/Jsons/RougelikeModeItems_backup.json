@@ -1,0 +1,2185 @@
+{
+  "gate_quests": [
+    {
+      "desc": "Defeat the Boss of this map.",
+      "desc_es": "Derrota al jefe de este mapa.",
+      "desc_fr": "Vaincre le Boss de cette carte.",
+      "desc_vi": "Hạ gục Trùm ở tầng hiện tại.",
+      "id": "GC-01",
+      "name": "Boss Slayer",
+      "name_es": "Asesino de Jefes",
+      "name_fr": "Tueur de Boss",
+      "name_vi": "Kẻ Diệt Trùm",
+      "type": "kill_map_boss"
+    },
+    {
+      "desc": "Explores {{{var}}} path cells in the current run.",
+      "desc_es": "Explore {{{var}}} cellules de chemin dans la course actuelle.",
+      "desc_fr": "Explore {{{var}}} nœuds de route dans la course actuelle.",
+      "desc_vi": "Khai phá {{{var}}} ô đường đi trong lượt chơi này.",
+      "id": "GC-02",
+      "name": "Light Bringer",
+      "name_es": "Portador de la Luz",
+      "name_fr": "Porteur de Lumière",
+      "name_vi": "Người Cầm Đuốc",
+      "type": "has_enlightened",
+      "var": {
+        "quantity": 40
+      }
+    },
+    {
+      "desc": "Own at least {{{var}}} Runes in the current run.",
+      "desc_es": "Posee al menos {{{var}}} Runas en la carrera actual.",
+      "desc_fr": "Posséder au moins {{{var}}} Runes dans la course actuelle.",
+      "desc_vi": "Sở hữu ít nhất {{{var}}} Cổ Ngữ trong lượt chơi này.",
+      "id": "GC-03",
+      "name": "Runemaster",
+      "name_es": "Maestro de las Runas",
+      "name_fr": "Maître des Runes",
+      "name_vi": "Cổ Ngữ Sư",
+      "type": "has_rune",
+      "var": {
+        "quantity": 20
+      }
+    },
+    {
+      "desc": "Own at least {{{var}}} Relics in the current run.",
+      "desc_es": "Posee al menos {{{var}}} Reliquias en la carrera actual.",
+      "desc_fr": "Posséder au moins {{{var}}} Reliques dans la course actuelle.",
+      "desc_vi": "Sở hữu ít nhất {{{var}}} Thần Tích trong lượt chơi này.",
+      "id": "GC-04",
+      "name": "Relicmaster",
+      "name_es": "Maestro de Reliquias",
+      "name_fr": "Maître des Reliques",
+      "name_vi": "Thần Tích Sư",
+      "type": "has_relic",
+      "var": {
+        "quantity": 5
+      }
+    },
+    {
+      "desc": "Spend at least {{{var}}} <resource: 32> at Shop nodes in the current run.",
+      "desc_es": "Gasta al menos {{{var}}} <resoure: 32> en nodos de Tienda en la carrera actual.",
+      "desc_fr": "Dépenser au moins {{{var}}} <resource: 32> aux nœuds de la boutique dans la course actuelle.",
+      "desc_vi": "Sử dụng ít nhất {{{var}}} <resource: 32> tại Cửa hàng trong lượt chơi này.",
+      "id": "GC-05",
+      "name": "Spender",
+      "name_es": "Gastador",
+      "name_fr": "Dépensier",
+      "name_vi": "Khách Quý",
+      "type": "has_obol_spent",
+      "var": {
+        "quantity": 150
+      }
+    },
+    {
+      "desc": "Defeat at least {{{var}}} Enemies in the current run.",
+      "desc_es": "Derrota al menos {{{var}}} enemigos en la carrera actual.",
+      "desc_fr": "Vaincre au moins {{{var}}} ennemis dans la course actuelle.",
+      "desc_vi": "Hạ gục ít nhất {{{var}}} Kẻ địch trong lượt chơi này.",
+      "id": "GC-06",
+      "name": "Warrior",
+      "name_es": "Guerrero",
+      "name_fr": "Guerrier",
+      "name_vi": "Chiến Binh",
+      "type": "kill_enemies",
+      "var": {
+        "quantity": 15
+      }
+    },
+    {
+      "desc": "Consume {{{var}}} <potion: 8> in possession.",
+      "desc_es": "Consume {{{var}}} <potion: 8> en posesión.",
+      "desc_fr": "Consommer {{{var}}} <potion: 8> en possession.",
+      "desc_vi": "Tiêu tốn {{{var}}} <potion: 8>.",
+      "id": "GC-07",
+      "name": "Red Key",
+      "name_es": "Llave Roja",
+      "name_fr": "Clé Rouge",
+      "name_vi": "Chìa Đỏ",
+      "type": "has_potion",
+      "var": {
+        "id": "RP-08"
+      }
+    },
+    {
+      "desc": "Consume {{{var}}} <potion: 9> in possession.",
+      "desc_es": "Consume {{{var}}} <potion: 9> en posesión.",
+      "desc_fr": "Consommer {{{var}}} <potion: 9> en possession.",
+      "desc_vi": "Tiêu tốn {{{var}}} <potion: 9>.",
+      "id": "GC-08",
+      "name": "Blue Key",
+      "name_es": "Llave Azul",
+      "name_fr": "Clé Bleue",
+      "name_vi": "Chìa Xanh",
+      "type": "has_potion",
+      "var": {
+        "id": "RP-09"
+      }
+    },
+    {
+      "desc": "Consume {{{var}}} <potion: 10> in possession.",
+      "desc_es": "Consume {{{var}}} <potion: 10> en posesión.",
+      "desc_fr": "Consommer {{{var}}} <potion: 10> en possession.",
+      "desc_vi": "Tiêu tốn {{{var}}} <potion: 10>.",
+      "id": "GC-09",
+      "name": "Yellow Key",
+      "name_es": "Llave Amarilla",
+      "name_fr": "Clé Jaune",
+      "name_vi": "Chìa Vàng",
+      "type": "has_potion",
+      "var": {
+        "id": "RP-10"
+      }
+    }
+  ],
+  "maps_assets": {
+    "DEFAULT": {
+      "1x1": {
+        "common": [
+          "Layer-1x1"
+        ],
+        "uncommon": []
+      },
+      "1x2": {
+        "common": [
+          "Layer-1x2"
+        ],
+        "uncommon": []
+      },
+      "2x1": {
+        "common": [
+          "Layer-2x1"
+        ],
+        "uncommon": []
+      },
+      "2x2": {
+        "common": [
+          "Layer-2x2"
+        ],
+        "uncommon": []
+      },
+      "custom1x1Path": "",
+      "custom1x2Path": "",
+      "custom2x1Path": "",
+      "custom2x2Path": "",
+      "customParticlePath": "",
+      "customPlatePath": "",
+      "customWallPath": "",
+      "notAvailable": true,
+      "plate": {
+        "common": [
+          "plate"
+        ]
+      },
+      "rootPath": "",
+      "wall": {
+        "common": []
+      }
+    },
+    "FairyForest": {
+      "1x1": {
+        "common": [
+          "1x1-1",
+          "1x1-2",
+          "1x1-3",
+          "1x1-4",
+          "1x1-5",
+          "1x1-6",
+          "1x1-7",
+          "1x1-8",
+          "1x1-9"
+        ]
+      },
+      "1x2": {
+        "common": [
+          "1x2-1",
+          "1x2-2"
+        ],
+        "uncommon": []
+      },
+      "2x1": {
+        "common": [
+          "2x1-1",
+          "2x1-2"
+        ],
+        "uncommon": []
+      },
+      "2x2": {
+        "common": [
+          "2x2-1",
+          "2x2-2",
+          "2x2-3",
+          "2x2-4"
+        ],
+        "uncommon": []
+      },
+      "plate": {
+        "common": [
+          "Duongdi1",
+          "Duongdi2",
+          "Duongdi3",
+          "Duongdi4"
+        ]
+      },
+      "rootPath": "Fairy Forest",
+      "wall": {
+        "common": [
+          "Da-1x1-1",
+          "Da-1x1-2",
+          "Da-1x1-3",
+          "Da-1x1-4"
+        ]
+      }
+    },
+    "Forest": {
+      "1x1": {
+        "common": [
+          "1x1-1",
+          "1x1-2",
+          "1x1-3",
+          "1x1-4",
+          "1x1-5",
+          "1x1-6",
+          "1x1-7",
+          "1x1-8",
+          "1x1-9"
+        ],
+        "customUncommonSpawnRate": 0.2,
+        "uncommon": [
+          "1x1-dacbiet-1",
+          "1x1-dacbiet-2",
+          "1x1-dacbiet-3"
+        ]
+      },
+      "1x2": {
+        "common": [
+          "1x2-1",
+          "1x2-2"
+        ],
+        "uncommon": []
+      },
+      "2x1": {
+        "common": [
+          "2x1-1",
+          "2x1-2"
+        ],
+        "uncommon": []
+      },
+      "2x2": {
+        "common": [
+          "2x2-1",
+          "2x2-2",
+          "2x2-3",
+          "2x2-4"
+        ],
+        "uncommon": []
+      },
+      "particle": {
+        "common": [
+          "road",
+          "road2",
+          "road3"
+        ]
+      },
+      "plate": {
+        "common": [
+          "plate"
+        ]
+      },
+      "rootPath": "NEW2-Forest",
+      "wall": {
+        "common": [
+          "Da-1",
+          "Da-2",
+          "Da-3",
+          "Da-4"
+        ]
+      }
+    },
+    "Library": {
+      "1x1": {
+        "common": [
+          "1x1-1",
+          "1x1-2",
+          "1x1-3",
+          "1x1-4"
+        ]
+      },
+      "1x2": {
+        "common": [
+          "1x2-1",
+          "1x2-2"
+        ]
+      },
+      "2x1": {
+        "common": [
+          "2x1-1",
+          "2x1-2"
+        ]
+      },
+      "2x2": {
+        "common": [
+          "2x2-1",
+          "2x2-2",
+          "2x2-3",
+          "2x2-4"
+        ]
+      },
+      "plate": {
+        "common": [
+          "san1a",
+          "san1b",
+          "san1c",
+          "san1d",
+          "san1e",
+          "san1f",
+          "san1g",
+          "san1h",
+          "san1i",
+          "san1j",
+          "san1k",
+          "san1l",
+          "san2",
+          "san3",
+          "san4",
+          "san5",
+          "san6",
+          "san7",
+          "san8"
+        ]
+      },
+      "rootPath": "Library",
+      "wall": {
+        "custom": {
+          "b": [
+            "tuong"
+          ],
+          "bl": [
+            "tuongtrai-gocduoi"
+          ],
+          "br": [
+            "tuongphai-gocduoi"
+          ],
+          "l": [
+            "tuongtrai"
+          ],
+          "r": [
+            "tuongphai"
+          ],
+          "t": [
+            "tuong"
+          ],
+          "tl": [
+            "tuongtrai-goctren"
+          ],
+          "tr": [
+            "tuongphai-goctren"
+          ]
+        }
+      }
+    },
+    "Tundra": {
+      "1x1": {
+        "common": [
+          "1x1-1",
+          "1x1-2",
+          "1x1-3",
+          "1x1-4",
+          "1x1-5",
+          "1x1-6"
+        ],
+        "customUncommonSpawnRate": 0.2,
+        "uncommon": [
+          "1x1-7-dacbiet",
+          "1x1-9-dacbiet",
+          "1x1-10-dacbiet",
+          "1x1-11-dacbiet",
+          "1x1-12-dacbiet"
+        ]
+      },
+      "1x2": {
+        "common": [
+          "1x2-1",
+          "1x2-2"
+        ],
+        "uncommon": []
+      },
+      "2x1": {
+        "common": [
+          "2x1-1",
+          "2x1-2",
+          "2x1-3"
+        ],
+        "uncommon": []
+      },
+      "2x2": {
+        "common": [
+          "2x2-1",
+          "2x2-2",
+          "2x2-3",
+          "2x2-4"
+        ],
+        "uncommon": []
+      },
+      "particle": {
+        "common": [
+          "Road-1",
+          "Road-2",
+          "Road-3",
+          "Road-4"
+        ]
+      },
+      "plate": {
+        "common": [
+          "plate"
+        ]
+      },
+      "rootPath": "Tundra",
+      "wall": {
+        "common": [
+          "Da-1",
+          "Da-2",
+          "Da-3",
+          "Da-4"
+        ]
+      }
+    },
+    "Underworld": {
+      "1x1": {
+        "common": [
+          "1x1-1",
+          "1x1-2",
+          "1x1-3",
+          "1x1-4",
+          "1x1-5",
+          "1x1-6"
+        ],
+        "customUncommonSpawnRate": 0.2,
+        "uncommon": [
+          "1x1-7-dacbiet",
+          "1x1-8-dacbiet",
+          "1x1-9-dacbiet",
+          "1x1-10-dacbiet",
+          "1x1-11-dacbiet",
+          "1x1-12-dacbiet"
+        ]
+      },
+      "1x2": {
+        "common": [
+          "1x2-1",
+          "1x2-2"
+        ]
+      },
+      "2x1": {
+        "common": [
+          "2x1-1",
+          "2x1-2"
+        ]
+      },
+      "2x2": {
+        "common": [
+          "2x2-1",
+          "2x2-2",
+          "2x2-3",
+          "2x2-4"
+        ]
+      },
+      "plate": {
+        "common": [
+          "plate"
+        ]
+      },
+      "rootPath": "Underworld",
+      "wall": {
+        "common": [
+          "Da-1",
+          "Da-2",
+          "Da-3",
+          "Da-4"
+        ]
+      }
+    }
+  },
+  "potions": [
+    {
+      "desc": "Grant <status: 12, (pA)> to all allied Heroes at the start of the next battle. If used twice, the duration is doubled.",
+      "desc_vi": "Trao <status: 12, (pA)> cho tất cả Tướng đồng minh khi bắt đầu trận đấu tiếp theo. Gấp đôi số lượt nếu được sử dụng hai lần.",
+      "id": "RP-01",
+      "name": "Regen Potion",
+      "name_vi": "Thuốc Hồi Phục",
+      "pA": 5,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "target": "unit",
+      "usage_types": [
+        "one_time"
+      ],
+      "uuid": "6658b3ae-d174-483c-8c9f-3714ee3ad363"
+    },
+    {
+      "desc": "Skip the next match and receive no rewards. After using the Smoke Bomb, click on a normal match on the map, and it will automatically disappear. If used twice, you can skip the next two matches.",
+      "desc_vi": "Bỏ qua trận đấu tiếp theo và không nhận bất cứ phần thưởng nào. Sau khi sử dụng Bom Khói, click vào một trận đấu trên bản đồ, trận đấu đó sẽ tự động biến mất. Nếu sử dụng hai lần, bạn sẽ được bỏ qua hai trận tiếp theo.",
+      "id": "RP-02",
+      "name": "Smoke Bomb",
+      "name_vi": "Bom Khói",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger",
+        "one_time"
+      ],
+      "uuid": "485b95f0-a464-4fba-aa12-b44f08d6744c"
+    },
+    {
+      "desc": "Increase MaxHP by *(pA)%* for all allied Heroes and restores the same amount of HP. If used twice, the effect is doubled.",
+      "desc_vi": "Tăng *(pA)%* HP tối đa cho tất cả Tướng đồng minh và hồi phục lượng HP tương đương. Nếu sử dụng hai lần thì hiệu quả sẽ tăng gấp đôi.",
+      "id": "RP-03",
+      "name": "Fruit Juice",
+      "name_vi": "Nước Trái Cây",
+      "pA": 10,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "target": "unit",
+      "usage_types": [
+        "one_time",
+        "life_time"
+      ],
+      "uuid": "4e544c5e-5051-41c9-b29f-b67c24b1ca7b"
+    },
+    {
+      "desc": "Grant <status: 6, (pA)> to all allied Heroes at the start of the next battle. If used twice, the duration is doubled.",
+      "desc_vi": "Trao <status: 6, (pA)> cho tất cả Tướng đồng minh khi bắt đầu trận đấu tiếp theo. Gấp đôi số lượt nếu được sử dụng hai lần.",
+      "id": "RP-04",
+      "name": "Energy Drink",
+      "name_vi": "Nước Tăng Lực",
+      "pA": 3,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "target": "unit",
+      "usage_types": [
+        "one_time"
+      ],
+      "uuid": "881e9d99-05ae-4963-baab-c90be6f58c1a"
+    },
+    {
+      "desc": "Grant <status: 13, (pA)> to all allied Heroes at the start of the next battle. If used twice, the duration is doubled.",
+      "desc_vi": "Trao <status: 13, (pA)> cho tất cả Tướng đồng minh khi bắt đầu trận đấu tiếp theo. Gấp đôi số lượt nếu được sử dụng hai lần.",
+      "id": "RP-05",
+      "name": "Ambrosia",
+      "name_vi": "Bất Tử Quả",
+      "pA": 2,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "target": "unit",
+      "usage_types": [
+        "one_time"
+      ],
+      "uuid": "a4833d91-1ab3-480e-9eab-acf0949f420f"
+    },
+    {
+      "desc": "Grant <status: 8, (pA)> to all allied Heroes at the start of the next battle. If used twice, the duration is doubled.",
+      "desc_vi": "Trao <status: 8, (pA)> cho tất cả Tướng đồng minh khi bắt đầu trận đấu tiếp theo. Gấp đôi số lượt nếu được sử dụng hai lần.",
+      "id": "RP-06",
+      "name": "Attack Potion",
+      "name_vi": "Thuốc Kích Lực",
+      "pA": 3,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "target": "unit",
+      "usage_types": [
+        "one_time"
+      ],
+      "uuid": "d5e0ce59-f370-4cef-9f59-cbd36b6de0c5"
+    },
+    {
+      "desc": "In the next match, if you lose, you will return to the map, and your dead Heroes will be revived to *(pA)%* Max HP. If you do not lose, the Rebirth Potion will disappear. If used twice, the effect will be activated for the next two matches.",
+      "desc_vi": "Trong trận đấu tiếp theo, nếu thua người chơi sẽ quay trở lại bản đồ, đồng thời, các Tướng đã chết được hồi sinh về *(pA)*% HP tối đa. Nếu không thua, Thuốc sẽ biến mất. Nếu sử dụng hai lần, hiệu ứng sẽ được kích hoạt cho hai trận đấu tiếp theo.",
+      "id": "RP-07",
+      "name": "Rebirth Potion",
+      "name_vi": "Thuốc Tái Sinh",
+      "pA": 20,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "target": "unit",
+      "usage_types": [
+        "on_trigger",
+        "one_time"
+      ],
+      "uuid": "89597f81-3ca8-4e3a-a7a9-468c1b9d4548"
+    },
+    {
+      "desc": "A Red Key. Can be used to open a Locked Gate.",
+      "desc_vi": "Chìa khóa màu đỏ. Dùng để mở các cánh cổng yêu cầu Chìa khóa đỏ.",
+      "id": "RP-08",
+      "name": "Red Key",
+      "name_vi": "Chìa Đỏ",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usable": false,
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "60929f72-7759-4f63-a050-f8bc01f9105e"
+    },
+    {
+      "desc": "A Blue Key. Can be used to open a Locked Gate.",
+      "desc_vi": "Chìa khóa màu xanh. Dùng để mở các cánh cổng yêu cầu Chìa khóa xanh.",
+      "id": "RP-09",
+      "name": "Blue Key",
+      "name_vi": "Chìa Xanh",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usable": false,
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "304078b7-ff8d-47ee-96f3-06b2b12519ba"
+    },
+    {
+      "desc": "A Yellow Key. Can be used to open a Locked Gate.",
+      "desc_vi": "Chìa khóa màu vàng. Dùng để mở các cánh cổng yêu cầu Chìa khóa vàng.",
+      "id": "RP-10",
+      "name": "Yellow Key",
+      "name_vi": "Chìa Vàng",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usable": false,
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "b0f6ce9b-d8a9-479f-ac79-e9b301ff107e"
+    },
+    {
+      "desc": "Revive all dead Heroes and restores *(pA)%* of their Max HP. The recovery effect is doubled if used twice.",
+      "desc_vi": "Hồi sinh toàn bộ Tướng đã chết và hồi phục *(pA)*% HP tối đa cho chúng. Gấp đôi hiệu quả hồi phục nếu được sử dụng hai lần.",
+      "id": "RP-11",
+      "name": "Revive Potion",
+      "name_vi": "Thuốc Hồi Sinh",
+      "pA": 30,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "target": "unit",
+      "uuid": "2f79b646-c6d4-4ccd-8c0c-a043a411b4fc"
+    }
+  ],
+  "relics": [
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "Recover *(pA)%* of MaxHP for all Heroes at the start of a battle.",
+      "desc_vi": "Hồi phục *(pA)%* HP tối đa của tất cả Tướng khi bắt đầu một trận đấu.",
+      "id": "RR-01",
+      "name": "Spiritbound Skull",
+      "name_vi": "Đầu Lâu Giám Hồn",
+      "pA": 5,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "3d91cba7-abfd-46da-8790-5e682ce8a597"
+    },
+    {
+      "deity": "Leothur The Flawless Flame",
+      "desc": "Increase the damage of your Hero's first attack by *(pA)%* in each battle.",
+      "desc_vi": "Tăng *(pA)%* sát thương của đòn đánh đầu tiên của Tướng đồng minh mỗi trận đấu.",
+      "id": "RR-02",
+      "name": "Dominion Ark",
+      "name_vi": "Rương Quyền Thế",
+      "pA": 30,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "184a657c-5ebe-40d0-8ba4-3d02a3b7b62e"
+    },
+    {
+      "deity": "Glorin The Unbroken",
+      "desc": "All your Heroes receive *(pA)* <status: 7> during the *(pB)* turn of each match.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận *(pA)* <status: 7> trong lượt thứ *(pB)* của mỗi trận đấu.",
+      "id": "RR-03",
+      "name": "Holy Root",
+      "name_vi": "Rễ Thần",
+      "pA": 10,
+      "pB": 1,
+      "rarity": "Common",
+      "tag": "Available",
+      "uuid": "1198172a-40a8-4389-b696-60017c0f4aee"
+    },
+    {
+      "deity": "Leonora Grace of Life",
+      "desc": "After visiting the Rest Room, each Hero will receive *(pA)* <status: 42> at the start of the next battle.",
+      "desc_vi": "Sau khi dừng ở trạm nghỉ, mỗi Tướng sẽ nhận được *(pA)* <status: 42> khi bắt đầu trận đấu tiếp theo.",
+      "id": "RR-04",
+      "name": "Symbols of Protection",
+      "name_vi": "Biểu Tượng Của Che Chở",
+      "pA": 2,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "f032f6d0-5ca3-4418-b9c4-c9415e230dea"
+    },
+    {
+      "deity": "Leothur The Flawless Flame",
+      "desc": "At the start of each battle, all Enemies will receive <status: 9, (pA)>.",
+      "desc_vi": "Khi bắt đầu mỗi trận đấu, mọi Kẻ địch sẽ nhận <status: 9, (pA)> ",
+      "id": "RR-05",
+      "name": "Runed Box",
+      "name_vi": "Hộp Cổ Tự ",
+      "pA": 1,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "uuid": "f9806c1b-c56b-4143-b785-b15b902ff5bc"
+    },
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "After every *(pA)* turns, restore *(pB)%* MaxHP to the Hero with the lowest %HP. Effective during this playthrough.",
+      "desc_vi": "Sau mỗi *(pA)* lượt, hồi phục *(pB)*% HP tối đa cho Tướng có %HP thấp nhất. Hiệu quả trong lần chơi này.",
+      "id": "RR-06",
+      "name": "Benediction Grail",
+      "name_vi": "Chén Thánh Phước Lành",
+      "pA": 3,
+      "pB": 5,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger",
+        "one_time"
+      ],
+      "uuid": "29856fa0-5091-4910-9933-ba5a8a8bac32"
+    },
+    {
+      "deity": "Mangorfin The Storm Ruler",
+      "desc": "Players no longer need to participate in any battles that appear in the Story node.",
+      "desc_vi": "Người chơi không cần phải tham gia bất kỳ trận đấu nào trong các Sự kiện nữa.",
+      "id": "RR-07",
+      "name": "Athanasia Mirror",
+      "name_vi": "Chiếc Gương Của Athanasia",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "eef08339-6690-4c14-8426-a206c9caa287"
+    },
+    {
+      "deity": "Leothur The Flawless Flame",
+      "desc": "All your Heroes receive <status: 8, (pA)> at the start of each boss battle.",
+      "desc_vi": "Mọi Tướng đồng minh nhận <status: 8, (pA)> vào đầu mỗi trận đấu Trùm.",
+      "id": "RR-08",
+      "name": "Venom Hand",
+      "name_vi": "Độc Trảo",
+      "pA": 2,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "c10a1692-91d3-468f-91e5-51d05c0165b7"
+    },
+    {
+      "deity": "Frida & Hilda The Twins Queen",
+      "desc": "Receive *(pA)* <resource: 32> every time a path is cleared. The Grail will be deactivated the first time the player uses an Obol at the Shop.",
+      "desc_vi": "Nhận *(pA)* <resource: 32> mỗi khi khai phá một ô đường đi. Chén Thánh sẽ vô hiệu khi người chơi dùng Obol lần đầu tiên tại Cửa hàng.",
+      "id": "RR-09",
+      "name": "Jeweled Grail",
+      "name_vi": "Chén Thánh Nạm Ngọc",
+      "pA": 10,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "d958cffa-da6d-49aa-a43a-dba086338cc8"
+    },
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "Recover *(pA)%* MaxHP for all your Heroes every time you enter the Shop.",
+      "desc_vi": "Hồi phục *(pA)%* HP tối đa của tất cả Tướng đồng minh mỗi khi bước vào Cửa hàng.",
+      "id": "RR-10",
+      "name": "Eternity Statuette",
+      "name_vi": "Bức Tượng Vĩnh Hằng",
+      "pA": 10,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "89fd2325-a7ff-410d-ae82-1e3c238e1c33"
+    },
+    {
+      "deity": "Mangorfin The Storm Ruler",
+      "desc": "Add *(pA)* Potion slots.",
+      "desc_vi": "Thêm *(pA)* ô Nước Phép.",
+      "id": "RR-11",
+      "name": "Potion Belt",
+      "name_vi": "Đai Trữ Nước Phép",
+      "pA": 2,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "one_time",
+        "life_time"
+      ],
+      "uuid": "98d22f87-3761-41ff-889c-435f60d0276c"
+    },
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "Reduce *(pA)* MaxHP of all normal Enemies in the Boss room.",
+      "desc_vi": "Giảm *(pA)%* HP tối đa của tất cả Kẻ địch bình thường trong trận đấu Trùm.",
+      "id": "RR-12",
+      "name": "Crown of Evil",
+      "name_vi": "Vương Miện Tà Ác",
+      "pA": 25,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "uuid": "777e20cf-e86f-4d7b-b105-b72e9aa3a814"
+    },
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "Increase HP recovery by *(pA)%* MaxHP when resting at a Bonfire.",
+      "desc_vi": "Tăng lượng HP hồi phục thêm *(pA)%* HP tối đa khi nghỉ ngơi tại Lửa trại.",
+      "id": "RR-13",
+      "name": "Liberty Tiara",
+      "name_vi": "Vương Miện Tự Do",
+      "pA": 15,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "c3cdc07d-53df-4a4c-9fd1-61e4add32a22"
+    },
+    {
+      "deity": "Frida & Hilda The Twins Queen",
+      "desc": "The Runes removal service at the Shop always costs *(pA)* <resource: 32>.",
+      "desc_vi": "Dịch vụ xóa bỏ Cổ Ngữ ở Cửa hàng luôn có giá *(pA)* <resource: 32> .",
+      "id": "RR-14",
+      "name": "Cup of Spells",
+      "name_vi": "Cốc Thần Chú",
+      "pA": 10,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "8cd3c340-9c49-4a06-a856-961f597a2eb9"
+    },
+    {
+      "deity": "Leonora Grace of Life",
+      "desc": "Increase all your Heroes' MaxHP by *(pA)%* and simultaneously heal them for the same amount.",
+      "desc_vi": "Tăng thêm *(pA)%* HP tối đa cho tất cả Tướng đồng minh, đồng thời hồi lượng HP tương đương.",
+      "id": "RR-15",
+      "name": "Apple",
+      "name_vi": "Táo Cấm",
+      "pA": 5,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "one_time",
+        "life_time"
+      ],
+      "uuid": "691af71f-a40f-49bd-ba7b-7c8d9d2ac716"
+    },
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "Every time you use any Potion on your Hero, that Hero will recover *(pA)%* of their MaxHP.",
+      "desc_vi": "Mỗi khi sử dụng Nước Phép, mọi Tướng đồng minh sẽ hồi phục *(pA)%* HP tối đa.",
+      "id": "RR-16",
+      "name": "Angelic Symbol",
+      "name_vi": "Biểu Tượng Thiên Thần",
+      "pA": 5,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "ff317ebb-fb59-4132-9b49-56819b0f089c"
+    },
+    {
+      "confirm_required": true,
+      "confirm_type": "first_ingame_rune",
+      "deity": "Leothur The Flawless Flame",
+      "desc": "Choose any existing Rune. This Rune will always appear in the first turn of each battle.",
+      "desc_vi": "Chọn một Cổ Ngữ đã có. Cổ Ngữ này sẽ luôn xuất hiện trong lượt đầu tiên của mỗi trận đấu.",
+      "id": "RR-17",
+      "name": "Paragon Ring",
+      "name_vi": "Nhẫn Tuyệt Phẩm",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "uuid": "5e9cb5f8-ad2e-4407-9b58-c064cd5e7c61"
+    },
+    {
+      "deity": "Aganadrakon The Dragonlord",
+      "desc": "For each *(pB)* Rune the player has, every Hero will automatically recover *(pA)%* of their MaxHP upon entering the Bonfire.",
+      "desc_vi": "Với mỗi *(pB)* Cổ Ngữ người chơi có, mọi Tướng sẽ tự động hồi phục *(pA)%* HP tối đa khi bước vào Lửa trại.",
+      "id": "RR-18",
+      "name": "Sanctifying Lamp",
+      "name_vi": "Đèn Thánh Hóa",
+      "pA": 1,
+      "pB": 4,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "fec59b94-96a7-40e9-9f51-4e0b113fb2a1"
+    },
+    {
+      "deity": "Mangorfin The Storm Ruler",
+      "desc": "Whenever an Enemy is killed, a random Hero of yours will receive <status: 6, (pA)>.",
+      "desc_vi": "Mỗi khi một Kẻ địch bị tiêu diệt, một Tướng đồng minh ngẫu nhiên sẽ nhận <status: 6, (pA)>.",
+      "id": "RR-19",
+      "name": "Storm Skull",
+      "name_vi": "Bão Đầu Lâu",
+      "pA": 2,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "uuid": "eb9d5541-c4b1-4408-bd0c-601ba6f34ecb"
+    },
+    {
+      "deity": "Glorin The Unbroken",
+      "desc": "All your Heroes receive *(pA)* <status: 7> during the *(pB)* turn of each battle.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận *(pA)* <status: 7> trong lượt thứ *(pB)* của mỗi trận đấu.",
+      "id": "RR-20",
+      "name": "Titanic Staff",
+      "name_vi": "Đại Lực Bổng",
+      "pA": 20,
+      "pB": 2,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "1a330154-69b2-4913-8df4-e9714b2624e9"
+    },
+    {
+      "deity": "Leothur The Flawless Flame",
+      "desc": "Whenever a player uses *(pB)* Runes on Terrain tiles in the same turn, all Enemies take *(pA)* damage that turn.",
+      "desc_vi": "Mỗi khi người chơi dùng *(pB)* Cổ Ngữ lên Địa hình trong cùng một lượt chơi, mọi Kẻ địch sẽ nhận *(pA)* sát thương trong lượt chơi đó.",
+      "id": "RR-21",
+      "name": "Blight Tome",
+      "name_vi": "Sách Tai Ương",
+      "pA": 20,
+      "pB": 3,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "d6acf0b9-a07b-4f37-9447-c3ec2ba9bedb"
+    },
+    {
+      "deity": "Gudmund The Eternal Soul",
+      "desc": "The next *(pB)* Treasure chests will each contain *(pA)* Relics.",
+      "desc_vi": "*(pB)* Rương kho báu tiếp theo, mỗi rương sẽ chứa *(pA)* Thần Tích.",
+      "id": "RR-22",
+      "name": "Lucky Tablet",
+      "name_vi": "Thuốc May Mắn",
+      "pA": 2,
+      "pB": 2,
+      "rarity": "Rare",
+      "tag": "Available",
+      "turn": 2,
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "cb45a13f-ca16-4524-8d89-bfe54580bcb8"
+    },
+    {
+      "deity": "Gudmund The Eternal Soul",
+      "desc": "Each time you explore *(pA)* path cells, you will receive a Treasure chest.",
+      "desc_vi": "Mỗi khi mở ra ô đường đi thứ *(pA)*, sẽ nhận một Rương kho báu.",
+      "id": "RR-23",
+      "name": "Lucky Cube",
+      "name_vi": "Khối Lập Phương May Mắn",
+      "pA": 4,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "603136f9-0c96-4b88-8f3e-9f12400313aa"
+    },
+    {
+      "deity": "Illianor Farfaren  The Wise",
+      "desc": "At the start of the battle, any Hero with less than *(pB)%* MaxHP will recover *(pA)%* of their MaxHP.",
+      "desc_vi": "Khi bắt đầu trận đấu, Tướng nào có ít hơn *(pB)%* HP tối đa sẽ được hồi phục *(pA)%* HP tối đa.",
+      "id": "RR-24",
+      "name": "Paradise Crown",
+      "name_vi": "Vương Miện Thiên Đàng",
+      "pA": 10,
+      "pB": 30,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "074a46ec-f54d-4d25-b309-0b8f4f845b75"
+    },
+    {
+      "deity": "Glorin The Unbroken",
+      "desc": "Whenever a player uses *(pB)* Runes on Heroes in the same turn, all allied Heroes will receive *(pA)* <status: 7>.",
+      "desc_vi": "Mỗi khi người chơi dùng *(pB)* Cổ Ngữ lên Tướng trong cùng một lượt chơi, mọi Tướng đồng minh sẽ nhận *(pA)* <status: 7>.",
+      "id": "RR-25",
+      "name": "Dark Star",
+      "name_vi": "Hắc Tinh",
+      "pA": 20,
+      "pB": 3,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "7469841c-4cbd-45d2-a80e-af0ba024dc45"
+    },
+    {
+      "deity": "Leonora Grace of Life",
+      "desc": "At the start of any Boss battle, restores *(pA)%* of MaxHP for all your Heroes.",
+      "desc_vi": "Khi bắt đầu trận đấu với Trùm bất kỳ, hồi phục *(pA)%* HP tối đa của mọi Tướng đồng minh.",
+      "id": "RR-26",
+      "name": "Strong Rope",
+      "name_vi": "Dây Thừng Rắn Chắc",
+      "pA": 15,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "f276cc79-23f2-4d94-9cbc-e2d14c0f99a7"
+    },
+    {
+      "deity": "Leonora Grace of Life",
+      "desc": "Increase all your Heroes' MaxHP by *(pA)%* and simultaneously heal them for the same amount.",
+      "desc_vi": "Tăng thêm *(pA)%* HP tối đa cho tất cả Tướng đồng minh và hồi lượng máu tương đương.",
+      "id": "RR-27",
+      "name": "Cheesecake",
+      "name_vi": "Bánh Phô Mai",
+      "pA": 7,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "one_time",
+        "life_time"
+      ],
+      "uuid": "591a1c8c-a64a-4b68-acc7-8aaee1c18a84"
+    },
+    {
+      "deity": "Frida & Hilda The Twins Queen",
+      "desc": "Reduce the prices of all items in the shop by *(pA)%*.",
+      "desc_vi": "Giảm *(pA)%* giá của tất cả mặt hàng trong Cửa hàng.",
+      "id": "RR-28",
+      "name": "Truth Gem",
+      "name_vi": "Ngọc Chân Lý",
+      "pA": 15,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "ada13410-f51c-443a-a2db-6ced6d1fffcc"
+    },
+    {
+      "deity": "Lyf Everlasting Phoenix",
+      "desc": "At the end of each match, there is always a random *(pA)* Potion reward.",
+      "desc_vi": "Luôn luôn có phần thưởng là *(pA)* Nước Phép ngẫu nhiên cuối mỗi trận đấu.",
+      "id": "RR-29",
+      "name": "Goblet of Prosperity",
+      "name_vi": "Cốc Phồn Vinh",
+      "pA": 1,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "9bbda1d3-a80c-4e8c-9e54-2056e855a92c"
+    },
+    {
+      "deity": "Glorin The Unbroken",
+      "desc": "All your Heroes receive *(pA)* <status: 7> during the *(pB)* turn of each battle.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận *(pA)* <status: 7> trong lượt thứ *(pB)* của mỗi trận đấu.",
+      "id": "RR-30",
+      "name": "Celestial Horn",
+      "name_vi": "Sừng Thiên Ngoại",
+      "pA": 30,
+      "pB": 3,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "c4353973-4c43-439a-acd2-e05231ce9362"
+    },
+    {
+      "deity": "Lyf Everlasting Phoenix",
+      "desc": "When one of your Heroes dies, immediately revive that Hero with full HP. This Relic only functions once and then disappears.",
+      "desc_vi": "Khi một Tướng đồng minh chết, lập tức hồi sinh Tướng đó với đầy đủ HP. Thần Tích này chỉ kích hoạt một lần rồi biến mất.",
+      "id": "RR-31",
+      "name": "Frozen Fossil",
+      "name_vi": "Băng Hóa Thạch",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "2bdd7210-3183-444b-ba92-4ed0e31b2b06"
+    },
+    {
+      "deity": "Glorin The Unbroken",
+      "desc": "Every *(pB)* turns, all your Heroes will receive <status: 13, (pA)>.",
+      "desc_vi": "Cứ mỗi *(pB)* lượt, tất cả Tướng đồng minh sẽ nhận được <status: 13, (pA)>.",
+      "id": "RR-32",
+      "name": "Invincible Gauntlet",
+      "name_vi": "Găng Tay Bất Bại",
+      "pA": 1,
+      "pB": 6,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger",
+        "one_time"
+      ],
+      "uuid": "78ef2684-a3ae-4841-829b-f5d6a9d349bb"
+    },
+    {
+      "deity": "Aganadrakon The Dragonlord",
+      "desc": "Reduce damage taken by *(pA)%* for all your Heroes when they are attacked for the first time each battle.",
+      "desc_vi": "Giảm *(pA)%* lượng sát thương nhận vào của tất cả Tướng đồng minh khi bị tấn công lần đầu tiên mỗi trận.",
+      "id": "RR-33",
+      "name": "Sacred Tiara",
+      "name_vi": "Vương Miện Thần Thánh",
+      "pA": 50,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "b93c43ab-ccc0-4329-b4e1-4af4189d0864"
+    },
+    {
+      "deity": "Aganadrakon The Dragonlord",
+      "desc": "Your Hero is immune to critical damage.",
+      "desc_vi": "Tướng đồng minh không thể nhận sát thương chí mạng.",
+      "id": "RR-34",
+      "name": "Demon’s Grimoire",
+      "name_vi": "Sách Phép Của Quỷ",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "uuid": "5c89d234-f640-4070-a4e8-8e9729c73321"
+    },
+    {
+      "deity": "Gudmund The Eternal Soul",
+      "desc": "From now on, the player can opt to mine Relics at the Bonfire to obtain a random Relic.",
+      "desc_vi": "Từ giờ, người chơi có thể chọn hoạt động thu thập Thần Tích tại Lửa trại.",
+      "id": "RR-35",
+      "name": "Golden Shovel",
+      "name_vi": "Xẻng Vàng",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "a808133d-a691-402b-ac02-b175b98cfad9"
+    },
+    {
+      "deity": "Aganadrakon The Dragonlord",
+      "desc": "Reduce the damage all your Heroes will take by *(pA)*.",
+      "desc_vi": "Giảm *(pA)* sát thương mà tất cả Tướng đồng minh sẽ nhận.",
+      "id": "RR-36",
+      "name": "Sparrow Urn",
+      "name_vi": "Chim Sẻ Cốt Lư",
+      "pA": 5,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "ba44055b-263f-4420-baa7-5845d7002015"
+    },
+    {
+      "deity": "Gudmund The Eternal Soul",
+      "desc": "The player immediately receives a *(pA)* Potion as a reward.",
+      "desc_vi": "Người chơi lập tức được thưởng *(pA)* Nước Phép ngẫu nhiên.",
+      "id": "RR-38",
+      "name": "Curiosity Box",
+      "name_vi": "Hộp Hiếu Kỳ",
+      "pA": 5,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "one_time"
+      ],
+      "uuid": "18fa2a51-12bb-4072-9cc1-a006324603c2"
+    },
+    {
+      "deity": "Aganadrakon The Dragonlord",
+      "desc": "All your Heroes receive *(pA)* <status: 42> at the start of each battle.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận *(pA)* <status: 42> khi bắt đầu mỗi trận đấu.",
+      "id": "RR-39",
+      "name": "Old Ginger",
+      "name_vi": "Gừng Già",
+      "pA": 1,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "uuid": "55a91a60-c00e-48a8-8732-ea614cdaabd0"
+    },
+    {
+      "confirm_required": true,
+      "confirm_type": "duplicate_rune",
+      "deity": "Mangorfin The Storm Ruler",
+      "desc": "Select any existing Rune and receive an additional copy of it.",
+      "desc_vi": "Chọn một Cổ Ngữ đã có để nhận thêm một bản sao của Cổ Ngữ đó.",
+      "id": "RR-40",
+      "name": "Demonic Ichor",
+      "name_vi": "Quỷ Thần Huyết",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "uuid": "822f8cde-fdae-4368-84d8-9bd2810d94fd"
+    },
+    {
+      "deity": "Frida & Hilda The Twins Queen",
+      "desc": "Reduce the prices of all items in the shop by *(pA)%*.",
+      "desc_vi": "Giảm *(pA)%* giá của tất cả mặt hàng trong Cửa hàng.",
+      "id": "RR-41",
+      "name": "Membership Card",
+      "name_vi": "Thẻ Thành Viên",
+      "pA": 30,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "1d022700-ae6c-477f-9b61-37d93cd7994b"
+    },
+    {
+      "deity": "Leonora Grace of Life",
+      "desc": "Increase all your Heroes' MaxHP by *(pA)%* and simultaneously heal them for the same amount.",
+      "desc_vi": "Tăng thêm *(pA)%* HP tối đa cho tất cả Tướng đồng minh và hồi lượng máu tương đương.",
+      "id": "RR-42",
+      "name": "Golden Leaf",
+      "name_vi": "Lá Hoàng Kim",
+      "pA": 12,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "one_time",
+        "life_time"
+      ],
+      "uuid": "f8b650bd-f0fd-433b-ab6a-8f8ee1349329"
+    },
+    {
+      "deity": "Lyf Everlasting Phoenix",
+      "desc": "The Rune reward screen at the end of each battle offers an additional *(pA)* option.",
+      "desc_vi": "Phần thưởng Cổ Ngữ cuối mỗi trận đấu có thêm *(pA)* lựa chọn.",
+      "id": "RR-43",
+      "name": "Mummified Hand",
+      "name_vi": "Bàn Tay Xác Ướp",
+      "pA": 1,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "1fea88b4-c8af-4576-b364-9086dac8b3ff"
+    },
+    {
+      "deity": "Glorin The Unbroken",
+      "desc": "Your heroes will only lose up to *(pA)* <status: 7> at the end of each turn, instead of losing them all.",
+      "desc_vi": "Tướng đồng minh chỉ bị xóa mất tối đa *(pA)* <status: 7> thay vì mất hết khi kết thúc mỗi lượt chơi.",
+      "id": "RR-44",
+      "name": "Shield Insignia",
+      "name_vi": "Phù Hiệu Thần Khiên",
+      "pA": 30,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "495f4bee-14e8-4295-bd4d-0b22d9e1e0c1"
+    },
+    {
+      "deity": "Gudmund The Eternal Soul",
+      "desc": "Receive *(pA)* <resource: 32>.",
+      "desc_vi": "Nhận *(pA)* <resource: 32>.",
+      "id": "RR-45",
+      "name": "Rusted Coin",
+      "name_vi": "Đồng Xu Gỉ Sét",
+      "pA": 300,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "one_time"
+      ],
+      "uuid": "a1fe4cde-2885-46ff-b04b-c7cfdbafc747"
+    },
+    {
+      "deity": "Meredir Mistress of Abyss",
+      "desc": "The player can discard a Rune at the Bonfire.",
+      "desc_vi": "Người chơi có thể xóa bỏ một Cổ Ngữ ở Lửa trại.",
+      "id": "RR-46",
+      "name": "Recyle Bin",
+      "name_vi": "Thùng Rác",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Common",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "1a229225-2c28-48b2-aad0-0ff130f0fd0f"
+    },
+    {
+      "deity": "Lyf Everlasting Phoenix",
+      "desc": "Increase MaxHP for all your Heroes by *(pA)%* after each battle.",
+      "desc_vi": "Tăng *(pA)%* HP tối đa cho tất cả Tướng đồng minh sau mỗi trận đấu.",
+      "id": "RR-47",
+      "name": "Robes of Truth",
+      "name_vi": "Áo Choàng Của Sự Thật",
+      "pA": 1,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "life_time",
+        "on_trigger"
+      ],
+      "uuid": "47e07794-abe1-4503-ba7f-16ea370ea46e"
+    },
+    {
+      "deity": "Frida & Hilda The Twins Queen",
+      "desc": "Increase the amount of <resource: 32> received after each battle by *(pA)%*.",
+      "desc_vi": "Tăng *(pA)%* số <resource: 32> nhận được sau mỗi trận đấu.",
+      "id": "RR-48",
+      "name": "Four-leaf Clover",
+      "name_vi": "Cỏ Bốn Lá",
+      "pA": 10,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "905b558c-a25f-458f-a9c3-bd2b58ecb305"
+    },
+    {
+      "deity": "Gudmund The Eternal Soul",
+      "desc": "Double the rate of receiving Rare Relics after normal battles.",
+      "desc_vi": "Tăng gấp đôi tỷ lệ nhận Thần Tích loại Hiếm sau các trận đấu thường.",
+      "id": "RR-49",
+      "name": "Cracked Biscuit",
+      "name_vi": "Bánh Quy Nứt",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Rare",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "c57a9fe2-a28e-4302-983e-f190b5fe0098"
+    },
+    {
+      "deity": "Lyf Everlasting Phoenix",
+      "desc": "Reduce the duration of any debuffs your Hero receives by *(pA)* turns.",
+      "desc_vi": "Giảm *(pA)* lượt hiệu lực cho mọi hiệu ứng bất lợi mà Tướng phe ta nhận được.",
+      "id": "RR-50",
+      "name": "Flame Grimoire",
+      "name_vi": "Sách Hỏa Thuật",
+      "pA": 1,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "748600ce-772f-460e-a98a-6cfb51d8021e"
+    },
+    {
+      "deity": "Frida & Hilda The Twins Queen",
+      "desc": "Receive *(pA)* <resource: 32> each time you move on the map.",
+      "desc_vi": "Nhận *(pA)* <resource: 32> cho mỗi lần di chuyển.",
+      "id": "RR-51",
+      "name": "Azure Sphere",
+      "name_vi": "Quả Cầu Thiên Thanh",
+      "pA": 50,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "c37c7201-270b-4f9c-8d99-8c7abd160040"
+    },
+    {
+      "deity": "Lyf Everlasting Phoenix",
+      "desc": "When receiving the Runes Reward, the player has the additional option to restore *(pA)%* of all Heroes' MaxHP.",
+      "desc_vi": "Khi nhận phần thưởng Cổ Ngữ, người chơi có thêm một lựa chọn là hồi phục *(pA)%* HP tối đa của tất cả Tướng.",
+      "id": "RR-52",
+      "name": "Philosopher’s Staff",
+      "name_vi": "Quyền Trượng Của Triết Gia",
+      "pA": 10,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "6ef67c89-96e7-486c-812d-5fee6f1b7577"
+    },
+    {
+      "deity": "Meredir Mistress of Abyss",
+      "desc": "All your Heroes increase *(pA)%* ATK and start each match with <status: 4, (pB)>.",
+      "desc_vi": "Tất cả Tướng đồng minh tăng *(pA)%* ATK và bắt đầu mỗi trận đấu với <status: 4, (pB)>.",
+      "id": "RR-53",
+      "name": "Boxing Gloves",
+      "name_vi": "Bao Tay Đấm Bốc",
+      "pA": 20,
+      "pB": 1,
+      "rarity": "Rare",
+      "tag": "Available",
+      "uuid": "5e4e675a-7a39-4d96-add7-197570a245ea"
+    },
+    {
+      "deity": "Meredir Mistress of Abyss",
+      "desc": "All your Heroes increase *(pA)%* SPD and start each match with <status: 9, (pB)>.",
+      "desc_vi": "Tất cả Tướng đồng minh tăng *(pA)%* SPD và bắt đầu mỗi trận đấu với <status: 9, (pB)>",
+      "id": "RR-54",
+      "name": "Skateboard",
+      "name_vi": "Ván Trượt",
+      "pA": 30,
+      "pB": 1,
+      "rarity": "Rare",
+      "tag": "Available",
+      "uuid": "598368a8-bfb6-4f72-b943-ac3d230790bb"
+    },
+    {
+      "deity": "Mangorfin The Storm Ruler",
+      "desc": "The effect of a Potion, when used, will be applied twice.",
+      "desc_vi": "Hiệu ứng của Nước Phép khi được sử dụng sẽ được áp dụng hai lần.",
+      "id": "RR-55",
+      "name": "Alchemy Seal",
+      "name_vi": "Con Dấu Giả Kim",
+      "pA": 0,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "da52733b-73a6-4b37-ab24-ef6eed68af94"
+    },
+    {
+      "deity": "Meredir Mistress of Abyss",
+      "desc": "All your Heroes receive *(pA)* Critical. However, when they heal at the Bonfire, they only receive half of the %HP.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận *(pA)* chí mạng. Nhưng khi hồi máu ở Lửa trại, chỉ nhận được một nửa số %HP đáng lẽ nhận được.",
+      "id": "RR-56",
+      "name": "Anarchy Sword",
+      "name_vi": "Thanh Gươm Bất Trị",
+      "pA": 30,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger",
+        "life_time"
+      ],
+      "uuid": "f6966802-7bf6-4888-9de3-d018b976db08"
+    },
+    {
+      "deity": "Leothur The Flawless Flame",
+      "desc": "If a 3-Skull Rune is used, your hero's first attack that turn will always be a critical hit.",
+      "desc_vi": "Nếu sử dụng ít nhất một Cổ Ngữ 3 đầu lâu, đòn đánh đầu tiên của Tướng đồng minh trong lượt chơi đó chắc chắn là đòn chí mạng.",
+      "id": "RR-57",
+      "name": "Diabolic Grail",
+      "name_vi": "Chén Thánh Quỷ Ám",
+      "pA": 3,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "on_trigger"
+      ],
+      "uuid": "cc5dafee-5446-4b77-a62b-2f95a759f2cb"
+    },
+    {
+      "deity": "Meredir Mistress of Abyss",
+      "desc": "All your Heroes receive <status: 8, (pA)> and <status: 6, (pA)> at the start of each match. However, players can only draw a maximum of *(pB)* Runes per turn.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận <status: 8, (pA)> và <status: 6, (pA)> khi bắt đầu mỗi trận đấu. Tuy nhiên, người chơi chỉ có thể dùng tối đa *(pB)* Cổ Ngữ mỗi lượt.",
+      "id": "RR-58",
+      "name": "Damnation Shard",
+      "name_vi": "Mảnh Vỡ Đọa Đày",
+      "pA": 4,
+      "pB": 3,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "life_time",
+        "on_trigger"
+      ],
+      "uuid": "ae07f8b2-3a75-4409-a360-bf48c61c1f37"
+    },
+    {
+      "deity": "Meredir Mistress of Abyss",
+      "desc": "Receive *(pA)* <resource: 32> but can no longer use Potions.",
+      "desc_vi": "Nhận *(pA)* <resource: 32> và không thể sử dụng Nước Phép được nữa.",
+      "id": "RR-59",
+      "name": "Infinity Crown",
+      "name_vi": "Vương Miện Vô Cực",
+      "pA": 999,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "one_time",
+        "on_trigger"
+      ],
+      "uuid": "cb0b46b5-3fc2-4d13-886a-bd1a72515b2e"
+    },
+    {
+      "deity": "Mangorfin The Storm Ruler",
+      "desc": "All Enemies in the next *(pA)* battle will have their HP reduced to 1.",
+      "desc_vi": "Tất cả Kẻ địch trong *(pA)* trận đấu tiếp theo đều có HP = 1.",
+      "id": "RR-60",
+      "name": "Cage of Souls",
+      "name_vi": "Lồng Giam Của Linh Hồn",
+      "pA": 2,
+      "pB": 1,
+      "rarity": "Rare",
+      "tag": "Available",
+      "turn": 2,
+      "uuid": "7ec68f46-926e-4c97-bbef-8f4246734970"
+    },
+    {
+      "deity": "Leonora Grace of Life",
+      "desc": "Increase ATK by *(pA)%* for all your Heroes.",
+      "desc_vi": "Tăng *(pA)%* ATK cho toàn bộ Tướng đồng minh.",
+      "id": "RR-61",
+      "name": "Pizza",
+      "name_vi": "Pizza",
+      "pA": 20,
+      "pB": 0,
+      "rarity": "Epic",
+      "tag": "Available",
+      "usage_types": [
+        "life_time"
+      ],
+      "uuid": "55747dbc-760c-422a-951c-668e9e7a821a"
+    }
+  ],
+  "scoring_criteria": [
+    {
+      "description": "Number of nodes explored.",
+      "description_vi": "Số ô đường đi đã khai phá.",
+      "id": "RSC-01",
+      "name": "Floors Climbed",
+      "name_vi": "Tầng đã leo",
+      "score": 5
+    },
+    {
+      "description": "For each Battle won.",
+      "description_vi": "Cho mỗi trận thắng.",
+      "id": "RSC-02",
+      "name": "Battles Won",
+      "name_vi": "Thắng Trận",
+      "score": 10
+    },
+    {
+      "description": "Defeat at least one Boss.",
+      "description_vi": "Tiêu diệt ít nhất 1 Trùm.",
+      "id": "RSC-03",
+      "name": "Boss Killer",
+      "name_vi": "Sát Trùm",
+      "score": 30
+    },
+    {
+      "description": "Defeat at least two Bosses.",
+      "description_vi": "Tiêu diệt ít nhất 2 Trùm.",
+      "id": "RSC-04",
+      "name": "Boss Slayer",
+      "name_vi": "Ác Sát",
+      "score": 70
+    },
+    {
+      "description": "Defeat all Bosses.",
+      "description_vi": "Tiêu diệt tất cả Trùm.",
+      "id": "RSC-05",
+      "name": "Boss Champion",
+      "name_vi": "Trùm Của Trùm",
+      "score": 150
+    },
+    {
+      "description": "Defeat a Boss without losing any Hero.",
+      "description_vi": "Tiêu diệt 1 Trùm mà không vị Tướng nào hy sinh.",
+      "id": "RSC-06",
+      "name": "Warrior",
+      "name_vi": "Chiến Binh",
+      "score": 30
+    },
+    {
+      "description": "Possess least 20 Runes.",
+      "description_vi": "Sở hữu ít nhất 20 Cổ Ngữ.",
+      "id": "RSC-07",
+      "name": "Librarian",
+      "name_vi": "Thủ Thư",
+      "score": 15
+    },
+    {
+      "description": "Possess at least 30 Runes.",
+      "description_vi": "Sở hữu ít nhất 30 Cổ Ngữ.",
+      "id": "RSC-08",
+      "name": "Encyclopedia",
+      "name_vi": "Bách Khoa Toàn Thư",
+      "score": 30
+    },
+    {
+      "description": "Have a Hero deal damage at least 100 times",
+      "description_vi": "Có một vị Tướng gây sát thương ít nhất 100 lần.",
+      "id": "RSC-09",
+      "name": "Overkill",
+      "name_vi": "Lạm Sát",
+      "score": 15
+    },
+    {
+      "description": "Possess at least 10 Relics.",
+      "description_vi": "Sở hữu ít nhất 10 Thần Tích.",
+      "id": "RSC-10",
+      "name": "Collector",
+      "name_vi": "Nhà Sưu Tầm",
+      "score": 30
+    },
+    {
+      "description": "Accrued at least 1000 Obols.",
+      "description_vi": "Đã tích lũy ít nhất 1000 Obols.",
+      "id": "RSC-11",
+      "name": "Bourgeois",
+      "name_vi": "Nhà Tư Sản",
+      "score": 15
+    },
+    {
+      "description": "Accrued at least 2000 Obols.",
+      "description_vi": "Đã tích lũy ít nhất 2000 Obols.",
+      "id": "RSC-12",
+      "name": "Money Elite",
+      "name_vi": "Giới Thượng Lưu",
+      "score": 30
+    }
+  ],
+  "stories": [
+    {
+      "id": "RS-07",
+      "name": "Đổi nhiều máu lấy Rune yếu",
+      "scenes": [
+        {
+          "bg": "bg_in-luck-we-trust",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "lose_hp",
+                  "value": 35
+                },
+                {
+                  "type": "get_rune",
+                  "value": {
+                    "rarity": [
+                      "Common"
+                    ]
+                  }
+                },
+                {
+                  "type": "navigate",
+                  "value": "Scene2"
+                }
+              ],
+              "id": "option1",
+              "label": "Exchange 35% all Unit’s max HP for a Rune",
+              "label_vi": "Đổi 35% máu toàn đội lấy 1 Rune"
+            },
+            {
+              "actions": [
+                {
+                  "confirm_msg": "Confirm this action?",
+                  "confirm_msg_vi": "Xác nhận hành động này?",
+                  "type": "navigate",
+                  "value": "Scene3"
+                }
+              ],
+              "id": "option2",
+              "label": "Refuse",
+              "label_vi": "Từ chối"
+            }
+          ],
+          "desc": "\"Forsooth, trade must yield profit, yet the commerce must be filled with amity. Dost thou have the courage to hold that honor shall bring fortune to this transaction?”",
+          "desc_vi": "“Kinh doanh phải có lời, nhưng thuận mua mới vừa bán. Thế nào, ngươi có dám tin vào nhân phẩm sẽ đem lại may mắn cho cuộc trao đổi này không?”",
+          "id": "Scene1",
+          "title": "In Luck We Trust",
+          "title_vi": "Tin Vào May Mắn"
+        },
+        {
+          "bg": "bg_in-luck-we-trust",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Leave",
+              "label_vi": "Rời khỏi"
+            }
+          ],
+          "desc": "\"Ah, it appears we embark upon a promising beginning! Let's see the treasures within your grasp!\"",
+          "desc_vi": "“Ô hô, có vẻ chúng ta đã có một khởi đầu tốt đấy chứ! Để xem trong tay anh bạn có những gì nào!”",
+          "id": "Scene2",
+          "title": "In Luck We Trust",
+          "title_vi": "Tin Vào May Mắn"
+        },
+        {
+          "bg": "bg_in-luck-we-trust",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Leave",
+              "label_vi": "Rời khỏi"
+            }
+          ],
+          "desc": "“Well ... It's a pity that we have to leave empty-handed. Actually, I'm quite disappointed, thinking that you are about to die ... “",
+          "desc_vi": "“Wew… thật đáng tiếc khi chúng ta phải ra về tay không. Thực sự thì tôi khá thất vọng đấy, cứ nghĩ anh bạn sắp phải bỏ mạng tới nơi…”",
+          "id": "Scene3",
+          "title": "In Luck We Trust",
+          "title_vi": "Tin Vào May Mắn"
+        }
+      ],
+      "tag": "Available"
+    },
+    {
+      "id": "RS-11",
+      "name": "Đấu PVE khó nhận Relic rare",
+      "scenes": [
+        {
+          "bg": "bg_for-glory-sake",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "battle",
+                  "value": {
+                    "type": "hard"
+                  }
+                },
+                {
+                  "type": "navigate",
+                  "value": "Scene2"
+                }
+              ],
+              "id": "option1",
+              "label": "Win a PvE battle and receive a random rare Relic",
+              "label_vi": "Thắng trận đấu khó này và nhận Thần Tích ngẫu nhiên"
+            },
+            {
+              "actions": [
+                {
+                  "confirm_msg": "Confirm this action?",
+                  "confirm_msg_vi": "Xác nhận hành động này?",
+                  "type": "navigate",
+                  "value": "Scene3"
+                }
+              ],
+              "id": "option2",
+              "label": "Refuse",
+              "label_vi": "Từ chối"
+            }
+          ],
+          "desc": "\"The gaze of the Holy Spirit shall ever scrutinize those who yearn for glory upon the battlefield, amidst flames and crimson streams. The gods, in their justice, ensure equity 'twixt triumph and recompense, even in the embrace of death.”",
+          "desc_vi": "\"Đôi mắt của thánh thần sẽ dõi theo những kẻ tìm kiếm vinh quang từ trong chiến trận, xuyên qua lửa và máu. Và các vị thần luôn công bằng giữa chiến công và phần thưởng, kể cả khi ngươi đã chết.”",
+          "id": "Scene1",
+          "title": "For Glory’s Sake",
+          "title_vi": "Đấu Vì Vinh Quang"
+        },
+        {
+          "bg": "bg_for-glory-sake",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "get_relic",
+                  "value": {
+                    "rarity_rate": {
+                      "100": [
+                        "Rare"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Leave",
+              "label_vi": "Rời khỏi"
+            }
+          ],
+          "desc": "\"Splendid, your valor hath been observed by the Divine Spirit. Let's go, and may the Holy Light forever illuminate your path!\"",
+          "desc_vi": "“Rất tốt, lòng dũng cảm của ngươi đã được thánh thần chứng giám. Đi thôi, và chúc cho ánh sáng thánh phước sẽ luôn dẫn đường cho ngươi!”",
+          "id": "Scene2",
+          "title": "For Glory’s Sake",
+          "title_vi": "Đấu Vì Vinh Quang"
+        },
+        {
+          "bg": "bg_for-glory-sake",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Leave",
+              "label_vi": "Rời khỏi"
+            }
+          ],
+          "desc": "“It is bad that you refuse this graceful challenge. The gods will not accept a person who avoids the glorious light but hides in the darkness of cowardice. Get out!”",
+          "desc_vi": "“Thật tệ khi ngươi từ chối thử thách ân sủng này. Các vị thần sẽ không chấp nhận một kẻ né tránh ánh sáng vinh quang mà núp trong bóng tối của sự hèn nhát đâu. Cút đi!”",
+          "id": "Scene3",
+          "title": "For Glory’s Sake",
+          "title_vi": "Đấu Vì Vinh Quang"
+        }
+      ],
+      "tag": "Available",
+      "type": "battle"
+    },
+    {
+      "id": "RS-12",
+      "name": "Đấu PVE dễ nhận Regen Potion",
+      "scenes": [
+        {
+          "bg": "bg_for-glory-sake",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "battle",
+                  "value": {
+                    "type": "easy"
+                  }
+                },
+                {
+                  "type": "navigate",
+                  "value": "Scene2"
+                }
+              ],
+              "id": "option1",
+              "label": "Win a PvE battle and receive a Regen Potion",
+              "label_vi": "Thắng trận PvE (quái thường) này và nhận Regen Potion"
+            },
+            {
+              "actions": [
+                {
+                  "confirm_msg": "Confirm this action?",
+                  "confirm_msg_vi": "Xác nhận hành động này?",
+                  "type": "navigate",
+                  "value": "Scene3"
+                }
+              ],
+              "id": "option2",
+              "label": "Refuse",
+              "label_vi": "Từ chối"
+            }
+          ],
+          "desc": "\"Should one's foot not tread upon the foe's flesh, how dare they claim a recompense? The cost of glory was never meager, but eternally meritorious.”",
+          "desc_vi": "“Nếu chân không dẫm lên xương thịt kẻ thù thì làm sao tay dám chìa ra để cầu xin phần thưởng? Cái giá của vinh quang chưa bao giờ là rẻ, nhưng luôn xứng đáng”",
+          "id": "Scene1",
+          "title": "For Glory’s Sake",
+          "title_vi": "Đấu Vì Vinh Quang"
+        },
+        {
+          "bg": "bg_for-glory-sake",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "get_potion",
+                  "value": {
+                    "id": "RP-01"
+                  }
+                },
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Leave",
+              "label_vi": "Rời khỏi"
+            }
+          ],
+          "desc": "\"Very well, plunge into the abyss and make the monsters tremble before the divine wrath.\"",
+          "desc_vi": "“Được lắm, hãy nhảy vào địa ngục và cho lũ quái vật đó thế nào là cơn thịnh nộ của các vị thần.”",
+          "id": "Scene2",
+          "title": "For Glory’s Sake",
+          "title_vi": "Đấu Vì Vinh Quang"
+        },
+        {
+          "bg": "bg_for-glory-sake",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Leave",
+              "label_vi": "Rời khỏi"
+            }
+          ],
+          "desc": "“I must say I am really disappointed by your cowardice. Now get lost! “",
+          "desc_vi": "“Phải nói là ta thật sự thất vọng vì sự hèn nhát của ngươi đấy. Nào giờ thì cút đi cho khuất mắt ta!”",
+          "id": "Scene3",
+          "title": "For Glory’s Sake",
+          "title_vi": "Đấu Vì Vinh Quang"
+        }
+      ],
+      "tag": "Available",
+      "type": "battle"
+    },
+    {
+      "id": "RS-18",
+      "name": "Hồi máu cho toàn đội",
+      "scenes": [
+        {
+          "bg": "bg_a-gift-from-heaven",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "receive_hp",
+                  "value": 30
+                },
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Heal 30% of MaxHP for all Units",
+              "label_vi": "Hồi 30% máu cho toàn đội"
+            }
+          ],
+          "desc": "\"The Spirit hath hearkened unto his supplication and hath graced him with a sacred benediction. May you forever stand firm on all future paths!”",
+          "desc_vi": "“Thần linh đã lắng nghe lời nguyện cầu của người và ban cho thánh phước. Mong người luôn vững chãi trên mọi nẻo đường về sau!”",
+          "id": "Scene1",
+          "title": "A Gift From Heaven",
+          "title_vi": "Món Quà Từ Thiên Đường"
+        }
+      ],
+      "tag": "Available"
+    },
+    {
+      "id": "RS-20",
+      "name": "Nhận 1 Relic rare ngẫu nhiên",
+      "scenes": [
+        {
+          "bg": "bg_a-gift-from-heaven",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "get_relic",
+                  "value": {
+                    "rarity_rate": {
+                      "100": [
+                        "Rare"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Receive a random rare Relic",
+              "label_vi": "Nhận 1 Relic rare ngẫu nhiên"
+            }
+          ],
+          "desc": "\"My valiant champion, I beseech thee, cease thy journey. In the gods' hallowed name, we bestow the loftiest benedictions. Stand resolute, and thine recompense awaits!”",
+          "desc_vi": "“Hỡi người anh hùng, xin hãy dừng bước. Nhân danh các vị thần, ta gửi đến người lời chúc phúc tốt đẹp nhất. Hãy vững tin và người sẽ được đền đáp!”",
+          "id": "Scene1",
+          "title": "A Gift From Heaven",
+          "title_vi": "Món Quà Từ Thiên Đường"
+        }
+      ],
+      "tag": "Available"
+    },
+    {
+      "id": "RS-22",
+      "name": "Đổi tiền lấy đèn dầu",
+      "scenes": [
+        {
+          "bg": "bg_goodness-in-the-hands",
+          "buttons": [
+            {
+              "actions": [
+                {
+                  "type": "lose_obol",
+                  "value": 300
+                },
+                {
+                  "type": "get_torch",
+                  "value": 1
+                },
+                {
+                  "type": "exit"
+                }
+              ],
+              "id": "option1",
+              "label": "Exchange 300 Obol for a Torch",
+              "label_vi": "Mất 300 Obol"
+            }
+          ],
+          "desc": "\"I beseech thee, extend thy empathy. I've lost all, pray grant me a meager alms!”",
+          "desc_vi": "“Vị đại gia này, xin làm ơn làm phước, xin hãy tội nghiệp. Tôi tan nhà nát cửa, anh trắng trẻo đẹp trai, xin hãy bố thí cho kẻ nghèo này!”",
+          "id": "Scene1",
+          "title": "Goodness In The Good Hands",
+          "title_vi": "Tiền Tử Tế"
+        }
+      ]
+    }
+  ],
+  "traps": [
+    {
+      "asset_path": "Trap Bear",
+      "desc": "All your Heroes received damage equal *5%* MaxHP.",
+      "desc_es": "Todos tus héroes recibieron daño equivalente al *(var)%* de su MaxHP.",
+      "desc_fr": "Tous vos héros ont subi des dégâts équivalents à *(var)%* de leurs HP max.",
+      "desc_vi": "Tất cả Tướng đồng minh nhận sát thương = *5%* MaxHP.",
+      "id": "RT-01",
+      "name": "Bear Trap",
+      "name_es": "Trampa para osos",
+      "name_fr": "Piège à Ours",
+      "name_vi": "Bẫy Gấu",
+      "tag": "Available",
+      "var": 5
+    },
+    {
+      "asset_path": "Trap Bubble",
+      "desc": "On the first turn of the next battle, all your Heroes receive <status: 4, 1>.",
+      "desc_es": "En el primer turno de la próxima batalla, todos tus héroes recibirán <status: 4, (var)>.",
+      "desc_fr": "Au premier tour du prochain combat, tous vos héros reçoivent <status: 4, (var)>.",
+      "desc_vi": "Lượt đầu tiên trong trận đấu tiếp theo, tất cả Tướng đồng minh nhận <status: 4, 1>",
+      "id": "RT-02",
+      "name": "Mud",
+      "name_es": "Lodo",
+      "name_fr": "Boue",
+      "name_vi": "Bùn Lầy",
+      "tag": "Available",
+      "var": 1
+    },
+    {
+      "asset_path": "Trap TayMay",
+      "desc": "On the first turn of the next battle, all your Heroes receive <status: 9, 1>.",
+      "desc_es": "En el primer turno de la próxima batalla, todos tus héroes recibirán <status: 9, (var)>.",
+      "desc_fr": "Au premier tour du prochain combat, tous vos héros reçoivent <status: 9, (var)>.",
+      "desc_vi": "Lượt đầu tiên trong trận đấu tiếp theo, tất cả Tướng đồng minh nhận <status: 9, 1>",
+      "id": "RT-03",
+      "name": "Snare",
+      "name_es": "Trampa",
+      "name_fr": "Collet",
+      "name_vi": "Bẫy Rập",
+      "tag": "Available",
+      "var": 1
+    },
+    {
+      "asset_path": "Trap Snake",
+      "desc": "On the first turn of the next battle, all your Heroes receive <status: 10, 2>.",
+      "desc_es": "En el primer turno de la próxima batalla, todos tus héroes recibirán <status: 10, (var)>.",
+      "desc_fr": "Au premier tour du prochain combat, tous vos héros reçoivent <status: 10, (var)>.",
+      "desc_vi": "Lượt đầu tiên trong trận đấu tiếp theo, tất cả Tướng đồng minh nhận <status: 10, 2>",
+      "id": "RT-04",
+      "name": "Snakebite",
+      "name_es": "Mordedura de serpiente",
+      "name_fr": "Morsure de Serpent",
+      "name_vi": "Rắn Cắn",
+      "tag": "Available",
+      "var": 2
+    },
+    {
+      "asset_path": "Trap Ghost",
+      "desc": "Lose *20%* of all your current <resource: 32>.",
+      "desc_es": "Pierde *(var)%* de tu <resource: 32> actual.",
+      "desc_fr": "Perdez *(var)%* de tout votre <resource: 32> actuel.",
+      "desc_vi": "Mất *20%* số <resource: 32> hiện có.",
+      "id": "RT-05",
+      "name": "Bandit",
+      "name_es": "Bandido",
+      "name_fr": "Bandit",
+      "name_vi": "Thổ Phỉ",
+      "tag": "Available",
+      "var": 20
+    }
+  ]
+}

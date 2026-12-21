@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Nakama;
+using NaughtyAttributes;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class HachingEggController : MonoBehaviour
+{
+    // [Button]
+    // private void ReloadUI()
+    // {
+    //     RefreshUI();
+    // }
+    
+    [Button]
+    private void StopProduce()
+    {
+        for (var i = 1; i <= 4; i++)
+        {
+            ServerController.Instance.Rpc.StopProduceToMap(
+                Common.gameConfig.Session,
+                BuildingData.Id,
+                BuildingData.Slot, "R-29", 1, i
+            );    
+        }
+    }
+    
+    [Button]
+    private void CollectResource()
+    {
+        ServerController.Instance.Rpc.CollectResources(
+            Common.gameConfig.Session,
+            BuildingData.Id,
+            1
+        );
+    }
+    
+    [Button]
+    private void ReloadData()
+    {
+        BaseBuildingController.Reload();
+    }
+    
+    public TabControllerFlexible tabController;
+    public static string BuildingResourceId = "BD-08";
+    public EggProducingSection producingSection;
+    public EggHatchingSection hatchingSection;
+
+    public Action OnModalClose = null;
+
+    public Action OnRewardModalSpawned;
+    public Action OnRewardModalCompleted;
+    
+    public string BuildingInstanceId {
+        set
+        {
+            print("building instance id " + value);
+            producingSection.BuildingInstanceId = value;
+            // producingSection.RefreshUI();
+            
+            hatchingSection.BuildingInstanceId = value;
+            print("BuildingInstanceId > refreshUI");
+            // hatchingSection.RefreshUI();
+        }
+    }
+    private RpcResource BuildingData =>
+        Common.gameConfig.GameStorage.BuildingsOnMap.FirstOrDefault(x => x.Key == producingSection.BuildingInstanceId).Value;
+    
+    public static bool IsEgg(string resourceId) {
+        return (new List<string> {"R-29", "R-35", "R-38", "R-36", "R-37"}).Contains(resourceId);
+    }
+    public static bool IsUnitEgg(string resourceId) {
+        return (new List<string> {"UNIT-0", "UNIT-1", "UNIT-2", "UNIT-3", "UNIT-4"}).Contains(resourceId);
+    }
+     public static string GetResourceIdFromProcessKey(string key) {
+        // Debug.Log(key.Split(".").ElementAtOrDefault(0) + " khoa");
+        return key.Split(".").ElementAtOrDefault(0);
+    }
+    public static bool IsUnit(string resourceId) {
+        return resourceId.StartsWith("U-");
+    }
+    public static ElementType GetElementTypeByEggId(string id) {
+        switch (id) {
+            case "R-35":
+                return ElementType.Fire;
+            case "R-36":
+                return ElementType.Earth;
+            case "R-37":
+                return ElementType.Water;
+            case "R-38":
+                return ElementType.Wind;
+            default:
+                // Logger.Info("Random egg?", id);
+                return ElementType.None;
+        }
+    }
+    public static ElementType GetElementTypeByUnitId(string unitId) {
+        var unit = Common.unitInfoData.unitEnemyTroop.FirstOrDefault(item => item.id == unitId);
+        return unit.element;
+    }
+    public static string GetEggIdFromUnitId(string eggId) {
+          switch (eggId) {
+             case "UNIT-3":
+                return "R-35";
+            case "UNIT-1":
+                return "R-36";
+            case "UNIT-2":
+                return "R-37";
+            case "UNIT-4":
+                return "R-38";
+            default:
+                return "R-29";
+        }
+    }
+    public static string GetIdByElementType(ElementType elementType) {
+        switch (elementType) {
+            case ElementType.Fire: 
+                return "R-35";
+            case ElementType.Earth:
+                return "R-36";
+            case ElementType.Water:
+                return "R-37";
+            case ElementType.Wind:
+                return "R-38";
+            default:
+                return "R-29";
+        }
+    }
+
+    public Transform maskTransform;
+    public Transform leftMaskTransform;
+    
+    private void DeviceScale()
+    {
+        var leftMaskPosition = new Vector3(0f,0f,0f);
+        var leftMaskScale = new Vector3(0f,0f,0f);
+        
+        var maskPosition = new Vector3(0f,0f,0f);
+        var maskScale = new Vector3(0f,0f,0f);
+
+        if (
+            Common.IsTablet
+        )
+        {
+            leftMaskPosition = new Vector3(412.68f,517.642f,0f);
+            leftMaskScale = new Vector3(131.67f,165.5f,1f);
+            
+            maskPosition = new Vector3(418.9416f, 183.92f, 0);
+            maskScale = new Vector3(198.7885f,115.3156f,1f);
+        }
+        else
+        {
+            leftMaskPosition = new Vector3(412.68f,517.642f,0f);
+            leftMaskScale = new Vector3(131.67f,165.5f,1f);
+            
+            maskPosition = new Vector3(418.9416f, 183.47f, 0);
+            maskScale = new Vector3(198.7885f,116.4035f,1f);
+        }
+
+        leftMaskTransform.localPosition = leftMaskPosition;
+        leftMaskTransform.localScale = leftMaskScale;
+        
+        maskTransform.localPosition = maskPosition;
+        maskTransform.localScale = maskScale;
+    }
+
+    private void Start() {
+        // tabController.SelectTabByIndex(0);
+    }
+
+    public void Exit()
+    {
+        Common.LoadScene(GameScenes.BaseScene);
+    }
+    
+    #region init reload resource events
+    
+    private void RefreshUI()
+    {
+        print("Egg Controller > refreshUI");
+        
+        producingSection.RefreshUI(true);
+        hatchingSection.RefreshUI(true);
+    }
+    
+    private void RefreshDataEvent(List<ResourceCategories> categories)
+    {
+    
+        if (
+            !categories.Contains(ResourceCategories.BuildingOnMap) 
+            // && !categories.Contains(ResourceCategories.Resource) 
+            ) return; 
+        print("RefreshDataEvent >>>");
+        
+        RefreshUI();
+    }
+    
+    private void Awake()
+    {
+        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        DeviceScale();
+
+        hatchingSection.OnRewardModalSpawned = () =>
+        {
+            OnRewardModalSpawned?.Invoke();
+        };
+        
+        hatchingSection.OnRewardModalCompleted = () =>
+        {
+            OnRewardModalCompleted?.Invoke();
+        };
+    }
+    
+    private void OnDestroy()
+    {
+        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+    }
+    
+    
+    #endregion
+
+}

@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using DG.Tweening;
+using UnityEngine;
+public class QuitController : MonoBehaviour
+{
+
+    public static bool isAllowToQuit;
+
+    public static QuitController Instance
+    {
+        get;
+        private set;
+    }
+    public GameObject OverridingSceneController = null;
+    public bool isConfirming = false;
+
+    private void Awake()
+    {
+        if (Instance == null)
+        {
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+        else
+        {
+            Destroy(this);
+        }
+    }
+
+
+
+
+
+
+    // private void Update()
+    // {
+    //     if (Input.GetKeyDown(KeyCode.Escape) && OverridingSceneController == null)
+    //     {
+    //         Logger.Info("QuitController", "Requesting exit game");
+    //         QuitGame();
+    //     }
+    // }
+    public void QuitGame(bool forced = false)
+    {
+        if (!forced && isConfirming) return;
+        isConfirming = true;
+        ModalController.Instance.ShowConfirm(
+            LanguageKeys.DialogQuitGameTitle.Text(),
+            LanguageKeys.DialogQuitGameMsg.Text(),
+            () =>
+                {
+                    Tracker.Instance.TrackActionEvent(EventName.applicationClosed.ToString());
+                    Logger.Info("QuitGame", "Exiting");
+
+                    ServerController.Instance.CleanUp();
+                    Common.QuitApplication(true);
+                },
+            () =>
+                {
+                    isConfirming = false;
+                }, 
+            okText: LanguageKeys.CommonYesBtn.Text(), cancelText: LanguageKeys.CommonNoBtn.Text(),
+            isSystemModal: true
+        );
+    }
+
+    private void OnApplicationQuit()
+    {
+        QuitGame();
+    }
+
+    public void ResetDialog()
+    {
+        isConfirming = false;
+    }
+
+    private static bool WantsToQuit()
+    {
+        return isAllowToQuit;
+    }
+
+    [RuntimeInitializeOnLoadMethod]
+    private static void RunOnStart()
+    {
+        Application.wantsToQuit += WantsToQuit;
+    }
+    
+    
+}

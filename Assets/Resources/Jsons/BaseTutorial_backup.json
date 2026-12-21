@@ -1,0 +1,929 @@
+{
+  "features": {
+    "en": [
+      {
+        "id": 2,
+        "content": "Do you think you're talented enough?\nTo face foes vivid, strange, and tough?", 
+        "type": "arena"
+      }, 
+      {
+        "id": 4,
+        "content": "Explore, cell by cell, with fire in hand,\nIlluminate the unknown, make your stand", 
+        "type": "expedition"
+      }, 
+      {
+        "id": 3,
+        "content": "Ascend, ascend, each step a claim,\nHow high can you rise in this tower of fame?", 
+        "type": "tower"
+      }, 
+      {
+        "id": 5,
+        "content": "Waves of monsters ever pouring,\nRunes of power in your grasp.\nHow many turns, enduring,\nShall you last 'til the final gasp?", 
+        "type": "wave_defense"
+      }
+    ], 
+    "vi": [
+      {
+        "id": 2,
+        "content": "Bạn có nghĩ mình đã đủ tài năng để thống trị người chơi khác?", 
+        "type": "arena"
+      }, 
+      {
+        "id": 4,
+        "content": "Khám phá đi, từng ô từng ô. \nDùng ngọn lửa trong tay soi sáng những gì chưa lộ rõ", 
+        "type": "expedition"
+      }, 
+      {
+        "id": 3,
+        "content": "Leo lên đi, leo lên đi\nTòa tháp danh vọng đang hỏi ngươi tên chi", 
+        "type": "tower"
+      }, 
+      {
+        "id": 5,
+        "content": "Từng đợt quái không ngừng tràn,\nRừng Cổ ngữ vô hạn trao.\nBạn trụ được bao nhiêu màn,\nKhi hơi thở cuối cùng tàn?", 
+        "type": "wave_defense"
+      }
+    ]
+  }, 
+  "mission": [
+    {
+      "id": "NV1",
+      "en": {
+        "rewards": [
+          "Unlock a Building slot.", 
+          "Receive a 1-star Fallen Sacramento building."
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "DeskBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Equip the Rune to your Hero at the Rune interface.", 
+                "images": [
+                  "1-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Each Rune is created randomly from two Rune Shards: Creation (right) and Absorption (letf). Each Rune Shard has a skull rating from 1 to 3, indicating the Rune's capacity index.", 
+                "images": [
+                  "1-1-b.png"
+                ]
+              }, 
+              {
+                "description": "When attaching Runes to a Hero, the total skulls must not exceed the Hero's RF stat.", 
+                "images": [
+                  "1-1-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Rune Equipping Guide", 
+            "name": "Equip a Rune to your Hero"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "The Campaign mode offers a challenging experience with multiple stages of varying difficulties. The more stages you conquer at higher difficulty levels, the greater the rewards you will receive.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Campaign Mode Introduction", 
+            "name": "Win stage 1-1 (Easy) in Campaign mode."
+          }
+        ], 
+        "title": "The Rune Seeker"
+      }, 
+      "vi": {
+        "rewards": [
+          "Mở khóa 01 ô Công trình.", 
+          "Nhận 01 công trình Thánh Tích 1 sao."
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "DeskBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Hãy trang bị Cổ Ngữ cho Tướng của bạn tại giao diện Cổ Ngữ.", 
+                "images": [
+                  "1-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Mỗi Cổ Ngữ được tạo ngẫu nhiên từ hai mảnh: Kiến Tạo (phải) và Hấp Thụ (trái). Mỗi mảnh Cổ Ngữ có số đầu lâu từ 1 đến 3, biểu thị trọng lượng.", 
+                "images": [
+                  "1-1-b.png"
+                ]
+              }, 
+              {
+                "description": "Khi trang bị Cổ Ngữ cho Tướng, tổng trọng lượng của những Cổ Ngữ này không thể vượt quá chỉ số RF của Tướng đó.", 
+                "images": [
+                  "1-1-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn trang bị Cổ Ngữ", 
+            "name": "Trang bị Cổ Ngữ cho Tướng"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Chinh Phạt là một chế độ chơi đầy thử thách, gồm nhiều ải với những độ khó khác nhau. Bạn vượt qua được càng nhiều ải, ở những độ khó càng cao, phần thưởng bạn nhận được sẽ càng lớn.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Giới thiệu chế độ Chinh Phạt", 
+            "name": "Thắng ải 1-1 tại chế độ Chinh phạt"
+          }
+        ], 
+        "title": "Người tìm kiếm Cổ Ngữ"
+      }
+    }, 
+    {
+      "id": "NV2",
+      "en": {
+        "rewards": [
+          "Unlock a Building slot", 
+          "Receive a 1-star Sacrificial Altar building",
+          "Receive 1 Sacred Egg"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "-4|0"
+            ], 
+            "guide": [
+              {
+                "description": "Click on an empty slot at the Base.", 
+                "images": [
+                  "2-1-a.png"
+                ]
+              }, 
+              {
+                "description": "A list of available buildings will appear. Select the Fallen Sacramento to place it in that empty slot.", 
+                "images": [
+                  "2-1-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "How to Place the Fallen Sacramento building in the Base", 
+            "name": "Place a Fallen Sacramento in the Base"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [], 
+            "guide": [
+              {
+                "description": "Runes are use in battle to enchant or transform Heroes and Terrain, so the more Runes you possess, the greater your power.", 
+                "images": [
+                  "2-2-a.png"
+                ]
+              }, 
+              {
+                "description": "You can craft Rune Talismans at the Fallen Sacramento building and use them to manifest Runes.", 
+                "images": [
+                  "2-2-b.png"
+                ]
+              }, 
+              {
+                "description": "The higher the rarity of the Fallen Sacramento, the shorter the time needed to craft Rune Talismans.", 
+                "images": [
+                  "2-2-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Rune Manifestation Guide", 
+            "name": "Manifest 01 Rune"
+          }
+        ], 
+        "title": "The First Manifest"
+      }, 
+      "vi": {
+        "rewards": [
+          "Mở khóa 01 ô Công trình", 
+          "Nhận 01 công trình Đền Sinh Mệnh 1 sao",
+          "Nhận 01 Trứng Thiêng"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "-4|0"
+            ], 
+            "guide": [
+              {
+                "description": "Bạn hãy nhấn vào một ô trống tại Căn cứ", 
+                "images": [
+                  "2-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Danh sách các công trình sẵn có sẽ hiện ra, hãy chọn công trình Thánh Tích để đặt nó vào ô trống đó.", 
+                "images": [
+                  "2-1-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn đặt công trình Thánh Tích vào Căn cứ", 
+            "name": "Đặt Công trình Thánh Tích vào Căn cứ"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [], 
+            "guide": [
+              {
+                "description": "Cổ Ngữ được sử dụng trong trận chiến để phù phép hoặc biến đổi Tướng và Địa hình, vì vậy, sở hữu càng nhiều Cổ Ngữ thì quyền năng của bạn càng lớn.", 
+                "images": [
+                  "2-2-a.png"
+                ]
+              }, 
+              {
+                "description": "Bạn có thể chế tạo Cổ Thần Thư tại công trình Thánh Tích và sử dụng chúng để cầu nguyện Cổ Ngữ.", 
+                "images": [
+                  "2-2-b.png"
+                ]
+              }, 
+              {
+                "description": "Thánh Tích độ hiếm càng cao thì thời gian cần để chế tạo Cổ Thần Thư càng ngắn.", 
+                "images": [
+                  "2-2-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn cầu nguyện Cổ Ngữ", 
+            "name": "Cầu nguyện 01 Cổ Ngữ"
+          }
+        ], 
+        "title": "Lời nguyện cầu đầu tiên"
+      }
+    }, 
+    {
+      "id": "NV3",
+      "en": {
+        "rewards": [
+          "Receive 1 Sacred Egg", 
+          "Receive 5000 gold"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "-2|0", 
+              "Egg Hatching"
+            ], 
+            "guide": [
+              {
+                "description": "Heroes serve as the primary combat units in every battle within Rune Seeker.", 
+                "images": [
+                  "3-1-a.png"
+                ]
+              }, 
+              {
+                "description": "To acquire more Heroes, create Sacred Eggs at the Sacrificial Altar building and hatch them to summon new Heroes. The higher the rarity of the Sacrificial Altar, the shorter the time needed to hatch Sacred Eggs.", 
+                "images": [
+                  "3-1-b.png"
+                ]
+              }, 
+              {
+                "description": "If you have many duplicate Heroes, use them to upgrade the original Hero, which will significantly increase the power of that Hero.", 
+                "images": [
+                  "3-1-c.png"
+                ]
+              }
+            ],
+            "guide_name": "Sacred Egg Hatching Guide",
+            "name": "Hatch a Sacred Egg"
+          }
+        ],
+        "title": "Summoning the Heroes"
+      }, 
+      "vi": {
+        "rewards": [
+          "Nhận 1 Trứng Thiêng", 
+          "Nhận 5000 vàng"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "-2|0", 
+              "Egg Hatching"
+            ], 
+            "guide": [
+              {
+                "description": "Tướng là đơn vị chiến đấu trực tiếp và chủ đạo trong mỗi trận chiến tại Rune Seeker.", 
+                "images": [
+                  "3-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Bạn có thể chế tạo Trứng Thiêng tại công trình Đền Sinh Mệnh và ấp chúng để triệu hồi Tướng mới. Đền Sinh Mệnh độ hiếm càng cao thì thời gian cần để chế tạo Trứng Thiêng càng ngắn.", 
+                "images": [
+                  "3-1-b.png"
+                ]
+              }, 
+              {
+                "description": "Nếu bạn có nhiều Tướng trùng lặp, hãy dùng chúng để nâng cấp cho vị Tướng gốc, điều đó sẽ gia tăng đáng kể sức mạnh cho vị Tướng đó đấy.", 
+                "images": [
+                  "3-1-c.png"
+                ]
+              }
+            ],
+            "guide_name": "Hướng dẫn ấp Trứng thiêng",
+            "name": "Ấp 01 Trứng Thiêng"
+          }
+        ],
+        "title": "Triệu hồi Tướng"
+      }
+    },
+    {
+      "id": "NV4",
+      "en": {
+        "rewards": [
+          "Unlock a Building slot",
+          "Receive a 1-star Gold Mine building"
+        ],
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn",
+              "CampaignBtn"
+            ],
+            "guide": [
+              {
+                "description": "The Campaign mode offers a challenging experience with multiple stages of varying difficulties. The more stages you conquer at higher difficulty levels, the greater the rewards you will receive.",
+                "images": [
+                  "1-2-a.png",
+                  "1-2-b.png",
+                  "1-2-c.png"
+                ]
+              }
+            ],
+            "guide_name": "Win stage 1-3 in Campaign mode",
+            "name": "Win stage 1-3 in Campaign mode"
+          }
+        ],
+        "title": "Unearth the Forgotten Riches"
+      },
+      "vi": {
+        "rewards": [
+          "Mở khóa 01 ô Công trình",
+          "Nhận 01 công trình Mỏ Vàng 1 sao"
+        ],
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn",
+              "CampaignBtn"
+            ],
+            "guide": [
+              {
+                "description": "Chinh Phạt là một chế độ chơi đầy thử thách, gồm nhiều ải với những độ khó khác nhau. Bạn vượt qua được càng nhiều ải, ở những độ khó càng cao, phần thưởng bạn nhận được sẽ càng lớn.",
+                "images": [
+                  "1-2-a.png",
+                  "1-2-b.png",
+                  "1-2-c.png"
+                ]
+              }
+            ],
+            "guide_name": "Thắng ải 1-3 tại chế độ Chinh phạt",
+            "name": "Thắng ải 1-3 tại chế độ Chinh Phạt"
+          }
+        ],
+        "title": "Khai quật kho báu bị mất"
+      }
+    },
+    {
+      "id": "NV5",
+      "en": {
+        "rewards": [
+          "Unlock a Building slot", 
+          "Unlock the Base feature"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "0|0"
+            ], 
+            "guide": [
+              {
+                "description": "Gold is the key resource in Rune Seeker, used for most activities. You can earn Gold from quest rewards, winning battles, or passively through the Gold Mine.", 
+                "images": [
+                  "4-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Place the Gold Mine from your Building Inventory outside the base to start mining. Higher Gold Mine rarity yields more Gold.", 
+                "images": [
+                  "4-1-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "How to Place the Gold Mine building in the Base", 
+            "name": "Place a Gold Mine in the Base"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [
+              "AssignHeroBtn", 
+              "UnitSlot0"
+            ], 
+            "guide": [
+              {
+                "description": "Buildings can produce and exploit more resources with a Hero's help. Simply place a Hero into the building.", 
+                "images": [
+                  "4-2-a.png"
+                ]
+              }, 
+              {
+                "description": "Each building can hold up to 5 Heroes. The more Heroes that match the building's element, the greater the productivity increase", 
+                "images": [
+                  "4-2-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "Guide to Assigning a Hero to manage a Building", 
+            "name": "Appoint a Hero to the Gold Mine building"
+          }
+        ], 
+        "title": "Bring back the Golden Era"
+      }, 
+      "vi": {
+        "rewards": [
+          "Mở khóa 01 ô Công trình", 
+          "Mở khóa tính năng Xưởng"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "0|0"
+            ], 
+            "guide": [
+              {
+                "description": "Vàng là tài nguyên quan trọng ở thế giới Rune Seeker, được sử dụng cho hầu hết các hoạt động. Bạn có thể nhận Vàng từ phần thưởng nhiệm vụ, thắng trận hoặc Mỏ Vàng.", 
+                "images": [
+                  "4-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Hãy lấy Mỏ Vàng từ Kho Công trình của bạn và đặt nó vào Căn cứ để bắt đầu sản xuất. Mỏ Vàng độ hiếm càng cao thì khai thác càng nhiều Vàng.", 
+                "images": [
+                  "4-1-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn đặt công trình Mỏ Vàng vào Căn cứ", 
+            "name": "Đặt Công trình Mỏ Vàng vào Căn cứ"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [
+              "AssignHeroBtn", 
+              "UnitSlot0"
+            ], 
+            "guide": [
+              {
+                "description": "Công trình sẽ sản xuất nhiều tài nguyên hơn với sự trợ giúp của Tướng. Hãy bổ nhiệm một Tướng để quản lý Công trình.", 
+                "images": [
+                  "4-2-a.png"
+                ]
+              }, 
+              {
+                "description": "Bạn có thể bổ nhiệm tối đa 5 vị Tướng cho mỗi Công trình. Càng nhiều Tướng có cùng Nguyên tố với Công trình, càng nhiều tài nguyên được sản xuất.", 
+                "images": [
+                  "4-2-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn bổ nhiệm Tướng quản lý công trình", 
+            "name": "Bổ nhiệm 01 Tướng vào Công trình Mỏ Vàng"
+          }
+        ], 
+        "title": "Thời Hoàng kim trở lại"
+      }
+    }, 
+    {
+      "id": "NV6",
+      "en": {
+        "rewards": [
+          "Receive 10 Smithing Irons", 
+          "Receive a 1-star Lumber Mill"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "BuildingBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Buildings are responsible for exploiting and producing all types of resources and items needed in the world of Rune Seeker.", 
+                "images": [
+                  "5-1-a.png"
+                ]
+              }, 
+              {
+                "description": "You can construct new Buildings at the Base interface.", 
+                "images": [
+                  "5-1-b.png"
+                ]
+              }, 
+              {
+                "description": "The main resource for constructing buildings is wood. Please note this ;). If you have duplicate Buildings, combine them to create a higher-rarity Building. The higher the rarity of the Building, the greater its productivity.", 
+                "images": [
+                  "5-1-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Guide to Constructing a New Building", 
+            "name": "Construct a new Building"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [
+              "GearBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Each Hero is equipped with a set of gear including a Weapon, Armor, Ring, and Talisman, which are fixed and cannot be disassembled or replaced.", 
+                "images": [
+                  "5-2-a.png"
+                ]
+              }, 
+              {
+                "description": "Upgrading equipment increases your Hero's stats and unlocks bonus stats with unique effects.", 
+                "images": [
+                  "5-2-b.png"
+                ]
+              }, 
+              {
+                "description": "This process requires resources such as Gold or Smithing Iron. You can craft more Smithing Irons at the Iron Manufacturer building.", 
+                "images": [
+                  "5-2-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Guide to Upgrading Hero Equipment", 
+            "name": "Upgrade your Hero's equipment once"
+          }
+        ], 
+        "title": "Build your Base"
+      }, 
+      "vi": {
+        "rewards": [
+          "Nhận 10 Thỏi Sắt", 
+          "Nhận 01 công trình Trại Gỗ"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "BuildingBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Các Công trình đảm nhiệm vai trò khai thác và sản xuất toàn bộ các loại tài nguyên và vật phẩm cần thiết ở thế giới Rune Seeker.", 
+                "images": [
+                  "5-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Bạn có thể xây Công trình mới tại giao diện Công trường.", 
+                "images": [
+                  "5-1-b.png"
+                ]
+              }, 
+              {
+                "description": "Tài nguyên chính để xây Công trình là Gỗ, hãy lưu ý điều này ;). Nếu bạn có nhiều Công trình trùng lặp, hãy ghép chúng lại để tạo ra Công trình có độ hiếm cao hơn. Độ  của Công trình càng cao, năng suất càng cao.", 
+                "images": [
+                  "5-1-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn xây Công trình mới", 
+            "name": "Xây dựng 01 Công trình mới"
+          }, 
+          {
+            "gameFeaturesNeedNotify": [
+              "GearBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Mỗi Tướng sở hữu một bộ trang bị cố định gồm Vũ khí, Áo giáp, Nhẫn và Bùa, chúng không thể tháo rời hoặc thay thế.", 
+                "images": [
+                  "5-2-a.png"
+                ]
+              }, 
+              {
+                "description": "Nâng cấp trang bị giúp tăng chỉ số của Tướng và mở khóa các chỉ số thưởng với những hiệu ứng độc đáo.", 
+                "images": [
+                  "5-2-b.png"
+                ]
+              }, 
+              {
+                "description": "Việc nâng cấp cần những tài nguyên như Vàng hoặc Thỏi Sắt. Bạn có thể chế tạo thêm Thỏi Sắt tại công trình Lò Luyện Kim.", 
+                "images": [
+                  "5-2-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Hướng dẫn nâng cấp Trang bị của Tướng", 
+            "name": "Nâng cấp trang bị Tướng 01 lần"
+          }
+        ], 
+        "title": "Đặt Nền móng"
+      }
+    }, 
+    {
+      "id": "NV7",
+      "en": {
+        "rewards": [
+          "Receive a Newbie Chest", 
+          "Unlock Quest Board", 
+          "Unlock Tower mode"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "The Campaign mode offers a challenging experience with multiple stages of varying difficulties. The more stages you conquer at higher difficulty levels, the greater the rewards you will receive.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "name": "Win stage 1-6 in Campaign mode"
+          }
+        ], 
+        "title": "First Foe Falls"
+      }, 
+      "vi": {
+        "rewards": [
+          "Nhận Rương Tân thủ", 
+          "Mở khóa Bảng nhiệm vụ", 
+          "Mở khóa chế độ Vượt Tháp"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Chinh Phạt là một chế độ chơi đầy thử thách, gồm nhiều ải với những độ khó khác nhau. Bạn vượt qua được càng nhiều ải, ở những độ khó càng cao, phần thưởng bạn nhận được sẽ càng lớn.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "name": "Thắng ải 1-6 tại chế độ Chinh phạt"
+          }
+        ], 
+        "title": "Chiến tích đầu tiên"
+      }
+    }, 
+    {
+      "id": "NV8",
+      "en": {
+        "rewards": [
+          "Unlock Arena mode"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "TowerModeBtn"
+            ], 
+            "guide": [
+              {
+                "description": "The Tower is a different PvP game mode. In Tower matches, the squad of opponents you challenge will be controlled by our AI. The higher your rank in the Tower leaderboard, the more rewards you receive.", 
+                "images": [
+                  "7-1-a.png", 
+                  "7-1-b.png", 
+                  "7-1-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Tower Mode Introduction", 
+            "name": "Win 01 match in Tower mode"
+          }
+        ], 
+        "title": "Conquer The Tower"
+      }, 
+      "vi": {
+        "rewards": [
+          "Mở khóa chế độ Đấu Trường"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "TowerModeBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Vượt Tháp là một chế độ chơi PvP khác biệt. Ở các trận đấu của Vượt Tháp, đội hình của các đối thủ mà bạn khiêu chiến sẽ được điều khiển bởi AI của chúng tôi. Thứ hạng của bạn trong bảng xếp hạng Vượt Tháp càng cao, phần thưởng nhận được càng nhiều.", 
+                "images": [
+                  "7-1-a.png", 
+                  "7-1-b.png", 
+                  "7-1-c.png"
+                ]
+              }
+            ], 
+            "guide_name": "Giới thiệu chế độ Leo Tháp", 
+            "name": "Thắng 01 trận đấu tại chế độ Leo Tháp"
+          }
+        ], 
+        "title": "Leo Tháp"
+      }
+    }, 
+    {
+      "id": "NV9",
+      "en": {
+        "rewards": [
+          "Unlock Wave Defense mode", 
+          "Unlock Expedition mode"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "The Campaign mode offers a challenging experience with multiple stages of varying difficulties. The more stages you conquer at higher difficulty levels, the greater the rewards you will receive.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "name": "Win stage 1-10 in Campaign mode"
+          }
+        ], 
+        "title": "Becoming The Chosen One"
+      }, 
+      "vi": {
+        "rewards": [
+          "Mở khóa chế độ Trấn Ải", 
+          "Mở khóa chế độ Thám Hiểm"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Chinh Phạt là một chế độ chơi đầy thử thách, gồm nhiều ải với những độ khó khác nhau. Bạn vượt qua được càng nhiều ải, ở những độ khó càng cao, phần thưởng bạn nhận được sẽ càng lớn.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "name": "Thắng ải 1-10 tại chế độ Chinh phạt"
+          }
+        ], 
+        "title": "Trở thành Người Được Chọn"
+      }
+    }, 
+    {
+      "id": "NV10",
+      "en": {
+        "rewards": [
+          "Unlock Prediction feature"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "The Campaign mode offers a challenging experience with multiple stages of varying difficulties. The more stages you conquer at higher difficulty levels, the greater the rewards you will receive.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "name": "Win stage 2-13 in Campaign mode"
+          }
+        ], 
+        "title": "Master Your Destiny"
+      }, 
+      "vi": {
+        "rewards": [
+          "Mở khóa tính năng Dự Đoán"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "GameModeBtn", 
+              "CampaignBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Chinh Phạt là một chế độ chơi đầy thử thách, gồm nhiều ải với những độ khó khác nhau. Bạn vượt qua được càng nhiều ải, ở những độ khó càng cao, phần thưởng bạn nhận được sẽ càng lớn.", 
+                "images": [
+                  "1-2-a.png", 
+                  "1-2-b.png", 
+                  "1-2-c.png"
+                ]
+              }
+            ], 
+            "name": "Thắng ải 2-13 tại chế độ Chinh phạt"
+          }
+        ], 
+        "title": "Làm chủ vận mệnh"
+      }
+    }, 
+    {
+      "id": "NV11",
+      "en": {
+        "rewards": [
+          "Receive 5 Blacksmith Hammers",
+          "Receive 1-star Overgeared Blacksmith"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "PredictionBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Every day, the system randomly matches pairs. AI uses the Rune and Hero sets of selected players to fight. You can replay the match afterward.", 
+                "images": [
+                  "10-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Please participate in the predictions and don't miss any match. This bounty is a valuable resource that other players gain. Analyze the matches and make your own assessment.", 
+                "images": [
+                  "10-1-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "Match Prediction Feature Introduction", 
+            "name": "Correct prediction for the first time"
+          }
+        ], 
+        "title": "The Prophet"
+      }, 
+      "vi": {
+        "rewards": [
+          "Nhận 5 Búa Thợ Rèn",
+          "Nhận Lò Rèn 1 sao"
+        ], 
+        "tasks": [
+          {
+            "gameFeaturesNeedNotify": [
+              "PredictionBtn"
+            ], 
+            "guide": [
+              {
+                "description": "Mỗi ngày, hệ thống sẽ ghép các cặp đấu ngẫu nhiên. AI sẽ sử dụng bộ Rune và Hero của người chơi được chọn để đấu mô phỏng. Bạn có thể xem lại trận đấu sau khi nó kết thúc.", 
+                "images": [
+                  "10-1-a.png"
+                ]
+              }, 
+              {
+                "description": "Hãy tham gia dự đoán và đừng bỏ lỡ bất kỳ trận đấu nào. Tiền thưởng nguồn tài nguyên quý giá những người chơi khác vẫn tận dụng. Phân tích các cặp đấu và đưa ra đánh giá của bạn.", 
+                "images": [
+                  "10-1-b.png"
+                ]
+              }
+            ], 
+            "guide_name": "Giới thiệu tính năng dự đoán trận đấu", 
+            "name": "Lần đầu tiên Dự đoán chính xác"
+          }
+        ], 
+        "title": "Nhà Tiên tri"
+      }
+    }
+  ]
+}
