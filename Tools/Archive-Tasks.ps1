@@ -1,10 +1,11 @@
 ﻿#requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess)]
 param(
-    [ValidateRange(1,1000)][int]$Threshold = 5,
-    [string]$Board = (Join-Path $PSScriptRoot '../TASKS.md')
+    [ValidateRange(1,1000)][int]$Threshold = 3,
+    [string]$Board = ''
 )
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($Board)) { $Board = Join-Path $PSScriptRoot '../TASKS.md' }
 $path = (Resolve-Path -LiteralPath $Board).ProviderPath
 $root = Split-Path -Parent $path
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
