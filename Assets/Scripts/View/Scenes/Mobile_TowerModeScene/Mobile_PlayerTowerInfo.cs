@@ -97,16 +97,16 @@ namespace Mobile.UI
             }
             private void Render()
             {
-                if (GameConfig.IsMe(_playerInfo.id))
+                if (_playerInfo == null) return;
+                if (_name != null && GameConfig.IsMe(_playerInfo.id))
                 {
                     this._name.color = Color.white;
                 }
 
                 ValidateFlagUI(_playerInfo.rank);
-                this._name.text = _playerInfo.name;
-                this._rank.text = _playerInfo.rank.ToString();
+                if (_name != null) this._name.text = _playerInfo.name;
+                if (_rank != null) this._rank.text = _playerInfo.rank.ToString();
                 RefreshSelectedUnits();
-              
             }
             public void Select()
             {
@@ -119,15 +119,24 @@ namespace Mobile.UI
             
             private void RefreshSelectedUnits()
             {
-                if (_playerInfo.unitIds == null) return;
-                for (var index = 0; index < _playerInfo.unitIds.Count; index++)
+                if (_playerInfo == null || _unitAvatars == null) return;
+                var count = Game.TowerMode.TowerController.GetAvatarUnitCount(_playerInfo);
+                for (var index = 0; index < count; index++)
                 {
                     var avatar = _unitAvatars.ElementAtOrDefault(index);
                     if (avatar == null) continue;
-                    avatar.unitId = _playerInfo.unitIds.ElementAt(index);
+                    var catalogId = Game.TowerMode.TowerController.ResolveCatalogUnitId(_playerInfo, index);
+                    if (!string.IsNullOrEmpty(catalogId))
+                    {
+                        avatar.unitId = catalogId;
+                    }
+                    else
+                    {
+                        avatar.Reset();
+                    }
                 }
 
-                for (var index = _playerInfo.unitIds.Count; index < GameConfig.MAX_UNIT_SELECTION; index++)
+                for (var index = count; index < GameConfig.MAX_UNIT_SELECTION; index++)
                 {
                     var avatar = _unitAvatars.ElementAtOrDefault(index);
                     if (avatar == null) continue;
@@ -137,29 +146,25 @@ namespace Mobile.UI
 
             private void ValidateFlagUI(int rank)
             {
-                try
+                int index = rank switch
                 {
-                    int index = rank switch
-                    {
-                        1 => 0,
-                        2 => 1,
-                        >= 3 and <= 5 => 2,
-                        >= 6 and <= 10 => 3,
-                        >= 11 and <= 20 => 4,
-                        >= 21 and <= 50 => 5,
-                        >= 51 => 6,
-                        _ => 6, // Default case
-                    };
+                    1 => 0,
+                    2 => 1,
+                    >= 3 and <= 5 => 2,
+                    >= 6 and <= 10 => 3,
+                    >= 11 and <= 20 => 4,
+                    >= 21 and <= 50 => 5,
+                    >= 51 => 6,
+                    _ => 6, // Default case
+                };
 
-                    // Gán sprite tương ứng cho cả long flag và short flag
-                    _flagLongTemplate.sprite = _longFlag[index];
-                    _flagShortTemplate.sprite = _shortFlag[index];
-                }
-                catch (Exception e)
+                if (_flagLongTemplate != null && _longFlag != null && _longFlag.Count > 0)
                 {
-                    _flagLongTemplate.sprite = _longFlag[6];
-                    _flagShortTemplate.sprite = _shortFlag[6];
-                    UnityEngine.Debug.LogException(e);
+                    _flagLongTemplate.sprite = _longFlag[Math.Clamp(index, 0, _longFlag.Count - 1)];
+                }
+                if (_flagShortTemplate != null && _shortFlag != null && _shortFlag.Count > 0)
+                {
+                    _flagShortTemplate.sprite = _shortFlag[Math.Clamp(index, 0, _shortFlag.Count - 1)];
                 }
             }
     }

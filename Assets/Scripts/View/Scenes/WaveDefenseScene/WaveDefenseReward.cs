@@ -53,23 +53,29 @@ public class WaveDefenseReward : MonoBehaviour
         {
             await GameStorage.ReloadQuestCategory(QuestCategory);
         }
-        
-       
-        if(_isInit) Loader.SetActive(true);
 
-        Quests = Common.gameConfig.GameStorage.QuestDictionary[QuestCategory]?.Achievements?.ToList();
+        if (_isInit && Loader != null) Loader.SetActive(true);
 
-        if (Quests != null)
+        var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+        if (questDict != null && questDict.TryGetValue(QuestCategory, out var questGroup) && questGroup?.Achievements != null)
+        {
+            Quests = questGroup.Achievements.ToList();
+        }
+        else
+        {
+            Quests = new List<RpcAchievement>();
+        }
+
+        if (waveDefenseRewardTierList != null)
         {
             waveDefenseRewardTierList.Quests = Quests;
         }
 
         SetCountDownTimer();
-        
-        if(_isInit) Loader.SetActive(false);
+
+        if (_isInit && Loader != null) Loader.SetActive(false);
         _isInit = false;
         SetBattlePassTabStatus();
-
     }
 
     // public async Task<List<RpcAchievement>> GetQuests(bool refresh = false)
@@ -101,6 +107,7 @@ public class WaveDefenseReward : MonoBehaviour
 
     public int GetCurrentRewardIndex()
     {
+        if (Quests == null || Quests.Count == 0) return 0;
         var currentIndex = 0;
         foreach (var quest in Quests)
         {
@@ -136,27 +143,29 @@ public class WaveDefenseReward : MonoBehaviour
 
     private void SetDisplayRewardVisibility(bool isActive)
     {
-        displayResourceImage.gameObject.SetActive(isActive);
-        displayTitle.gameObject.SetActive(isActive);
-        displayDesc.gameObject.SetActive(isActive);
+        if (displayResourceImage != null) displayResourceImage.gameObject.SetActive(isActive);
+        if (displayTitle != null) displayTitle.gameObject.SetActive(isActive);
+        if (displayDesc != null) displayDesc.gameObject.SetActive(isActive);
     }
 
     private void SetCountDownTimer()
     {
-        var timeKey = Quests.First().TimeKey;
-        var endDate = new DateTime();
+        if (countdownTimer == null || Quests == null || Quests.Count == 0) return;
+        var timeKey = Quests.First()?.TimeKey ?? string.Empty;
+        var endDate = DateTime.Today.AddDays(1);
         
         if (timeKey.Contains("daily"))
         {
             endDate = DateTime.Today.AddDays(1);
-        } else if (timeKey.Contains("weekly"))
+        }
+        else if (timeKey.Contains("weekly"))
         {
             endDate = Common.GetLastDayOfWeek(Common.gameConfig.ServerTime);
         }
 
         countdownTimer.T_OnTimeOut += () =>
         {
-            Reload(true);
+            _ = Reload(true);
         };
             
         countdownTimer.Countdown(endDate.AddTicks(+1));
@@ -178,22 +187,26 @@ public class WaveDefenseReward : MonoBehaviour
 
     public void SetBattlePassTabStatus()
     {
-     
-        var questList = Common.gameConfig.GameStorage.QuestDictionary["wave_defense"].Achievements.ToList();
-        print( "QUEST LIST: "+questList.Count);
-        
+        var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+        var hasTabIcon = TabController != null && TabController.TabItemControllers != null && TabController.TabItemControllers.Count > 1;
+        if (questDict == null || !questDict.TryGetValue(QuestCategory, out var questGroup) || questGroup?.Achievements == null)
+        {
+            if (hasTabIcon) TabController.TabItemControllers[1].SetActiveIconQuest(false);
+            return;
+        }
+
+        var questList = questGroup.Achievements.ToList();
+        print("QUEST LIST: " + questList.Count);
+        var hasNotify = false;
         foreach (var quest in questList)
         {
-            var hasNotify = CheckQuestNotifyStatus(quest);
-            if (hasNotify == true)
+            if (CheckQuestNotifyStatus(quest))
             {
-                TabController.TabItemControllers[1].SetActiveIconQuest(hasNotify);
+                hasNotify = true;
                 break;
             }
-               
-            TabController.TabItemControllers[1].SetActiveIconQuest(false);
         }
-        
+        if (hasTabIcon) TabController.TabItemControllers[1].SetActiveIconQuest(hasNotify);
     }
     private bool CheckQuestNotifyStatus(RpcAchievement quest)
     {

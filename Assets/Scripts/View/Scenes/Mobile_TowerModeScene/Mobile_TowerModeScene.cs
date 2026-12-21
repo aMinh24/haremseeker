@@ -66,12 +66,17 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         private async void Start()
         {
-            // ListLoader.SetActive(true);
-            Loader.SetActive(true);
+            if (Loader != null) Loader.SetActive(true);
+            if (Common.gameConfig?.Tower == null)
+            {
+                if (Loader != null) Loader.SetActive(false);
+                return;
+            }
 
             if (Common.gameConfig.Tower.PlayerData == null && !(await Common.gameConfig.Tower.GetPlayerData()))
             {
-                ModalController.Instance.ShowAlert(
+                if (Loader != null) Loader.SetActive(false);
+                ModalController.Instance?.ShowAlert(
                     LanguageKeys.DialogUnknownErrorTitle.Text(),
                     LanguageKeys.DialogUnknownErrorMsg.Text(),
                     onOk: () => { UnityThread.executeInUpdate(Exit); },
@@ -86,15 +91,19 @@ namespace DreamFuel.View.Mobile_TowerModeScene
             await GameStorage.ReloadResourceByCategory(ResourceCategories.Quest);
 
             StartCoroutine(CheckReward(0));
-            _unitSelector.Render(_selectedUnitConfigs);
-            _unitSelector.OnSelectedUnitChanged = HandleOnUnitSelected;
-            _unitSelector.CanSelect = !HasEnoughUnitSelected;
-            //RenderMyData();
-         
-            Loader.SetActive(false);
+            if (_unitSelector != null)
+            {
+                _unitSelector.Render(_selectedUnitConfigs);
+                _unitSelector.OnSelectedUnitChanged = HandleOnUnitSelected;
+                _unitSelector.CanSelect = !HasEnoughUnitSelected;
+            }
+
+            if (Loader != null) Loader.SetActive(false);
             OpenTutorialModal();
-            StartCoroutine(Common.CoutdownTimeRemainToward(_timeRemain, "", () => StartCoroutine(CheckReward(5.0f))));
-         
+            if (_timeRemain != null)
+            {
+                StartCoroutine(Common.CoutdownTimeRemainToward(_timeRemain, "", () => StartCoroutine(CheckReward(5.0f))));
+            }
         }
 
         private void OnDestroy()
@@ -104,30 +113,36 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         private IEnumerator CheckReward(float timeDelay)
         {
-            Loader.SetActive(true);
+            if (Loader != null) Loader.SetActive(true);
             yield return new WaitForSeconds(timeDelay);
 
-            var _QuestDict = Common.gameConfig.GameStorage.QuestDictionary;
-
-            var listAchieTowerReward = _QuestDict[QuestCategories.tower_reward.ToString().ToLower()].Achievements.ToList();
-            for (int i = 0; i < listAchieTowerReward.Count; i++)
+            var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+            var towerRewardKey = QuestCategories.tower_reward.ToString().ToLower();
+            if (questDict != null && questDict.TryGetValue(towerRewardKey, out var questGroup) && questGroup?.Achievements != null)
             {
-                if (QuestManager.CheckCanClaim(listAchieTowerReward[i]) && !QuestManager.CheckIsClaimed(listAchieTowerReward[i]))
+                var listAchieTowerReward = questGroup.Achievements.ToList();
+                for (int i = 0; i < listAchieTowerReward.Count; i++)
                 {
-                    ModalController.Instance.OpenModal(_rankRewardModal, modal =>
+                    if (QuestManager.CheckCanClaim(listAchieTowerReward[i]) && !QuestManager.CheckIsClaimed(listAchieTowerReward[i]))
                     {
-                        Debug.Log("CAN CLAIM REWARD TOWER :" + i);
-                        modal.GetComponent<RankingRewardController>().SetData(listAchieTowerReward[i], i);
-                    }, showPopupAnimation: false);
-                    break;
+                        if (_rankRewardModal != null && ModalController.Instance != null)
+                        {
+                            ModalController.Instance.OpenModal(_rankRewardModal, modal =>
+                            {
+                                Debug.Log("CAN CLAIM REWARD TOWER :" + i);
+                                modal.GetComponent<RankingRewardController>()?.SetData(listAchieTowerReward[i], i);
+                            }, showPopupAnimation: false);
+                        }
+                        break;
+                    }
                 }
             }
-          Loader.SetActive(false);
+            if (Loader != null) Loader.SetActive(false);
         }
 
         private void Update()
         {
-            _btnStart.interactable = HasEnoughUnitSelected && HasPlayerSelected;
+            if (_btnStart != null) _btnStart.interactable = HasEnoughUnitSelected && HasPlayerSelected;
         }
 
         private void HandleOnSelectTile()
@@ -223,7 +238,7 @@ namespace DreamFuel.View.Mobile_TowerModeScene
                     GoToBattle(_selectedPlayer);
                     ModalController.Instance.CloseModal();
                 });*/
-            Tracker.Instance.TrackActionEvent(EventName.pvpTowerChallengePlayer.ToString(), new Dictionary<string, object>()
+            Tracker.Instance?.TrackActionEvent(EventName.pvpTowerChallengePlayer.ToString(), new Dictionary<string, object>()
             {
                 {
                     "opponentPower",_selectedPlayer.power
@@ -232,10 +247,10 @@ namespace DreamFuel.View.Mobile_TowerModeScene
                     "opponentRank",_selectedPlayer.rank
                 },
                 {
-                    "opponentUnitIds",string.Join(",",_selectedPlayer.unitIds)
+                    "opponentUnitIds",string.Join(",",_selectedPlayer.unitIds ?? new List<string>())
                 },
                 {
-                    "opponentUnitResourceIds",string.Join(",",_selectedPlayer.unitResourceIds)
+                    "opponentUnitResourceIds",string.Join(",",_selectedPlayer.unitResourceIds ?? new List<string>())
                 }
             });
             GoToBattle(_selectedPlayer);
@@ -244,34 +259,41 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         private async void GoToBattle(PlayerTowerModeData opponent)
         {
-            Loader.SetActive(true);
+            if (opponent == null) return;
+            if (Loader != null) Loader.SetActive(true);
 
-            var opponentData =
-                await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+            RpcResponseOpponentData opponentData = null;
+            if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+            {
+                opponentData = await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+            }
             if (opponentData == null)
             {
+                if (Loader != null) Loader.SetActive(false);
                 ModalController.Instance?.ShowAlert("Error", "Invalid player data!");
                 return;
             }
             var enemyUnits = new List<UnitConfig>();
             var enemyStats = new PublicStorage() { unitLiveStats = new List<UnitLiveStat>() };
+            var oppUnitCount = Game.TowerMode.TowerController.GetAvatarUnitCount(opponent);
+            var gearLevels = opponentData.GearLevels != null ? opponentData.GearLevels.ToList() : new List<RpcGearLevel>();
+            var oppUnitsList = opponentData.Units != null ? opponentData.Units.ToList() : new List<RpcResource>();
 
-            foreach (var unitId in opponent.unitIds)
+            for (var index = 0; index < oppUnitCount; index++)
             {
-                //generate unit config for enemy unit
-                var index = opponent.unitIds.IndexOf(unitId);
-                var userResourceId = opponent.unitResourceIds[index];
-                var item = Common.gameConfig.Units.First(x => x.unitInfo.id == unitId);
+                var unitId = Game.TowerMode.TowerController.ResolveCatalogUnitId(opponent, index);
+                var userResourceId = Game.TowerMode.TowerController.ResolveUnitInstanceId(opponent, index, unitId);
+                var item = Common.gameConfig.Units.FirstOrDefault(x => x?.unitInfo?.id == unitId);
+                if (item == null) continue;
                 enemyUnits.Add(new UnitConfig(new RpcResource()
                 {
                     Id = userResourceId,
                     ResourceId = unitId
                 }, item.unitInfo));
 
-
                 //gen unit live stat
-                var liveStat = item.unitInfo.liveStat3(userResourceId, opponentData.GearLevels.ToList());
-                var unitResource = opponentData.Units.FirstOrDefault(x => x.Id == userResourceId);
+                var liveStat = item.unitInfo.liveStat3(userResourceId, gearLevels);
+                var unitResource = oppUnitsList.FirstOrDefault(x => x.Id == userResourceId);
                 var unitLiveStat = new UnitLiveStat()
                 {
                     hp = liveStat["hp"],
@@ -285,9 +307,12 @@ namespace DreamFuel.View.Mobile_TowerModeScene
                 enemyStats.unitLiveStats.Add(unitLiveStat);
             }
 
-
             //get list card of unit
-            var enemyCardList = opponentData.Cards.Select(x => x.ResourceId).ToList();
+            var enemyCardList = opponentData.Cards != null
+                ? opponentData.Cards.Select(x => x.ResourceId).ToList()
+                : new List<string>();
+
+            if (Loader != null) Loader.SetActive(false);
 
             Common.LoadScene(GameScenes.Game01, new RSLoadSceneData
             {
@@ -310,7 +335,7 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         public void Exit()
         {
-            _throttle.Run(() => { ModalController.Instance.CloseModal(); });
+            _throttle.Run(() => { ModalController.Instance?.CloseModal(); });
         }
           public  void HandleOnSelectedUnitChanged(string unitID){
              var index = _selectedUnitConfigs.FindIndex(u => u.unitInfo.id == unitID);
@@ -382,28 +407,42 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         private void RenderMyData()
         {
-            _myPlayerDataTile.IsMyTile = true;
-           
-            int myRanking = Common.gameConfig.Tower.PlayerData.rank;
-            _myPlayerDataTile.PlayerInfo = Common.gameConfig.Tower.PlayerData;
-            _selectedUnitConfigs = Common.gameConfig.Tower.PlayerData.unitResourceIds
-                .Select(rId => Common.gameConfig.AccountUnits
-                    .FirstOrDefault(u => u.resource.Id == rId))
-                .Where(u => u != null)
-                .ToList();
-            if (myRanking != 1)
+            var playerData = Common.gameConfig?.Tower?.PlayerData;
+            if (playerData == null) return;
+            if (_myPlayerDataTile != null)
+            {
+                _myPlayerDataTile.IsMyTile = true;
+                _myPlayerDataTile.PlayerInfo = playerData;
+            }
+
+            int myRanking = playerData.rank;
+            var accountUnits = Common.gameConfig.AccountUnits ?? new List<UnitConfig>();
+            _selectedUnitConfigs = new List<UnitConfig>();
+            var myUnitCount = Game.TowerMode.TowerController.GetAvatarUnitCount(playerData);
+            for (var i = 0; i < myUnitCount; i++)
+            {
+                var catalogId = Game.TowerMode.TowerController.ResolveCatalogUnitId(playerData, i);
+                var instId = Game.TowerMode.TowerController.ResolveUnitInstanceId(playerData, i, catalogId);
+                var match = accountUnits.FirstOrDefault(u => u?.resource?.Id == instId)
+                            ?? accountUnits.FirstOrDefault(u => u?.unitInfo?.id == catalogId);
+                if (match != null && !_selectedUnitConfigs.Contains(match))
+                {
+                    _selectedUnitConfigs.Add(match);
+                }
+            }
+            if (rankMyPlayer != null && myRanking > 0)
             {
                 rankMyPlayer.text = "#" + myRanking.ToString();
             }
 
-            nameMyPlayer.text = _myPlayerDataTile.PlayerInfo.name;
+            if (nameMyPlayer != null) nameMyPlayer.text = playerData.name;
             ValidateFlagUI(myRanking);
-            _unitSelector.SelectUnits(_selectedUnitConfigs);
+            _unitSelector?.SelectUnits(_selectedUnitConfigs);
             RefreshSelectedUnits();
-        
         }
         private void ValidateFlagUI(int rank)
         {
+            if (imgRightPanel == null || FlatRights == null || FlatRights.Count == 0) return;
             try
             {
                 int index = rank switch
@@ -417,9 +456,9 @@ namespace DreamFuel.View.Mobile_TowerModeScene
                     >= 51 => 6,
                     _ => 6, // Default case
                 };
+                index = Math.Clamp(index, 0, FlatRights.Count - 1);
                 imgRightPanel.gameObject.SetActive(true);
                 imgRightPanel.sprite = FlatRights[index];
-
             }
             catch (Exception e)
             {
@@ -450,9 +489,8 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         public void OpenModalTowerRewardList()
         {
+            if (_towerRewardListgModal == null || ModalController.Instance == null) return;
             ModalController.Instance.OpenModal(_towerRewardListgModal, showPopupAnimation: false);
-
-
         }
 
             #region Init load prefab from addressable
@@ -466,6 +504,7 @@ namespace DreamFuel.View.Mobile_TowerModeScene
     // Hàm tải từng modal và lưu vào biến
     private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
     {
+        if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
         modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
         {
             if (handle.Status == AsyncOperationStatus.Succeeded)
@@ -488,13 +527,12 @@ namespace DreamFuel.View.Mobile_TowerModeScene
     {
         ReleaseModal(TowerRewardListModalReference);
         ReleaseModal(RankRewardModalReference);
-      
     }
 
     // Hàm giải phóng từng modal
     private void ReleaseModal(AssetReference modalReference)
     {
-        if (modalReference != null)
+        if (modalReference != null && modalReference.IsValid())
         {
             modalReference.ReleaseAsset();       // Giải phóng tài nguyên
             Debug.Log($"{modalReference.RuntimeKey} released successfully.");

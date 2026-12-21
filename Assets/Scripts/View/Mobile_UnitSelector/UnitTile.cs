@@ -34,15 +34,17 @@ namespace Mobile.UI
             {
                 _isSelected = value;
                // _selectedOverlay.SetActive(_isSelected);
-                 _background.sprite = _isSelected ? _selectedBackground : _notselectBackground;
+                if (_background != null)
+                    _background.sprite = _isSelected ? _selectedBackground : _notselectBackground;
             }
         }
         public void ShowBlack(bool isShow)
         {
-            _black.SetActive(isShow);
-            if(!isShow && IsSelected)
+            if (_black != null) _black.SetActive(isShow);
+            if (_background == null) return;
+            if (!isShow && IsSelected)
             {
-            _background.sprite = _selectedBackground;
+                _background.sprite = _selectedBackground;
             }
             else
             {
@@ -60,10 +62,14 @@ namespace Mobile.UI
             }
 
             if (Data == null) return;
-            _eqlStat.text = Data.cardLoaded.ToString();
-            _refreshStat.RefreshContentFitters();
-            StartCoroutine(Common.RenderUnitAvatar(Data.unitInfo.id, _avatar));
-            _elementalSpriteRenderer.RenderElemental(_elemental, Data.unitInfo.element); 
+            if (_eqlStat != null) _eqlStat.text = Data.cardLoaded.ToString();
+            if (_refreshStat != null) _refreshStat.RefreshContentFitters();
+            if (Data.unitInfo != null)
+            {
+                if (_avatar != null) StartCoroutine(Common.RenderUnitAvatar(Data.unitInfo.id, _avatar));
+                if (_elementalSpriteRenderer != null && _elemental != null)
+                    _elementalSpriteRenderer.RenderElemental(_elemental, Data.unitInfo.element);
+            }
         }
 
         [Button]

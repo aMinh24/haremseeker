@@ -150,10 +150,14 @@ public class WaveDefenseRewardTierList : MonoBehaviour
 
     public void SetProgress()
     {
-        float current = Math.Max(0,waveDefenseReward.GetCurrentRewardIndex() - 1/2.3f);
+        if (progressBarController == null || Quests == null || Quests.Count == 0)
+        {
+            progressBarController?.SetProgress(0f);
+            return;
+        }
+        float current = Math.Max(0, (waveDefenseReward != null ? waveDefenseReward.GetCurrentRewardIndex() : 0) - 1 / 2.3f);
         float total = Quests.Count;
         
         progressBarController.SetProgress((float)current / total);
-
     }
 }

@@ -16,14 +16,16 @@ namespace Game.WaveDefense
 
         public async Task<bool> SubmitToLeaderboard(int maxWaveReached = 1, int maxTurnReached = 1)
         {
+            var owner = Common.gameConfig?.Owner;
+            if (owner == null) return false;
             return await base.SubmitToLeaderboard(
                 maxWaveReached,
                 maxTurnReached,
                 JsonConvert.SerializeObject(new PlayerWaveDefenseData()
                 {
-                    id = Common.gameConfig.Owner.id,
-                    name = Common.gameConfig.Owner.name,
-                    avatarGame = Common.gameConfig.Owner.avatarGame,
+                    id = owner.id,
+                    name = owner.name,
+                    avatarGame = owner.avatarGame,
                     maxWaveReached = maxWaveReached
                 }));
         }
@@ -32,7 +34,13 @@ namespace Game.WaveDefense
         {
             try
             {
-                await ServerController.Instance.Rpc.UseWaveDefense(Common.gameConfig.Session);
+                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                    return false;
+
+                var consumed = await ServerController.Instance.Rpc.UseWaveDefense(Common.gameConfig.Session);
+                if (!consumed) return false;
+
+                TicketCount = Math.Max(0, TicketCount - 1);
                 await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>()
                     { ResourceCategories.Resource });
 
@@ -41,13 +49,13 @@ namespace Game.WaveDefense
             catch (Exception e)
             {
                 Logger.Exception(e);
-                return false || Application.isEditor;
+                return false;
             }
         }
 
         public void SetTicket(int quantity)
         {
-            TicketCount = quantity;
+            TicketCount = Math.Max(0, quantity);
         }
 
 
@@ -64,14 +72,19 @@ namespace Game.WaveDefense
         public async Task<Dictionary<RewardType, List<string>>> GetRewards(int waveReached)
         {
             waveReached = waveReached > 0 ? waveReached : 0;
-
-            var rs = await ServerController.Instance.Rpc.WaveDefenseReward(
-                Common.gameConfig.Session, waveReached);
-            Logger.NotificationInfo("Wave defend rewarded!", JsonConvert.SerializeObject(rs));
             var rewardByType = new Dictionary<RewardType, List<string>>()
             {
                 { RewardType.Resource, new List<string>() }
             };
+
+            if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                return rewardByType;
+
+            var rs = await ServerController.Instance.Rpc.WaveDefenseReward(
+                Common.gameConfig.Session, waveReached);
+            if (rs == null) return rewardByType;
+
+            Logger.NotificationInfo("Wave defend rewarded!", JsonConvert.SerializeObject(rs));
             foreach (var rewardById in rs)
             {
                 if (rewardByType[RewardType.Resource].Contains(rewardById.Key)) continue;
@@ -93,16 +106,13 @@ namespace Game.WaveDefense
             if (BuffNDebuff != null && !force) return BuffNDebuff;
             try
             {
+                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                    throw new InvalidOperationException("Offline RPC client is not initialized.");
+
                 var conditions = await ServerController.Instance.Rpc.GetWaveDefenseDaily(Common.gameConfig.Session);
-                if (conditions != null)
+                if (conditions?.Item1 != null && conditions?.Item2 != null)
                 {
-                    BuffNDebuff = new List<WaveDefenseCondition>();
-                    BuffNDebuff.Add(new WaveDefenseCondition()
-                    {
-                        id = conditions.Item1.Id,
-                        desc = conditions.Item1.Description
-                    });
-                    var isGoodConditionFirst = conditions.Item1.Type == "GOOD";
+                    var isGoodConditionFirst = string.Equals(conditions.Item1.Type, "GOOD", StringComparison.OrdinalIgnoreCase);
                     if (isGoodConditionFirst)
                     {
                         BuffNDebuff = new List<WaveDefenseCondition>()
@@ -143,9 +153,10 @@ namespace Game.WaveDefense
                 BuffNDebuff = null;
                 if (Application.isEditor)
                 {
-                    BuffNDebuff = new List<WaveDefenseCondition>()  {
-                        new WaveDefenseCondition() { id = "G-01", desc = "Fire allied Units gain +15 ATK" },
-                        new WaveDefenseCondition() { id = "G-06", desc = "Enemies gain +10 Critical" },
+                    BuffNDebuff = new List<WaveDefenseCondition>()
+                    {
+                        new WaveDefenseCondition() { id = "G-01", desc = "Ignis allied Heroes gain 30% ATK." },
+                        new WaveDefenseCondition() { id = "B-01", desc = "Enemies gain 15% ATK." },
                     };
                 }
             }

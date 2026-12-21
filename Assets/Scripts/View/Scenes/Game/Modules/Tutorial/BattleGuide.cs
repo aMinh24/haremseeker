@@ -152,8 +152,18 @@ namespace Game
             {
                 if (_guideData is not null) return _guideData;
                 var jsonFile = Resources.Load($"Jsons/Guide") as TextAsset;
-                var content = jsonFile.text;
-                _guideData = JsonConvert.DeserializeObject<BattleGuideData>(content);
+                if (jsonFile == null || string.IsNullOrEmpty(jsonFile.text))
+                {
+                    _guideData = new BattleGuideData()
+                    {
+                        initCells = new Dictionary<string, string>(),
+                        transcript = new Dictionary<string, BattleGuideTranscriptData>()
+                    };
+                    return _guideData;
+                }
+                _guideData = JsonConvert.DeserializeObject<BattleGuideData>(jsonFile.text) ?? new BattleGuideData();
+                _guideData.initCells ??= new Dictionary<string, string>();
+                _guideData.transcript ??= new Dictionary<string, BattleGuideTranscriptData>();
                 return _guideData;
             }
         }
@@ -184,8 +194,10 @@ namespace Game
 
         public void SetArrowDialogPosition(Vector3 pos, bool removeZ = true)
         {
-            var newPosition = new Vector3(pos.x,pos.y);
-            arrowDialogs.FirstOrDefault().gameObject.transform.position = removeZ ? newPosition : pos;
+            var first = arrowDialogs.FirstOrDefault();
+            if (first == null) return;
+            var newPosition = new Vector3(pos.x, pos.y);
+            first.transform.position = removeZ ? newPosition : pos;
         }
         
 
@@ -222,24 +234,27 @@ namespace Game
 
         private void ResetToDefault()
         {
-            chatPanel.SetActive(false);
-            chatNext.SetActive(false);
+            if (chatPanel != null) chatPanel.SetActive(false);
+            if (chatNext != null) chatNext.SetActive(false);
             ClearArrowDialog();
             ClearButtons();
-            dragArea.SetActive(false);
-            unitEnemy.SetActive(false);
-            unitEnemy.transform.GetChild(0).gameObject.SetActive(false);
-            unitEnemy.transform.GetChild(1).gameObject.SetActive(false);
-            InstructionPanel.SetActive(false);
-            RunePanel.SetActive(false);
-            backCover.SetActive(false);
-            cellSelectedTiles.gameObject.SetActive(false);
+            if (dragArea != null) dragArea.SetActive(false);
+            if (unitEnemy != null)
+            {
+                unitEnemy.SetActive(false);
+                if (unitEnemy.transform.childCount > 0) unitEnemy.transform.GetChild(0).gameObject.SetActive(false);
+                if (unitEnemy.transform.childCount > 1) unitEnemy.transform.GetChild(1).gameObject.SetActive(false);
+            }
+            if (InstructionPanel != null) InstructionPanel.SetActive(false);
+            if (RunePanel != null) RunePanel.SetActive(false);
+            if (backCover != null) backCover.SetActive(false);
+            if (cellSelectedTiles != null) cellSelectedTiles.gameObject.SetActive(false);
             AllowTouchEverywhere(true);
         }
 
         private void AllowTouchEverywhere(bool isAllow, bool touchToNext = true)
         {
-            touchCover.SetActive(isAllow);
+            if (touchCover != null) touchCover.SetActive(isAllow);
             _isTouchToNext = touchToNext;
         }
 
@@ -268,8 +283,8 @@ namespace Game
             {
                 #region STAGE 1: Game battle tutorial (0 - 26)
                 case 0: //show page 0
-                    SoundManager.Instance.PlaySfx(SfxClips.Paper);
-                    backCover.SetActive(true);
+                    SoundManager.Instance?.PlaySfx(SfxClips.Paper);
+                    if (backCover != null) backCover.SetActive(true);
                     // SetIndexLimit(0, 2);
                     ShowChat(GetText("STILLFRAME 1.1"), 0, 0);
                     SetGoblinAnimation("DanhTrong", true);
@@ -316,8 +331,8 @@ namespace Game
                     AllowTouchEverywhere(false);
                     break;
                 case 8: // element vs terrain - continue button
-                    SoundManager.Instance.PlaySfx(SfxClips.Paper);
-                    backCover.SetActive(true);
+                    SoundManager.Instance?.PlaySfx(SfxClips.Paper);
+                    if (backCover != null) backCover.SetActive(true);
                     AllowTouchEverywhere(false);
                     ShowInstruction(GetText("BOX 5.1"), LanguageKeys.CommonContinueBtn.Text(),
                         new List<GameObject>
@@ -361,8 +376,8 @@ namespace Game
 
 
                 case 14: //show arrow toward to cards
-                    SoundManager.Instance.PlaySfx(SfxClips.Paper);
-                    backCover.SetActive(true);
+                    SoundManager.Instance?.PlaySfx(SfxClips.Paper);
+                    if (backCover != null) backCover.SetActive(true);
                     ShowArrowDialog(GetText("BOX 7"), position, direction: ArrowDirection.Bottom, MyExtensions.AnchorPreset.BottomCenter);
                     break;
                 case 15: //show card detail - GOT IT button
@@ -425,21 +440,10 @@ namespace Game
                 
  
                 case 22:
-
                     StartCoroutine(Common.delayCoroutine(2.0f, () =>
                     {
-                        NextAction(23);
+                        if (this != null && stepIndex == 22) NextAction(23);
                     }));
-                    
-                    // SoundManager.Instance.PlaySfx(SfxClips.Paper);
-                    // AllowTouchEverywhere(true,false);
-                    // StartCoroutine(Common.delayCoroutine(2f, () =>
-                    // {
-                    //     backCover.SetActive(true);
-                    //     ShowChat(GetText("STILLFRAME 5"));
-                    //     SetGoblinAnimation("KhoHieu", true);
-                    //     AllowTouchEverywhere(true);
-                    // }));
                     break;
 
                 case 23: //drag card skill to hero
@@ -457,50 +461,56 @@ namespace Game
                 
                 
                 case 26:
-
                     StartCoroutine(Common.delayCoroutine(2.0f, () =>
                     {
-                        NextAction(27);    
+                        if (this != null && stepIndex == 26) NextAction(27);
                     }));
                     break;
 
                 case 27: // show instruction about unit kill
                 {
-                    SoundManager.Instance.PlaySfx(SfxClips.Paper);
-                    backCover.SetActive(true);
+                    SoundManager.Instance?.PlaySfx(SfxClips.Paper);
+                    if (backCover != null) backCover.SetActive(true);
                     AllowTouchEverywhere(false);
                     ShowInstruction(GetText("UNIT-SKILL"), LanguageKeys.TutorialGotItBtn.Text(),
                         new List<GameObject>
                             { InstructionBgScene3 }, 0,
                         0);
-                    InstructionBgScene3starDialText.text =
-                        Common.RuneInfoData.unitShards.First(x => x.id == "UC-05").LocaleDisplayData.name;
-                    InstructionBgScene3moonDialText.text =
-                        Common.RuneInfoData.unitShards.First(x => x.id == "UC-07").LocaleDisplayData.name;
-                    InstructionBgScene3sunDialText.text =
-                        Common.RuneInfoData.unitShards.First(x => x.id == "UC-09").LocaleDisplayData.name;
+                    var uc05 = Common.RuneInfoData?.unitShards?.FirstOrDefault(x => x.id == "UC-05");
+                    var uc07 = Common.RuneInfoData?.unitShards?.FirstOrDefault(x => x.id == "UC-07");
+                    var uc09 = Common.RuneInfoData?.unitShards?.FirstOrDefault(x => x.id == "UC-09");
+                    if (InstructionBgScene3starDialText != null && uc05?.LocaleDisplayData != null)
+                        InstructionBgScene3starDialText.text = uc05.LocaleDisplayData.name;
+                    if (InstructionBgScene3moonDialText != null && uc07?.LocaleDisplayData != null)
+                        InstructionBgScene3moonDialText.text = uc07.LocaleDisplayData.name;
+                    if (InstructionBgScene3sunDialText != null && uc09?.LocaleDisplayData != null)
+                        InstructionBgScene3sunDialText.text = uc09.LocaleDisplayData.name;
 
-
-                    InstructionBgScene3skill1Name.text =
-                        Common.unitInfoData.unitSkills.First(x => x.id == "S-168").LocaleDisplayData.name;
-                    InstructionBgScene3skill1Desc.text =
-                        Common.unitInfoData.unitSkills.First(x => x.id == "S-168").LocaleDisplayData.desc;
-
-                    InstructionBgScene3skill2Name.text =
-                        Common.unitInfoData.unitSkills.First(x => x.id == "S-169").LocaleDisplayData.name;
-                    InstructionBgScene3skill2Desc.text =
-                        Common.unitInfoData.unitSkills.First(x => x.id == "S-169").LocaleDisplayData.desc;
-
-                    var skill3 = Common.unitInfoData.unitSkills.First(x => x.id == "S-170");
-                        InstructionBgScene3skill3Name.text = skill3.LocaleDisplayData.name;
-                    InstructionBgScene3skill3Desc.text = skill3.LocaleDisplayData.desc.Replace("pB", skill3.pB1.ToString());
+                    var skill1 = Common.unitInfoData?.unitSkills?.FirstOrDefault(x => x.id == "S-168");
+                    var skill2 = Common.unitInfoData?.unitSkills?.FirstOrDefault(x => x.id == "S-169");
+                    var skill3 = Common.unitInfoData?.unitSkills?.FirstOrDefault(x => x.id == "S-170");
+                    if (skill1?.LocaleDisplayData != null)
+                    {
+                        if (InstructionBgScene3skill1Name != null) InstructionBgScene3skill1Name.text = skill1.LocaleDisplayData.name;
+                        if (InstructionBgScene3skill1Desc != null) InstructionBgScene3skill1Desc.text = skill1.LocaleDisplayData.desc;
+                    }
+                    if (skill2?.LocaleDisplayData != null)
+                    {
+                        if (InstructionBgScene3skill2Name != null) InstructionBgScene3skill2Name.text = skill2.LocaleDisplayData.name;
+                        if (InstructionBgScene3skill2Desc != null) InstructionBgScene3skill2Desc.text = skill2.LocaleDisplayData.desc;
+                    }
+                    if (skill3?.LocaleDisplayData != null)
+                    {
+                        if (InstructionBgScene3skill3Name != null) InstructionBgScene3skill3Name.text = skill3.LocaleDisplayData.name;
+                        if (InstructionBgScene3skill3Desc != null) InstructionBgScene3skill3Desc.text = skill3.LocaleDisplayData.desc.Replace("pB", skill3.pB1.ToString());
+                    }
                 }
                     break;
                 
                 case 28: //now you learn ...
-                    SoundManager.Instance.PlaySfx(SfxClips.Paper);
+                    SoundManager.Instance?.PlaySfx(SfxClips.Paper);
                     AllowTouchEverywhere(true);
-                    backCover.SetActive(true);
+                    if (backCover != null) backCover.SetActive(true);
                     ShowChat(GetText("STILLFRAME 6"));
                     SetGoblinAnimation("KhoHieu", true);
                     break;
@@ -655,9 +665,9 @@ namespace Game
                 //for init nv tan thu (newbie tutorial)
                 case 50:
                     AllowTouchEverywhere(true);
-                    if (Common.gameConfig.Tutorial.Data.CurrentMissionId == "NV1")
+                    if (Common.gameConfig?.Tutorial?.Data?.CurrentMissionId == "NV1")
                     {
-                        backCover.SetActive(true);
+                        if (backCover != null) backCover.SetActive(true);
                         ShowChat(GetText("INIT-GAME"));
                         SetGoblinAnimation("animation", true);
                     }
@@ -817,12 +827,12 @@ namespace Game
         {
             // print("goblinSpineDebug SetGoblinAnimation " +  _loadSpineSuccess);
 
-            if (_loadSpineSuccess)
+            if (_loadSpineSuccess && _goblinSkeletonGraphic != null && _goblinSkeletonGraphic.AnimationState != null)
             {
                 var animationState = _goblinSkeletonGraphic.AnimationState;
                 animationState.SetAnimation(0, anim, loop);
                 
-                _goblinSpineAnimator.Reload();
+                _goblinSpineAnimator?.Reload();
 
                 _currentAnimation = null;
             }
@@ -850,7 +860,7 @@ namespace Game
         {
             print("Touch action");
             if (!_isTouchToNext) return;
-            SoundManager.Instance.PlaySfx(SfxClips.Click);
+            SoundManager.Instance?.PlaySfx(SfxClips.Click);
             NextAction();
         }
 
@@ -907,8 +917,8 @@ namespace Game
 
             // RENDER MODE
             myCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-            var mainCamera = GameObject.FindWithTag("MainCamera").GetComponent<Camera>();
-            myCanvas.worldCamera = mainCamera;
+            var mainCamera = Camera.main ?? GameObject.FindWithTag("MainCamera")?.GetComponent<Camera>();
+            if (mainCamera != null) myCanvas.worldCamera = mainCamera;
             
             // SCALE
             var scaler = canvas.AddComponent<CanvasScaler>();
@@ -921,7 +931,7 @@ namespace Game
             
             // GRAPHIC RAYCASTER
             canvas.AddComponent<GraphicRaycaster>();
-            
+            if (battleGuideButtonPrefab == null) return null;
             var button = Common.duplicateObject(battleGuideButtonPrefab.gameObject, position, canvas.transform)
                 .GetComponent<BattleGuideButton>();
             Common.setObjOpacity(button.gameObject, 0);
@@ -930,11 +940,12 @@ namespace Game
             button.GetComponent<RectTransform>().localPosition = position;
             // buttons.Add(canvas); //prevent clear 
 
-            var blackCover = Instantiate(backCover, canvas.transform).GetComponent<Image>();
-            blackCover.color = Common.hexColor("000000", 0);
+            var blackCover = backCover != null
+                ? Instantiate(backCover, canvas.transform).GetComponent<Image>()
+                : null;
+            if (blackCover != null) blackCover.color = Common.hexColor("000000", 0);
 
             var currentOpacityValue = 0.0f;
-            var isCompleted = false;
             DOTween.To(
                     () => currentOpacityValue, 
                     x => currentOpacityValue = x, 
@@ -942,17 +953,16 @@ namespace Game
                     1)
                 .OnUpdate(() =>
                 {
-                    Common.setObjOpacity(button.gameObject, currentOpacityValue);
-                })
-                .OnComplete(() =>
-                {
-                    isCompleted = true;
+                    if (button != null) Common.setObjOpacity(button.gameObject, currentOpacityValue);
                 });
             
             button.SetText(text, () =>
             {
-                // if (!isCompleted) return;
-
+                if (blackCover == null)
+                {
+                    stepIndex = 31;
+                    return;
+                }
                 blackCover.gameObject.SetActive(true);
                 print("hello");
                 var tween = blackCover.DOColor(Color.black, 1.0f);
@@ -960,7 +970,6 @@ namespace Game
                 {
                     stepIndex = 31;
                 });
-                
             });
 
             return button;
@@ -1034,15 +1043,17 @@ namespace Game
 
         private IEnumerator blinkingBox(GameObject obj)
         {
+            if (obj == null) yield break;
             obj.SetActive(true);
             var image = obj.GetComponent<Image>();
+            if (image == null) yield break;
 
-            while (obj.activeSelf)
+            while (obj != null && obj.activeSelf && image != null)
             {
                 var tween = image.DOFade(0.3f, 0.3f);
                 yield return tween.WaitForCompletion();
 
-                if (!obj.activeSelf) break;
+                if (obj == null || !obj.activeSelf || image == null) break;
 
                 var tween2 = image.DOFade(0.5f, 0.3f);
                 yield return tween2.WaitForCompletion();
@@ -1051,12 +1062,14 @@ namespace Game
 
         private void showDragArea(List<BattleCell> battleCells)
         {
-            var objectA = battleCells.First(x => x.location == new RSPoint(-6, 1));
-            var objectB = battleCells.First(x => x.location == new RSPoint(-6, -1));
-            var objectC = battleCells.First(x => x.location == new RSPoint(-1, 0));
-            var objectD = battleCells.First(x => x.location == new RSPoint(-1, -1));
-            var imageRectTransform = dragArea.GetComponent<RectTransform>();
             var uiCamera = Camera.main;
+            if (uiCamera == null || battleCells == null || dragArea == null) return;
+            var objectA = battleCells.FirstOrDefault(x => x.location == new RSPoint(-6, 1));
+            var objectB = battleCells.FirstOrDefault(x => x.location == new RSPoint(-6, -1));
+            var objectC = battleCells.FirstOrDefault(x => x.location == new RSPoint(-1, 0));
+            var objectD = battleCells.FirstOrDefault(x => x.location == new RSPoint(-1, -1));
+            if (objectA == null || objectB == null || objectC == null || objectD == null) return;
+            var imageRectTransform = dragArea.GetComponent<RectTransform>();
 
             
             // Step 1: Calculate the world positions of all four objects
@@ -1111,9 +1124,11 @@ namespace Game
         
         public void ShowDragArrow(Vector3 startPos, Vector3 midPos, Vector3 endPos, string lineSortingLayer = "Unit", string headSortingLayer = "CellB1")
         {
+            if (arrowDrawerPrefab == null) return;
             var arrow = Common.duplicateObject(arrowDrawerPrefab);
             arrowDialogs.Add(arrow);
             var arrowDrawer = arrow.GetComponent<ArrowDrawer>();
+            if (arrowDrawer == null) return;
             arrowDrawer.startPoint.transform.position = startPos;
             arrowDrawer.endPoint.transform.position = endPos;
             arrowDrawer.controlPoint.position = midPos;
@@ -1123,6 +1138,7 @@ namespace Game
 
         public void ShowSelectedTile(BattleCell cell)
         {
+            if (cellSelectedTiles == null || cell == null) return;
             cellSelectedTiles.gameObject.SetActive(true);
             var scale = Common.IsTablet ? 87 : 67;
             cellSelectedTiles.transform.localScale = new Vector3(scale, scale, 1);
@@ -1131,7 +1147,9 @@ namespace Game
             for (var i = 0; i < cellSelectedTiles.transform.childCount; i++)
             {
                 var item = cellSelectedTiles.transform.GetChild(i).gameObject.GetComponent<SkeletonAnimation>();
+                if (item == null) continue;
                 var meshRenderer = item.GetComponent<MeshRenderer>();
+                if (meshRenderer == null) continue;
                 var layerName = item.name == "Front" ? cell.LayerName.Replace("Cell", "Rune") : cell.LayerName;
                 meshRenderer.sortingLayerName = layerName;
             }

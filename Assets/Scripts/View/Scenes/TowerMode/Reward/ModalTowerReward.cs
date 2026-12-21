@@ -19,14 +19,18 @@ public class ModalTowerReward : MonoBehaviour
    {
       try
       {
-         _QuestDict = Common.gameConfig.GameStorage.QuestDictionary;
-         var listAchieTowerReward = _QuestDict[QuestCategories.tower_reward.ToString().ToLower()].Achievements.ToList();
-         RenderReward(listAchieTowerReward[0], RewardListTrans_1);
-         RenderReward(listAchieTowerReward[1], RewardListTrans_2);
-         RenderReward(listAchieTowerReward[2], RewardListTrans_3);
-         RenderReward(listAchieTowerReward[3], RewardListTrans_4);
-         RenderReward(listAchieTowerReward[4], RewardListTrans_5);
-         RenderReward(listAchieTowerReward[5], RewardListTrans_6);
+         _QuestDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+         var key = QuestCategories.tower_reward.ToString().ToLower();
+         if (_QuestDict != null && _QuestDict.TryGetValue(key, out var questGroup) && questGroup?.Achievements != null)
+         {
+            var listAchieTowerReward = questGroup.Achievements.ToList();
+            if (listAchieTowerReward.Count > 0) RenderReward(listAchieTowerReward[0], RewardListTrans_1);
+            if (listAchieTowerReward.Count > 1) RenderReward(listAchieTowerReward[1], RewardListTrans_2);
+            if (listAchieTowerReward.Count > 2) RenderReward(listAchieTowerReward[2], RewardListTrans_3);
+            if (listAchieTowerReward.Count > 3) RenderReward(listAchieTowerReward[3], RewardListTrans_4);
+            if (listAchieTowerReward.Count > 4) RenderReward(listAchieTowerReward[4], RewardListTrans_5);
+            if (listAchieTowerReward.Count > 5) RenderReward(listAchieTowerReward[5], RewardListTrans_6);
+         }
       }
       catch (Exception e)
       {

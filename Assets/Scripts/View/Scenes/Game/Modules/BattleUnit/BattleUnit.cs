@@ -225,9 +225,10 @@ namespace Game
 
             var liveStat = initUnitData.initType switch
             {
-                UnitInitType.PvpGuest => UnitConfig.unitInfo.liveStat2(UnitConfig.resource.Id,
-                    initUnitData.customStorage),
-                _ => UnitConfig.resource is not null
+                UnitInitType.PvpGuest => UnitConfig?.resource is not null
+                    ? UnitConfig.unitInfo.liveStat2(UnitConfig.resource.Id, initUnitData.customStorage)
+                    : UnitConfig.unitInfo.liveStat(initUnitData.customStorage),
+                _ => UnitConfig?.resource is not null
                     ? UnitConfig.unitInfo.liveStat2(UnitConfig.resource.Id, initUnitData.customStorage)
                     : UnitConfig.unitInfo.liveStat(initUnitData.customStorage)
             };

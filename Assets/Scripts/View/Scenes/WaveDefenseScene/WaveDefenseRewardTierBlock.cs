@@ -105,15 +105,16 @@ public class WaveDefenseRewardTierBlock : MonoBehaviour, IPointerExitHandler, IP
             
             rewardHolder.SetActive(true);
             
-            if (!Quest.Rewards.Any()) return;
+            if (Quest == null || string.IsNullOrEmpty(Quest.Rewards) || !Quest.Rewards.Any()) return;
             
-            name.text = (index+1).ToString();
+            if (name != null) name.text = (index + 1).ToString();
             
             var rewards = JsonConvert.DeserializeObject<List<Reward>>(Quest.Rewards);
+            if (rewards == null || rewards.Count == 0) return;
             var reward = rewards.First();
 
-            StartCoroutine(RenderRewardIcon(reward.Id));
-            rewardAmount.text = reward.Quantity.ToString();
+            if (rewardImage != null) StartCoroutine(RenderRewardIcon(reward.Id));
+            if (rewardAmount != null) rewardAmount.text = reward.Quantity.ToString();
 
             _init = false;
         }

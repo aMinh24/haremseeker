@@ -30,12 +30,22 @@ namespace Game
 
         public static List<UnitConfig> GetWaveDefenseDemoUnits()
         {
-            return new List<UnitConfig>()
+            var allUnits = Common.gameConfig?.Units ?? new List<UnitConfig>();
+            var picks = new List<UnitConfig>();
+            foreach (var id in new[] { "U-69", "U-01", "U-03" })
             {
-                Common.gameConfig.Units.First(x => x.unitInfo.id == "U-69"),
-                Common.gameConfig.Units.First(x => x.unitInfo.id == "U-01"),
-                Common.gameConfig.Units.First(x => x.unitInfo.id == "U-03"),
-            };
+                var found = allUnits.FirstOrDefault(x => x?.unitInfo?.id == id);
+                if (found != null) picks.Add(found);
+            }
+            if (picks.Count < 3)
+            {
+                foreach (var u in allUnits.Where(x => x?.unitInfo != null && !picks.Contains(x)))
+                {
+                    picks.Add(u);
+                    if (picks.Count >= 3) break;
+                }
+            }
+            return picks;
         }
 
         private IEnumerator InitWaveDefenseMap()
@@ -48,7 +58,8 @@ namespace Game
             if (GetEnemyUnits(isAliveOnly: true, includeSubUnits: false).Any() && !force)
             {
                 Logger.InvalidInfo("Start next wave", "FAILED!");
-                yield return onFailed;
+                onFailed?.Invoke();
+                yield break;
             }
             else
             {
@@ -117,12 +128,16 @@ namespace Game
 
                 // Transform (max) 6 cells on enemy side
                 const int MAX_CELL_COUNT = 6;
-                var selectedCells = Common.GetSampleFromList(GetEnemyCells(isAvailableOnly: true), MAX_CELL_COUNT);
+                var availableEnemyCells = GetEnemyCells(isAvailableOnly: true);
+                var selectedCells = availableEnemyCells != null
+                    ? Common.GetSampleFromList(availableEnemyCells, MAX_CELL_COUNT)
+                    : new List<BattleCell>();
                 foreach (var c in selectedCells)
                 {
                     var availableElementals = Enum.GetValues(typeof(ElementType)).Cast<ElementType>()
                         .ToList()
                         .FindAll(x => x != ElementType.None && x != c.Element);
+                    if (availableElementals.Count == 0) continue;
                     c.Transform(Common.GetSampleFromList(availableElementals, 1).First());
                     yield return Helper.Delay(0.2f);
                 }
@@ -241,9 +256,15 @@ namespace Game
             SetGameState(GameState.ActionPhase);
             CleanUpBeforeActionPhase();
 
-            while (!_isOpponentReady)
+            var waited = 0f;
+            while (!_isOpponentReady && waited < 3f)
             {
                 yield return Helper.Delay(0.1f);
+                waited += 0.1f;
+            }
+            if (!_isOpponentReady)
+            {
+                yield return ProcessWaveDefensePostCommandPhase();
             }
 
             yield return ValidateCardPlaced();
@@ -266,26 +287,34 @@ namespace Game
             // gameHID.isReadyButton = true;
             // gameHID.buttonClick = OnHIDClick;
             // gameHID.cardClick = OnHIDCardClick;
-            GameHud.OnActionBtnClick = TryEndAction;
-            GameHud.OnDebugBtnClick = OnHIDCardClick;
-            
-            
+            if (GameHud != null)
+            {
+                GameHud.OnActionBtnClick = TryEndAction;
+                GameHud.OnDebugBtnClick = OnHIDCardClick;
+            }
 
             //init units
             var unitIndexers = new List<InitUnitData>();
             var waveDefendData = Common.LoadSceneData?.initGameData?.waveDefenseData;
-            if (IsTesting && waveDefendData == null)
+            if (waveDefendData == null)
             {
+                var fallbackUnits = (Common.gameConfig?.AccountUnits != null && Common.gameConfig.AccountUnits.Count >= 3)
+                    ? Common.gameConfig.AccountUnits.Take(3).ToList()
+                    : GetWaveDefenseDemoUnits();
                 waveDefendData = new RSInitWaveDefenseData()
                 {
-                    // myUnits = Common.GetSampleFromList(Common.gameConfig.Units.FindAll(x => x.unitInfo.id.StartsWith("U-")), 3)
-                    myUnits = GetWaveDefenseDemoUnits()
+                    myUnits = fallbackUnits,
+                    buffs = new List<string>(),
+                    debuffs = new List<string>()
                 };
             }
 
-            ExternalBuffs = waveDefendData.buffs;
-            ExternalDebuffs = waveDefendData.debuffs;
-            unitIndexers.AddRange(waveDefendData.myUnits.Select(x =>
+            ExternalBuffs = waveDefendData.buffs ?? new List<string>();
+            ExternalDebuffs = waveDefendData.debuffs ?? new List<string>();
+            var myUnits = (waveDefendData.myUnits != null && waveDefendData.myUnits.Count > 0)
+                ? waveDefendData.myUnits
+                : GetWaveDefenseDemoUnits();
+            unitIndexers.AddRange(myUnits.Where(x => x?.unitInfo != null).Select(x =>
                 new InitUnitData()
                 {
                     unitId = x.unitInfo.id,
@@ -357,8 +386,10 @@ namespace Game
                     ));
 
             // Get 4 random from any direction
+            var takeCount = Math.Min(GameConfig.MAX_WAVE_DEFENSE_CARD_PER_WAVE, _currentEnemyCardPool.Count);
+            if (takeCount <= 0) return;
             _enemyCardData = _currentEnemyCardPool
-                .GetRange(0, GameConfig.MAX_WAVE_DEFENSE_CARD_PER_WAVE)
+                .GetRange(0, takeCount)
                 .Select(card => new Dictionary<string, string>()
                 {
                     // { "tid", "HC-64"}, 
@@ -367,7 +398,7 @@ namespace Game
                     { "id", card.id }
                 })
                 .ToList();
-            _currentEnemyCardPool.RemoveRange(0, GameConfig.MAX_WAVE_DEFENSE_CARD_PER_WAVE);
+            _currentEnemyCardPool.RemoveRange(0, takeCount);
             _unusedCards2.AddRange(GenerateCards(_enemyCardData, true));
             _allCards2.Clear();
             _allCards2.AddRange(_unusedCards2);
@@ -388,7 +419,7 @@ namespace Game
                     Common.genCardList(MyDefaultClientId, GameConfig.MAX_WAVE_DEFENSE_CARD_POOL_COUNT,
                         excludedTerrainShardIds: new List<string>() { "HC-10" }));
 
-            var quantity = GameConfig.MAX_WAVE_DEFENSE_CARD_PER_WAVE - _showingCards.Count;
+            var quantity = Math.Min(GameConfig.MAX_WAVE_DEFENSE_CARD_PER_WAVE - _showingCards.Count, _currentCardPool.Count);
             if (quantity < 1) return;
 
             // Get 4 random from any direction
@@ -470,21 +501,27 @@ namespace Game
                 {
                     // Select custom unit from list
                     Logger.NotificationInfo("Current enemies id", Common.GetListOfStringInString(enemiesData.unitIds));
-                    ;
-                    enemiesData.unitIds.ForEach(id =>
+                    if (enemiesData.unitIds != null)
                     {
-                        var u = Common.gameConfig.Units.FirstOrDefault(item => item.unitInfo.id == id);
-                        if (u == null) throw new Exception("Invalid unit id");
-                        rs.Add(new InitUnitData()
+                        enemiesData.unitIds.ForEach(id =>
                         {
-                            unitConfig = u,
-                            isEnemy = true,
-                            powerMultipler = enemiesData.powerModifier,
-                            increasedAtkMultipler = GetDebuffValue(WaveDefenseDebuff.AddAllEnemy15P_ATK, u, true),
-                            increasedSpdMultiplier = GetDebuffValue(WaveDefenseDebuff.AddAllEnemy15P_Spd, u, true),
-                            increasedMaxHpMultipler = GetDebuffValue(WaveDefenseDebuff.AddAllEnemy15P_MaxHp, u, true)
+                            var u = Common.gameConfig.Units.FirstOrDefault(item => item.unitInfo.id == id);
+                            if (u == null)
+                            {
+                                Logger.InvalidInfo("WaveDefense enemy", $"Missing unit id {id}");
+                                return;
+                            }
+                            rs.Add(new InitUnitData()
+                            {
+                                unitConfig = u,
+                                isEnemy = true,
+                                powerMultipler = enemiesData.powerModifier,
+                                increasedAtkMultipler = GetDebuffValue(WaveDefenseDebuff.AddAllEnemy15P_ATK, u, true),
+                                increasedSpdMultiplier = GetDebuffValue(WaveDefenseDebuff.AddAllEnemy15P_Spd, u, true),
+                                increasedMaxHpMultipler = GetDebuffValue(WaveDefenseDebuff.AddAllEnemy15P_MaxHp, u, true)
+                            });
                         });
-                    });
+                    }
                     break;
                 }
             }

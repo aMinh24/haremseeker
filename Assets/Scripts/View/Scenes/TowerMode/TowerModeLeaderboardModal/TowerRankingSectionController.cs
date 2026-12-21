@@ -41,68 +41,73 @@ public class TowerRankingSectionController : MonoBehaviour
             //Get first 100 top players
             try
             {
+                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
                 var result = await ServerController.Instance.Rpc.ListTowerClimb(
                     Common.gameConfig.Session
                 );
+                if (result?.Data == null) return;
             
                 // Get id
                 var playerIds = new List<string>();
                 var towerDataByPlayerIds = new Dictionary<string, PlayerTowerModeData>();
                 foreach(var player in result.Data) {
+                    if (player == null || string.IsNullOrEmpty(player.UserId)) continue;
                     var playerTowerData = PlayerTowerModeData.FromRPCTowerClimb(player);
-                    if (playerTowerData != null)
+                    if (playerTowerData != null && !towerDataByPlayerIds.ContainsKey(player.UserId))
                     {
                         towerDataByPlayerIds.Add(player.UserId, playerTowerData); 
                         playerIds.Add(player.UserId);    
                     }
-                    
-                    
                 }
             
                 // Get users by ids
-                var rs = await ServerController.Instance.Client.GetUsersAsync(Common.gameConfig.Session, playerIds.ToArray());
+                IEnumerable<HaremSeeker.Offline.IApiUser> resolvedUsers = null;
+                if (ServerController.Instance.Client != null && playerIds.Count > 0)
+                {
+                    var rs = await ServerController.Instance.Client.GetUsersAsync(Common.gameConfig.Session, playerIds.ToArray());
+                    resolvedUsers = rs?.Users;
+                }
                 
                 PlayerTowerModeData me = null;
                 if (result.OwnerData != null && !string.IsNullOrEmpty(result.OwnerData.UserId)) {
                     me = PlayerTowerModeData.FromRPCTowerClimb(result.OwnerData);
-                    me.avatarGame = Common.gameConfig.Owner.avatarGame;
-                    me.name = Common.gameConfig.Owner.name; //show display name
-                    _myRankingData = me;
+                    if (me != null)
+                    {
+                        me.avatarGame = Common.gameConfig.Owner.avatarGame;
+                        me.name = Common.gameConfig.Owner.name; //show display name
+                        _myRankingData = me;
+                    }
                 }
                 var players = new List<PlayerTowerModeData>();
                 foreach(var player in result.Data) {
-                    print(" result.Data  player"+ JsonConvert.SerializeObject( player));
-
-                    if (string.IsNullOrEmpty(player.UserId)) continue;
+                    if (player == null || string.IsNullOrEmpty(player.UserId)) continue;
                     if (player.UserId == Common.gameConfig.Owner.id) {
+                        if (me != null) players.Add(me);
+                        continue;
+                    }
 
-                        players.Add(me);
-                        continue;
-                        // continue;
-                    }
+                    var playerTowerData = Common.GetValueOrDefault(towerDataByPlayerIds, player.UserId);
+                    if (playerTowerData == null) continue;
                     
-                    var user = rs.Users.FirstOrDefault(item => item.Id == player.UserId);
-                    if (user == null)
+                    var user = resolvedUsers?.FirstOrDefault(item => item.Id == player.UserId);
+                    if (user != null)
                     {
-                        players.Add(new PlayerTowerModeData()
+                        var playerInfoData = UserInfoData.FromIApiUser(user);
+                        if (playerInfoData != null)
                         {
-                            id = player.UserId,
-                            name = "?",
-                        });
-                        continue;
+                            playerTowerData.avatarGame = playerInfoData.avatarGame;
+                            playerTowerData.id = playerInfoData.id;
+                            playerTowerData.name = playerInfoData.name;
+                        }
                     }
-                    
-                    Logger.Info(JsonConvert.SerializeObject(user));
-            
-                    var playerInfoData = UserInfoData.FromIApiUser(user);
-                    var playerTowerData = towerDataByPlayerIds[player.UserId];
-                    playerTowerData.avatarGame = playerInfoData.avatarGame; 
-                    playerTowerData.id = playerInfoData.id;
-                    playerTowerData.name = playerInfoData.name;
+                    else if (string.IsNullOrEmpty(playerTowerData.name))
+                    {
+                        playerTowerData.name = player.UserId;
+                    }
                     players.Add(playerTowerData);
                 }
                 
-                foreach(var item in players) {
+                foreach(var item in players.OrderBy(p => p.rank)) {
                     var isMe = item.id == Common.gameConfig.Owner.id;
                     RenderTile(item, isMe);
                 }

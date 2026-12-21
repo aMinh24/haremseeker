@@ -140,28 +140,41 @@ public class TowerModeSceneController : MonoBehaviour
 
     private async void GoToBattle(PlayerTowerModeData opponent) 
     {
-        Loader.SetActive(true);
+        if (opponent == null) return;
+        if (Loader != null) Loader.SetActive(true);
         
-        var opponentData = await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+        RpcResponseOpponentData opponentData = null;
+        if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+        {
+            opponentData = await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+        }
+        if (opponentData == null)
+        {
+            if (Loader != null) Loader.SetActive(false);
+            ModalController.Instance?.ShowAlert("Error", "Invalid player data!");
+            return;
+        }
         var enemyUnits = new List<UnitConfig>();
         var enemyStats = new PublicStorage() { unitLiveStats = new List<UnitLiveStat>() };
+        var oppUnitCount = Game.TowerMode.TowerController.GetAvatarUnitCount(opponent);
+        var gearLevels = opponentData.GearLevels != null ? opponentData.GearLevels.ToList() : new List<RpcGearLevel>();
+        var oppUnitsList = opponentData.Units != null ? opponentData.Units.ToList() : new List<RpcResource>();
 
-        foreach (var unitId in opponent.unitIds)
+        for (var index = 0; index < oppUnitCount; index++)
         {
-            //generate unit config for enemy unit
-            var index = opponent.unitIds.IndexOf(unitId);
-            var userResourceId = opponent.unitResourceIds[index];
-            var item = Common.gameConfig.Units.First(x => x.unitInfo.id == unitId);
+            var unitId = Game.TowerMode.TowerController.ResolveCatalogUnitId(opponent, index);
+            var userResourceId = Game.TowerMode.TowerController.ResolveUnitInstanceId(opponent, index, unitId);
+            var item = Common.gameConfig.Units.FirstOrDefault(x => x?.unitInfo?.id == unitId);
+            if (item == null) continue;
             enemyUnits.Add(new UnitConfig(new RpcResource()
             {
                 Id = userResourceId,
                 ResourceId = unitId
             }, item.unitInfo));
-            
 
             //gen unit live stat
-            var liveStat = item.unitInfo.liveStat3(userResourceId, opponentData.GearLevels.ToList());
-            var unitResource = opponentData.Units.FirstOrDefault(x => x.Id == userResourceId);
+            var liveStat = item.unitInfo.liveStat3(userResourceId, gearLevels);
+            var unitResource = oppUnitsList.FirstOrDefault(x => x.Id == userResourceId);
             var unitLiveStat = new UnitLiveStat()
             {
                 hp = liveStat["hp"],
@@ -175,11 +188,12 @@ public class TowerModeSceneController : MonoBehaviour
             enemyStats.unitLiveStats.Add(unitLiveStat);
         }
         
-        
         //get list card of unit
-        var enemyCardList = opponentData.Cards.Select(x=>x.ResourceId).ToList() ;
+        var enemyCardList = opponentData.Cards != null
+            ? opponentData.Cards.Select(x => x.ResourceId).ToList()
+            : new List<string>();
         
-        print("5");
+        if (Loader != null) Loader.SetActive(false);
 
         Common.LoadScene(GameScenes.Game01, new RSLoadSceneData {
             initGameData = new RSInitGameData {

@@ -20,10 +20,10 @@ namespace Game.WaveDefense.UI
 
         private async void Start()
         {
+            if (Common.gameConfig?.WaveDefense == null) return;
             try
             {
                 Common.gameConfig.WaveDefense.SetTicket(GameStorage.GetResourceQuantity(Resources.WaveDefenseTicket));
-              
             }
             catch (Exception e)
             {
@@ -31,66 +31,64 @@ namespace Game.WaveDefense.UI
                 Common.gameConfig.WaveDefense.SetTicket(Application.isEditor ? 999 : 0);
             }
 
-            _counter.text = Common.FormatTextMeshResource(
-                Common.gameConfig.WaveDefense.TicketCount,
-                GameConfig.MAX_WAVE_DEFENSE_TICKET, false, false);
+            if (_counter != null)
+            {
+                _counter.text = Common.FormatTextMeshResource(
+                    Common.gameConfig.WaveDefense.TicketCount,
+                    GameConfig.MAX_WAVE_DEFENSE_TICKET, false, false);
+            }
             GameStorage.AddRefreshEvent(HandleOnResourceChanged);
 
             if (_timer != null)
             {
                 await GetWaitTime();
                 _timer.T_OnTimeOut += HandleOnTimeOut;
-                if (!WaveDefenseController.HasEnoughTicket && !_timer.IsCoutingDown) 
+                if (!WaveDefenseController.HasEnoughTicket && !_timer.IsCoutingDown)
                     _runningGetter = StartCoroutine(Common.IntervalCoroutine(() => GetWaitTime(), _delayBetweenGetter));
             }
-            // Get wait time
-            
         }
 
         private async Task GetWaitTime()
         {
             DateTime? waitUntil = null;
-            var shouldCountdown = true;
+            var shouldCountdown = false;
             try
             {
-                var rs = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
-                Logger.Info("TicketCounter -> WaveDefenseTicket", JsonConvert.SerializeObject(rs));
-                var firstTime = rs.LastOrDefault();
-                Logger.Info("TicketCounter -> firstTime", firstTime);
-                if (firstTime != null)
+                if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
                 {
-                    waitUntil = DateTime.Parse(firstTime).AddSeconds(5);
+                    var rs = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
+                    Logger.Info("TicketCounter -> WaveDefenseTicket", JsonConvert.SerializeObject(rs));
+                    var firstTime = rs?.LastOrDefault();
+                    Logger.Info("TicketCounter -> firstTime", firstTime);
+                    if (!string.IsNullOrEmpty(firstTime) && DateTime.TryParse(firstTime, out var parsedTime))
+                    {
+                        waitUntil = parsedTime.AddSeconds(5);
+                    }
+
+                    shouldCountdown = waitUntil != null && waitUntil > DateTime.Now;
+                    Logger.ConditionalInfo("TicketCounter -> shouldCountdown", isTrue: shouldCountdown);
                 }
-                
-                shouldCountdown = waitUntil != null && waitUntil > DateTime.Now;
-                Logger.ConditionalInfo("TicketCounter -> shouldCountdown", isTrue: shouldCountdown);
-                // else if (Application.isEditor)
-                // {
-                //     waitUntil = DateTime.Now.AddHours(1);
-                // }
-                
             }
             catch (Exception e)
             {
                 Logger.Exception(e);
-                // if (Application.isEditor)
-                // {
-                //     waitUntil = DateTime.Now.AddHours(1);
-                // }
             }
-            
-            _timerGroupTF.gameObject.SetActive(shouldCountdown);
-            if (shouldCountdown)
+
+            if (_timerGroupTF != null) _timerGroupTF.gameObject.SetActive(shouldCountdown);
+            if (_timer != null)
             {
-                _timer.T_OnTimeOut += HandleOnTimeOut;
-                _timer.Countdown(waitUntil.Value);
-            }   
-            else
-            {
-                _timer.Reset(true);
+                if (shouldCountdown)
+                {
+                    _timer.T_OnTimeOut += HandleOnTimeOut;
+                    _timer.Countdown(waitUntil.Value);
+                }
+                else
+                {
+                    _timer.Reset(true);
+                }
             }
-            
-            if ((WaveDefenseController.HasEnoughTicket || _timer.IsCoutingDown) && _runningGetter != null)
+
+            if ((WaveDefenseController.HasEnoughTicket || (_timer != null && _timer.IsCoutingDown)) && _runningGetter != null)
             {
                 StopCoroutine(_runningGetter);
                 _runningGetter = null;

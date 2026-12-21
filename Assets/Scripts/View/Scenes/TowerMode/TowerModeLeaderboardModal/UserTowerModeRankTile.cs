@@ -100,7 +100,7 @@ public class UserTowerModeRankTile : MonoBehaviour
             // - text
             power.color = textColors[isMeInt];
 
-            RenderUnitAvatars(user.unitIds);
+            RenderUnitAvatars(user);
         }
         catch (Exception e)
         {
@@ -109,11 +109,16 @@ public class UserTowerModeRankTile : MonoBehaviour
        
     }
     
-    private void RenderUnitAvatars(List<string> unitIds) {
-        for (var i = 0; i < unitIds.Count; i++)
+    private void RenderUnitAvatars(PlayerTowerModeData user) {
+        if (user == null || unitImgs == null) return;
+        var count = Game.TowerMode.TowerController.GetAvatarUnitCount(user);
+        for (var i = 0; i < count && i < unitImgs.Count; i++)
         {
-            var id = unitIds[i];
-            StartCoroutine(Common.RenderUnitAvatar(id, unitImgs[i]));
+            var id = Game.TowerMode.TowerController.ResolveCatalogUnitId(user, i);
+            if (!string.IsNullOrEmpty(id) && unitImgs[i] != null)
+            {
+                StartCoroutine(Common.RenderUnitAvatar(id, unitImgs[i]));
+            }
         }
     }
 }

@@ -159,26 +159,32 @@ public class WaveDefendInitModalController : MonoBehaviour
 
     private async Task GetWaitTime()
     {
-        var rs = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
-        var firstTime = rs.LastOrDefault();
-        if (firstTime != null)
+        if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
         {
-            finishedAt = DateTime.Parse(firstTime).AddSeconds(5);
+            if (timerWrapperGO != null) timerWrapperGO.SetActive(false);
+            return;
+        }
+        var rs = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
+        var firstTime = rs?.LastOrDefault();
+        DateTime parsedTime = default;
+        var hasValidTime = !string.IsNullOrEmpty(firstTime) && DateTime.TryParse(firstTime, out parsedTime);
+        if (hasValidTime)
+        {
+            finishedAt = parsedTime.AddSeconds(5);
             RunCountdown();
         }
-        timerWrapperGO.SetActive(firstTime != null);
-
+        if (timerWrapperGO != null) timerWrapperGO.SetActive(hasValidTime);
     }
     private async Task SetConditions()
     {
+        if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
         var conditions = await ServerController.Instance.Rpc.GetWaveDefenseDaily(Common.gameConfig.Session);
-        if (conditions != null)
+        if (conditions?.Item1 != null && conditions?.Item2 != null)
         {
-            buffText.text = conditions.Item1.Description;
-            debuffText.text = conditions.Item2.Description;
-            _buffsNDefuffs.Add(conditions.Item1.Id);
-            _buffsNDefuffs.Add(conditions.Item2.Id);
-            _buffsNDefuffs = conditions.Item1.Type == "GOOD"
+            var isGoodFirst = string.Equals(conditions.Item1.Type, "GOOD", StringComparison.OrdinalIgnoreCase);
+            if (buffText != null) buffText.text = isGoodFirst ? conditions.Item1.Description : conditions.Item2.Description;
+            if (debuffText != null) debuffText.text = isGoodFirst ? conditions.Item2.Description : conditions.Item1.Description;
+            _buffsNDefuffs = isGoodFirst
                 ? new List<string>() { conditions.Item1.Id, conditions.Item2.Id }
                 : new List<string>() { conditions.Item2.Id, conditions.Item1.Id };
         }
@@ -221,7 +227,21 @@ public class WaveDefendInitModalController : MonoBehaviour
         
             try
             {
-                await ServerController.Instance.Rpc.UseWaveDefense(Common.gameConfig.Session);
+                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                {
+                    ModalController.Instance?.ShowError();
+                    return;
+                }
+                var used = await ServerController.Instance.Rpc.UseWaveDefense(Common.gameConfig.Session);
+                if (!used)
+                {
+                    ModalController.Instance?.ShowAlert(
+                        title: LanguageKeys.WaveDefenseModeDialogInsufficientTicketTitle.Text(),
+                        message: LanguageKeys.WaveDefenseModeDialogInsufficientTicketMsg.Text(),
+                        backdropType: ModalBackdropType.DarkOverlay
+                    );
+                    return;
+                }
                 await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>()
                     { ResourceCategories.Resource});
             
@@ -230,10 +250,11 @@ public class WaveDefendInitModalController : MonoBehaviour
                     initGameData = new RSInitGameData()
                     {
                         gameMode = GameMode.WaveDefense,
-                        waveDefenseData = new RSInitWaveDefenseData()   {
+                        waveDefenseData = new RSInitWaveDefenseData()
+                        {
                             myUnits = _selectedUnitConfigs,
-                            buffs = new List<string>() {_buffsNDefuffs[0]},
-                            debuffs = new List<string>() {_buffsNDefuffs[1]},
+                            buffs = _buffsNDefuffs.Count > 0 ? new List<string>() { _buffsNDefuffs[0] } : new List<string>(),
+                            debuffs = _buffsNDefuffs.Count > 1 ? new List<string>() { _buffsNDefuffs[1] } : new List<string>(),
                         }
                     }
                 }, true, forceClearPersistentAddressable: true);

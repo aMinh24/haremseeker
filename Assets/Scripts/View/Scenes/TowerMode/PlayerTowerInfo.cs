@@ -56,11 +56,16 @@ public class PlayerTowerInfo : MonoBehaviour
         this.rank.text = _playerInfo.rank.ToString();
         this.power.text = _playerInfo.power.ToString();
 
-        if (_playerInfo.unitIds == null) return;
+        var count = Game.TowerMode.TowerController.GetAvatarUnitCount(_playerInfo);
+        if (count == 0 || unitAvatars == null) return;
         for (int index = 0; index < unitAvatars.Count; index++)
         {
-            if (index > _playerInfo.unitIds.Count -1) return;
-            StartCoroutine(Common.RenderUnitAvatar(_playerInfo.unitIds[index], unitAvatars[index]));
+            if (index > count - 1) return;
+            var catalogId = Game.TowerMode.TowerController.ResolveCatalogUnitId(_playerInfo, index);
+            if (!string.IsNullOrEmpty(catalogId) && unitAvatars[index] != null)
+            {
+                StartCoroutine(Common.RenderUnitAvatar(catalogId, unitAvatars[index]));
+            }
         }
     }
     public void Select() {

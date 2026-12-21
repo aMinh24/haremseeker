@@ -46,12 +46,17 @@ namespace Game.WaveDefense.UI
 
         private void Start()
         {
-            _cardList.RenderUnits(_selectedUnitConfigs);
-            _spineList.Render(_selectedUnitConfigs);
-
-            _cardList.OnCardChanged = HandleOnUnitChanged;
-            _cardList.CanSelect = !HasEnoughUnitSelected;
-            _spineList.OnUnitRemoved = HandleOnUnitSpineDeselected;
+            if (_cardList != null)
+            {
+                _cardList.RenderUnits(_selectedUnitConfigs);
+                _cardList.OnCardChanged = HandleOnUnitChanged;
+                _cardList.CanSelect = !HasEnoughUnitSelected;
+            }
+            if (_spineList != null)
+            {
+                _spineList.Render(_selectedUnitConfigs);
+                _spineList.OnUnitRemoved = HandleOnUnitSpineDeselected;
+            }
 
             OpenTutorialModal();
             RenderConditions();
@@ -60,8 +65,9 @@ namespace Game.WaveDefense.UI
 
         private async void RenderConditions()
         {
+            if (Common.gameConfig?.WaveDefense == null) return;
             var conditions = await Common.gameConfig.WaveDefense.GetBuffDebuff();
-            if (conditions == null)
+            if (conditions == null || conditions.Count < 2)
             {
                 ModalController.Instance?.ShowAlert("Error", "Something went wrong. Try again!",
                     okText: "Return", onOk: () =>
@@ -70,16 +76,17 @@ namespace Game.WaveDefense.UI
                     });
                 return;
             }
-            _buffText.text = conditions[0].desc;
-            _debuffText.text = conditions[1].desc;
+            if (_buffText != null) _buffText.text = conditions[0].desc;
+            if (_debuffText != null) _debuffText.text = conditions[1].desc;
             // Counting to the end of today
-            _conditionTimer.Countdown(DateTime.Today.AddDays(1).AddTicks(+1));
-            _conditionRefresher.RefreshContentFitters();
+            _conditionTimer?.Countdown(DateTime.Today.AddDays(1).AddTicks(+1));
+            _conditionRefresher?.RefreshContentFitters();
         }
 
 
         private void OpenTutorialModal()
         {
+            if (Common.gameConfig?.GameStorage == null || ModalController.Instance == null) return;
             if (!Common.gameConfig.GameStorage.tutorialWaveDefenseCompleted)
             {
                 ModalController.Instance.OpenGameModeTutorial(
@@ -191,16 +198,16 @@ namespace Game.WaveDefense.UI
         {
 
             // var stageDataInMode = _stage.mode[Common.gameConfig.Campaign.PlayerData.currentPlayingMode];
-            var blackScene = Instantiate(_blackSceneGO, _guiCanvas.transform);
-            // var img = blackScene.transform.GetComponent<TranslucentImage>();
-            // var blackSceneCanvas = blackScene.GetComponent<Canvas>();
-            // blackSceneCanvas.sortingLayerName = "RewardSubscenes";
-            // var tw = img.DOColor(Color.black, 1f);
-            // yield return tw.WaitForCompletion();
+            if (_blackSceneGO != null && _guiCanvas != null)
+            {
+                Instantiate(_blackSceneGO, _guiCanvas.transform);
+            }
 
             var task1 = Common.gameConfig.WaveDefense.GetBuffDebuff();
             yield return new WaitUntil(() => task1.IsCompleted);
             var conditions = task1.Result;
+            var buffs = (conditions != null && conditions.Count > 0) ? new List<string>() { conditions[0].id } : new List<string>();
+            var debuffs = (conditions != null && conditions.Count > 1) ? new List<string>() { conditions[1].id } : new List<string>();
 
             Common.LoadScene(GameScenes.Game01, new RSLoadSceneData()
             {
@@ -210,8 +217,8 @@ namespace Game.WaveDefense.UI
                     waveDefenseData = new RSInitWaveDefenseData()
                     {
                         myUnits = _selectedUnitConfigs,
-                        buffs = new List<string>() { conditions[0].id },
-                        debuffs = new List<string>() { conditions[1].id },
+                        buffs = buffs,
+                        debuffs = debuffs,
                     }
                 }
             }, forceClearPersistentAddressable: true);

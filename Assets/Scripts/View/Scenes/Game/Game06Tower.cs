@@ -34,29 +34,55 @@ namespace Game
             // gameHID.isReadyButton = true;
             // gameHID.buttonClick = OnHIDClick;
             // gameHID.cardClick = OnHIDCardClick;
-            GameHud.OnActionBtnClick = TryEndAction;
-            GameHud.OnDebugBtnClick = OnHIDCardClick;
+            if (GameHud != null)
+            {
+                GameHud.OnActionBtnClick = TryEndAction;
+                GameHud.OnDebugBtnClick = OnHIDCardClick;
+            }
 
             //init units
             var unitIndexers = new List<InitUnitData>();
             if (Mode == GameMode.Tower)
             {
-                var towerData = Common.LoadSceneData.initGameData.towerData;
-                enemyCardList = towerData.enemyCards;
-                _enemyUnitSpecs = towerData.enemySpecs;
+                var towerData = Common.LoadSceneData?.initGameData?.towerData;
+                var myUnits = (towerData?.myUnits != null && towerData.myUnits.Count > 0)
+                    ? towerData.myUnits
+                    : ((Common.gameConfig?.AccountUnits != null && Common.gameConfig.AccountUnits.Count >= 3)
+                        ? Common.gameConfig.AccountUnits.Take(3).ToList()
+                        : (Common.gameConfig?.Units ?? new List<UnitConfig>()).Take(3).ToList());
+                var enemyUnits = (towerData?.enemyUnits != null && towerData.enemyUnits.Count > 0)
+                    ? towerData.enemyUnits
+                    : (Common.gameConfig?.Units ?? new List<UnitConfig>()).Take(3).ToList();
+
+                enemyCardList = towerData?.enemyCards != null ? new List<string>(towerData.enemyCards) : new List<string>();
+                _enemyUnitSpecs = towerData?.enemySpecs;
 
                 print($"Unit cards: [{string.Join(",", enemyCardList)}]");
-                print($"Unit towerUnits: [{string.Join(",", towerData.enemyUnits.Select(x => x.unitInfo.id))}]");
+                print($"Unit towerUnits: [{string.Join(",", enemyUnits.Where(x => x?.unitInfo != null).Select(x => x.unitInfo.id))}]");
 
-                unitIndexers.AddRange(towerData.myUnits.Select(x => new InitUnitData()
+                unitIndexers.AddRange(myUnits.Where(x => x?.unitInfo != null).Select(x => new InitUnitData()
                     { unitId = x.unitInfo.id, unitConfig = x, initType = UnitInitType.PvpHost, isEnemy = false }));
-                unitIndexers.AddRange(towerData.enemyUnits.Select(x => new InitUnitData()
+                unitIndexers.AddRange(enemyUnits.Where(x => x?.unitInfo != null).Select(x =>
                 {
-                    unitId = x.unitInfo.id, unitConfig = x, initType = UnitInitType.PvpGuest, isEnemy = true,
-                    customStorage = _enemyUnitSpecs
+                    if (x.resource == null && _enemyUnitSpecs?.unitLiveStats != null)
+                    {
+                        var matchedSpec = _enemyUnitSpecs.unitLiveStats.FirstOrDefault(s =>
+                            s != null && s.id == x.unitInfo.id && !string.IsNullOrEmpty(s.userResourceId));
+                        if (matchedSpec != null)
+                        {
+                            x = new UnitConfig(new HaremSeeker.Offline.RpcResource
+                            {
+                                Id = matchedSpec.userResourceId,
+                                ResourceId = x.unitInfo.id
+                            }, x.unitInfo);
+                        }
+                    }
+                    return new InitUnitData()
+                    {
+                        unitId = x.unitInfo.id, unitConfig = x, initType = UnitInitType.PvpGuest, isEnemy = true,
+                        customStorage = _enemyUnitSpecs
+                    };
                 }));
-                
-                
             }
             else
             {
@@ -166,9 +192,15 @@ namespace Game
             SetGameState(GameState.ActionPhase);
             CleanUpBeforeActionPhase();
 
-            while (!_isOpponentReady)
+            var waited = 0f;
+            while (!_isOpponentReady && waited < 3f)
             {
                 yield return Helper.Delay(0.25f);
+                waited += 0.25f;
+            }
+            if (!_isOpponentReady)
+            {
+                yield return ProcessTowerCampaignPostCommandPhase();
             }
 
             yield return ValidateCardPlaced();
