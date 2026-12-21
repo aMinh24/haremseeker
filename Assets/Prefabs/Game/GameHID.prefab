@@ -909,7 +909,6 @@ MonoBehaviour:
   debugPhaseText: {fileID: 0}
   waveCounter: {fileID: 224359608925883997}
   _btnSpeedUp: {fileID: 4307476372954835252}
-  BtnGreenText: {fileID: 3481380480104928176}
   BtnRedText: {fileID: 3701281117625414378}
   _unitCircleTpl: {fileID: 7585546174741182542}
   _allyUnitCircleContainer: {fileID: 4838973434025298817}
@@ -1077,20 +1076,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: -2.85
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2398,6 +2400,7 @@ SortingGroup:
   m_SortingLayer: 21
   m_SortingOrder: 11
   m_SortAtRoot: 0
+  m_Sort3DAs2D: 0
 --- !u!4 &7848384959156432523 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6385671465310886033, guid: b2ad52ac577f71347bb70f264b2d9e5b, type: 3}
@@ -2544,6 +2547,10 @@ PrefabInstance:
       value: 10
       objectReference: {fileID: 0}
     - target: {fileID: 8391630519675700160, guid: 553c444010dc776448894405e5cef03f, type: 3}
+      propertyPath: m_TextWrappingMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8391630519675700160, guid: 553c444010dc776448894405e5cef03f, type: 3}
       propertyPath: m_enableAutoSizing
       value: 0
       objectReference: {fileID: 0}
@@ -2645,3 +2652,4 @@ SortingGroup:
   m_SortingLayer: 21
   m_SortingOrder: 10
   m_SortAtRoot: 0
+  m_Sort3DAs2D: 0
