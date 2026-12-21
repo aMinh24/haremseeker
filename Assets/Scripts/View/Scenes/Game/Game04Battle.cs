@@ -205,10 +205,15 @@ namespace Game
             yield return CleanUpEnemies();
             LogGamePhase(GamePhases.BossPhase);
             yield return ProcessTryEndActionPhaseBoss();
-            var bossId = Common.gameConfig.Campaign.Boss.unitInfo.id;
+            var bossId = Common.gameConfig.Campaign?.Boss?.unitInfo?.id;
+            if (string.IsNullOrEmpty(bossId))
+            {
+                IsShowingBoss = false;
+                yield break;
+            }
 
-            SoundManager.Instance.SetBgVolumeFade(0, 1.5f);
-            SoundManager.Instance.PlayBgMusic(BgAudios.Boss, true);
+            SoundManager.Instance?.SetBgVolumeFade(0, 1.5f);
+            SoundManager.Instance?.PlayBgMusic(BgAudios.Boss, true);
 
             if (Mode != GameMode.Playback)
             {
@@ -426,7 +431,8 @@ namespace Game
                         LogGameForfeit();
                         }else{
                             if(Mode == GameMode.Host){
-                        string winName = result == Helper.config.WIN ? Common.gameConfig.Owner.name : (Player1.name == Common.gameConfig.Owner.name ? Player2.name : Player1.name);
+                        var ownerName = Common.gameConfig.Owner?.name ?? Player1?.name ?? "Player 1";
+                        string winName = result == Helper.config.WIN ? ownerName : (Player1?.name == ownerName ? Player2?.name : Player1?.name);
                         LogGameOver(result, winName);
                             }
                         }
@@ -475,8 +481,10 @@ namespace Game
             }
 
             DebugCommandController.CanCommand = false;
+            if (gameEndScene == null) yield break;
             var obj = Instantiate(gameEndScene.gameObject, new Vector3(0, 0), Quaternion.identity);
             var endScene = obj.GetComponent<GameEndScene>();
+            ActiveGameEndScene = endScene;
             endScene.game01 = this;
             endScene.Result = result;
         }

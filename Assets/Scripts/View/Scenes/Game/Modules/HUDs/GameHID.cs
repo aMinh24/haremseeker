@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Game.Interfaces;
 using Game.Managers;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Spine.Unity;
 using UnityEngine;
@@ -693,21 +694,18 @@ namespace Game
                         shouldLeave = false;
                         break;
                     case GameMode.Watcher:
-                        await Common.gameConfig.Arena.CleanUpAfterChallenge();
+                        OfflineNetworkGuard.Default.RecordBlocked("GameHID.WatcherLeave", "Online Arena disabled in offline mode");
                         break;
                     case GameMode.Host or GameMode.Client:
-                        // Arena mode
                         await game01.LeaveBattleProcess();
-                        //23/10/24 Khoa Turn of : case forfeit and gameEndScene -> funt SummarizeMatch run double
-                       // await Common.gameConfig.Arena.SummarizeMatch(false, false, true); 
-                        await Common.gameConfig.Arena.CleanUpAfterChallenge(IsLeaveReal: false);
+                        OfflineNetworkGuard.Default.RecordBlocked("GameHID.ArenaCleanup", "Online Arena disabled in offline mode");
                         StartCoroutine(game01.Forfeit());
-                        ModalController.Instance.CloseModal();
+                        ModalController.Instance?.CloseModal();
                         shouldLeave = false;
                         break;
                 }
                 
-                Tracker.Instance.TrackActionEvent(EventName.quitBattle.ToString(), new Dictionary<string, object>()
+                Tracker.Instance?.TrackActionEvent(EventName.quitBattle.ToString(), new Dictionary<string, object>()
                 {
                     { "gameMode", game01.Mode.ToString() },
                     { "quitBattleReason", "abandon match" },

@@ -158,7 +158,8 @@ namespace Game
 
         public SkeletonDataAsset GetDamageEffectDataAsset(DamageReason damageReason)
         {
-            return !damageMapKeys.ContainsKey(damageReason) ? null : loadedDamageEffectDataAssets[damageMapKeys[damageReason]];
+            if (loadedDamageEffectDataAssets == null || !damageMapKeys.TryGetValue(damageReason, out var key)) return null;
+            return loadedDamageEffectDataAssets.TryGetValue(key, out var sda) ? sda : null;
         }
         
         // public IEnumerator RetrieveDamageEffectDataAssetsByDmgReason(DamageReason damageReason)
@@ -266,7 +267,8 @@ namespace Game
 
         public SkeletonDataAsset GetEffectDataAsset(string unitShardId)
         {
-            return !EffectDataAssetKeyMaps.ContainsKey(unitShardId) ? null : loadedEffectDataAssets[EffectDataAssetKeyMaps[unitShardId]] ;
+            if (string.IsNullOrEmpty(unitShardId) || loadedEffectDataAssets == null || !EffectDataAssetKeyMaps.TryGetValue(unitShardId, out var key)) return null;
+            return loadedEffectDataAssets.TryGetValue(key, out var sda) ? sda : null;
         }
 
         public IEnumerator RetrieveEffectDataAssetByUnitShard(string unitShardId)
@@ -282,6 +284,7 @@ namespace Game
         }
         public IEnumerator RetrieveEffectDataAsset(string addressable)
         {
+            loadedEffectDataAssets ??= new Dictionary<string, SkeletonDataAsset>();
             if (!loadedEffectDataAssets.ContainsKey(addressable))
             {
                 SkeletonDataAsset result = null;
@@ -528,15 +531,17 @@ namespace Game
 
         public GameObject GetFxPrefab(GameResourceFx gameResourceFx)
         {
-            return !loadedFxPrefabs.ContainsKey(FxPrefabKeyMaps[gameResourceFx]) ? null : loadedFxPrefabs[FxPrefabKeyMaps[gameResourceFx]];
+            if (loadedFxPrefabs == null || !FxPrefabKeyMaps.TryGetValue(gameResourceFx, out var key)) return null;
+            return loadedFxPrefabs.TryGetValue(key, out var prefab) ? prefab : null;
         }
 
 
         public IEnumerator RetrieveFxPrefab(GameResourceFx gameResourceFx)
         {
             var key = FxPrefabKeyMaps[gameResourceFx];
+            loadedFxPrefabs ??= new Dictionary<string, GameObject>();
             
-            if (loadedFxPrefabs is not null && loadedFxPrefabs.ContainsKey(key))
+            if (loadedFxPrefabs.ContainsKey(key))
             {
                 yield return loadedFxPrefabs[key];
             }
@@ -620,7 +625,9 @@ namespace Game
 
         public GameObject GetSubUnitFx(int index)
         {
-            return subUnitFxKeyMaps.Count <= index ? null : loadedSubUnitFx[subUnitFxKeyMaps.Keys.ToList()[index]];
+            if (loadedSubUnitFx == null || index < 0 || subUnitFxKeyMaps.Count <= index) return null;
+            var key = subUnitFxKeyMaps.Keys.ElementAt(index);
+            return loadedSubUnitFx.TryGetValue(key, out var prefab) ? prefab : null;
         }
 
         #endregion
@@ -665,7 +672,8 @@ namespace Game
 
         public GameObject GetCellSpawnable(GameResourceCellObj gameResourceCellObj)
         {
-            return !loadedCellSpawnable.ContainsKey(CellSpawnableKeyMaps[gameResourceCellObj]) ? null : loadedCellSpawnable[CellSpawnableKeyMaps[gameResourceCellObj]];
+            if (loadedCellSpawnable == null || !CellSpawnableKeyMaps.TryGetValue(gameResourceCellObj, out var key)) return null;
+            return loadedCellSpawnable.TryGetValue(key, out var prefab) ? prefab : null;
         }
         
 
@@ -729,8 +737,10 @@ namespace Game
 
         public SkeletonDataAsset GetCellSkeleton(ElementType elementType, bool isCell3 = false)
         {
-            var key = isCell3 ? cellSkeleton3KeyMaps[elementType] : cellSkeletonKeyMaps[elementType];
-            return !loadedCellSkeletons.ContainsKey(key) ? null : loadedCellSkeletons[key] ;
+            if (loadedCellSkeletons == null) return null;
+            var map = isCell3 ? cellSkeleton3KeyMaps : cellSkeletonKeyMaps;
+            if (!map.TryGetValue(elementType, out var key)) return null;
+            return loadedCellSkeletons.TryGetValue(key, out var sda) ? sda : null;
         }
         
         #endregion

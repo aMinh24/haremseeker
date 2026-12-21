@@ -91,9 +91,16 @@ public class GameLoading : MonoBehaviour
 		
 		Sprite result = null;
 		yield return Common.Run<Sprite>(Common.loadSprite(bgs[Common.random.Next(bgs.Count())]), (output) => result = output);
-		spriteRenderer.sprite = result;
+		if (spriteRenderer != null) spriteRenderer.sprite = result;
 
-		quoteText.text = GetQuote();
+		try
+		{
+			if (quoteText != null) quoteText.text = GetQuote();
+		}
+		catch (Exception e)
+		{
+			Debug.LogWarning($"[GameLoading] GetQuote failed: {e.Message}");
+		}
 
 		#if UNITY_EDITOR
 		duration = 0.1f;
@@ -123,7 +130,7 @@ public class GameLoading : MonoBehaviour
 	public IEnumerator Hide(Action onAfterHide = null)
 	{
 		yield return UpdateState(false, duration);
-		ModalController.Instance.ClearLoading();
+		ModalController.Instance?.ClearLoading();
 		onAfterHide?.Invoke();
 	}
 
@@ -132,19 +139,23 @@ public class GameLoading : MonoBehaviour
 		flag++;
 		var currentFlag = flag;
 		var hideEndState = false;
-		var textColor = quoteText.color;
+		var textColor = quoteText != null ? quoteText.color : Color.white;
 
 		while (!isLoaded)
 		{
 			if(currentFlag != flag) yield break;
-			yield return new WaitForEndOfFrame();
+			yield return null;
 		}
+
+		#if UNITY_EDITOR
+		animDuration = Mathf.Min(animDuration, duration);
+		#endif
 
 		textColor.a = isShow ? 0 : 1;
 		logoColor = color = isShow ? Color.black : Color.white;
 		setLogoColor(logoColor);
-		spriteRenderer.color = color;
-		quoteText.color = textColor;
+		if (spriteRenderer != null) spriteRenderer.color = color;
+		if (quoteText != null) quoteText.color = textColor;
 		
 		
 		var anim = new AnimateHelper(animDuration, 1, 0);
@@ -189,7 +200,7 @@ public class GameLoading : MonoBehaviour
 			setLogoColor(logoColor);
 			quoteText.color = textColor;
 
-			yield return new WaitForEndOfFrame();
+			yield return null;
 		}
 		
 		if(currentFlag != flag) yield break;

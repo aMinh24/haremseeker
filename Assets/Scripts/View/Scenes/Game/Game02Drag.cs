@@ -330,7 +330,7 @@ namespace Game
         /// <param name="mousePosition"></param>
         private void OnCircleClick(UnitCircle obj, Vector3 mousePosition)
         {
-            SoundManager.Instance.PlaySfx(SfxClips.UnitDragUp);
+            SoundManager.Instance?.PlaySfx(SfxClips.UnitDragUp);
 
             _lastUnitCircle = obj;
 
@@ -416,7 +416,7 @@ namespace Game
 
             ActionLogger.Info(
                 $"> Showing unit {unit.UnitConfig.unitInfo.id} ({unit.UniqueId}) on {cell.location.ToString()}");
-            SoundManager.Instance.PlaySfx(SfxClips.UnitDragDown);
+            SoundManager.Instance?.PlaySfx(SfxClips.UnitDragDown);
 
             if (!unit.gameObject.activeSelf) unit.gameObject.SetActive(true);
 
@@ -774,7 +774,8 @@ namespace Game
                 var playerUnits = units.Where(x => !x.isEnemy);
                 foreach (var item in playerUnits)
                 {
-                    unitCards.AddRange(item.UnitConfig.cards);
+                    if (item.UnitConfig?.cards != null)
+                        unitCards.AddRange(item.UnitConfig.cards);
                 }
             }
             else
@@ -1176,7 +1177,7 @@ namespace Game
                     item.SetSortingLayer(layerName ?? "");
                 }
 
-                yield return new WaitForEndOfFrame();
+                yield return null;
                 bctemp3.Transform(cellInfo);
 
                 //validate blocks

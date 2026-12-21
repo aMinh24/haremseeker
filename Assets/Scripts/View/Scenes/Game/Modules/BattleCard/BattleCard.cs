@@ -503,7 +503,7 @@ namespace Game
             {
                 temp2.update();
                 if (!temp.update()) break;
-                yield return new WaitForEndOfFrame();
+                yield return null;
             }
 
             onComplete?.Invoke();

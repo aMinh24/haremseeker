@@ -37,7 +37,7 @@ public class GameLoadingController : MonoBehaviour
             else
             {
                 blackBG.gameObject.SetActive(false);
-                StartCoroutine( gameLoading.Hide());
+                if (gameLoading != null) StartCoroutine(gameLoading.Hide());
             }
             
             // StartCoroutine( gameLoading.Hide());
@@ -72,10 +72,15 @@ public class GameLoadingController : MonoBehaviour
     private IEnumerator CheckAndDestroyGameLoading()
     {
         yield return new WaitForSeconds(10f);
-        // Kiểm tra nếu gameLoading khác null thì destroy nó
         if (gameLoading != null)
         {
-            DestroyImmediate(gameLoading);
+            var loadingGo = gameLoading.gameObject;
+            gameLoading = null;
+            Destroy(loadingGo);
         }
+        if (blackBG != null) blackBG.gameObject.SetActive(false);
+        MouseMgr.SetVisible(true);
+        Common.gameConfig.isGameLoaded = true;
+        OnGameLoaded?.Invoke();
     }
 }

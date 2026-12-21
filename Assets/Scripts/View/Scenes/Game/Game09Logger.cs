@@ -69,19 +69,19 @@ namespace Game
                     {
                         { RSInitArenaModeType.Custom, ArenaGameType.Custom },
                         { RSInitArenaModeType.MatchMaking, ArenaGameType.Matchmaking }
-                    }, Common.LoadSceneData.initGameData.arenaData.type);
+                    }, Common.LoadSceneData?.initGameData?.arenaData?.type ?? RSInitArenaModeType.Custom);
                     break;
                 }
                 case GameMode.Campaign:
                 {
-                    LogData.stageId = Common.gameConfig.Campaign.PlayingStage?.id;
-                    LogData.chapterId = Common.gameConfig.Campaign.CurrentMap?.id;
+                    LogData.stageId = Common.gameConfig.Campaign?.PlayingStage?.id;
+                    LogData.chapterId = Common.gameConfig.Campaign?.CurrentMap?.id;
                     LogData.level = Common.GetValueOrDefault(new Dictionary<RSInitCampaignModeType, string>()
                     {
                         { RSInitCampaignModeType.Easy, CampaignGameType.Easy },
                         { RSInitCampaignModeType.Normal, CampaignGameType.Normal },
                         { RSInitCampaignModeType.Hard, CampaignGameType.Hard }
-                    }, Common.LoadSceneData.initGameData.campaignStageData.type);
+                    }, Common.LoadSceneData?.initGameData?.campaignStageData?.type ?? RSInitCampaignModeType.Easy);
                     break;
                 }
                 case GameMode.RogueLike:

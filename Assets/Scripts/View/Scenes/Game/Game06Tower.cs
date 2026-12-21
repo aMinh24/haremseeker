@@ -60,22 +60,28 @@ namespace Game
             }
             else
             {
-                var campaignData = Common.LoadSceneData.initGameData.campaignStageData;
-                unitIndexers.AddRange(campaignData.myUnits
-                    .Select(item => new InitUnitData()
-                    {
-                        unitId = item.unitInfo.id, unitConfig = item, initType = UnitInitType.Campaign, isEnemy = false
-                    })
-                    .ToList());
-                unitIndexers.AddRange(campaignData.enemyUnits
-                    .Select(item => new InitUnitData()
-                    {
-                        unitId = item.unitInfo.id, unitConfig = item, initType = UnitInitType.Campaign, isEnemy = true,
-                        powerMultipler = campaignData.increasedPower
-                    })
-                    .ToList());
+                var campaignData = Common.LoadSceneData?.initGameData?.campaignStageData;
+                if (campaignData?.myUnits != null)
+                {
+                    unitIndexers.AddRange(campaignData.myUnits
+                        .Select(item => new InitUnitData()
+                        {
+                            unitId = item.unitInfo.id, unitConfig = item, initType = UnitInitType.Campaign, isEnemy = false
+                        })
+                        .ToList());
+                }
+                if (campaignData?.enemyUnits != null)
+                {
+                    unitIndexers.AddRange(campaignData.enemyUnits
+                        .Select(item => new InitUnitData()
+                        {
+                            unitId = item.unitInfo.id, unitConfig = item, initType = UnitInitType.Campaign, isEnemy = true,
+                            powerMultipler = campaignData.increasedPower
+                        })
+                        .ToList());
+                }
                 
-                if (campaignData.cards is not null)
+                if (campaignData?.cards?.terrainShards != null && campaignData.cards.unitShards != null)
                 {
                     var tempCards = Common.genCardList("campaign",
                         campaignData.cards.terrainShards.Count,
@@ -97,16 +103,17 @@ namespace Game
             
             if (Mode == GameMode.Tower)
             {
-                var towerData = Common.LoadSceneData.initGameData.towerData;
-                Tracker.Instance.TrackPVPTowerBattleEvent("PVP Start Match", Mode, towerData, gameId);
+                var towerData = Common.LoadSceneData?.initGameData?.towerData;
+                if (towerData != null)
+                    Tracker.Instance?.TrackPVPTowerBattleEvent("PVP Start Match", Mode, towerData, gameId);
             }
             else
             {
-                Tracker.Instance.TrackPVEBattleEvent(EventName.pveStartMatch.ToString(), Common.gameConfig.Campaign, GetInitUnitDatas(),
+                Tracker.Instance?.TrackPVEBattleEvent(EventName.pveStartMatch.ToString(), Common.gameConfig.Campaign, GetInitUnitDatas(),
                     gameId);
                 Logger.Info("InitGameTowerCampaign -> Boss",
-                    JsonConvert.SerializeObject(Common.gameConfig.Campaign.Boss));
-                HasBoss = Common.gameConfig.Campaign.Boss != null;
+                    JsonConvert.SerializeObject(Common.gameConfig.Campaign?.Boss));
+                HasBoss = Common.gameConfig.Campaign?.Boss != null;
             }
             
             //load game resource for card later

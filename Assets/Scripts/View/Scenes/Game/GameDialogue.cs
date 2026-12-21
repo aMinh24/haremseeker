@@ -17,6 +17,13 @@ namespace Game
         class Game01 : MonoBehaviour
     {
         private DemoChat _currentDialog;
+
+        public bool SkipActiveDialogueForTest()
+        {
+            if (_currentDialog == null) return false;
+            _currentDialog.SkipForTest();
+            return true;
+        }
         private IEnumerator ShowDialogue(List<BattleUnit> actors, List<List<string>> chatlines)
         {
             if(_currentDialog != null){
@@ -76,10 +83,11 @@ namespace Game
             var scriptUnits = new List<BattleUnit>();
             var scriptContents = new List<List<string>>();
 
-            var script = Common.gameConfig.Campaign.PlayingStage.script;
+            var script = Common.gameConfig.Campaign?.PlayingStage?.script;
             if (script == null) yield break;
 
             var stageScript = isBossScript ? script.preBossBattle : script.preBattle;
+            if (stageScript == null || stageScript.Count == 0) yield break;
             var enemies = GetEnemyUnits(true, true, includeSubUnits: false);
             var allies = GetAllyUnits(true, true, includeSubUnits: false);
             stageScript.ForEach(item =>

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Game.Constants;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -133,14 +134,14 @@ namespace Game
         private void LeaveMatch()
         {
             if (CanTriggerDebugButton) return;
-            Common.gameConfig.Arena.LeaveMatch();
+            OfflineNetworkGuard.Default.RecordBlocked("Game01Debug.LeaveMatch", "Online Arena disabled in offline mode");
         }
 
         [Button]
         private void JoinMatch()
         {
             if (CanTriggerDebugButton) return;
-            Common.gameConfig.Arena.JoinMatch();
+            OfflineNetworkGuard.Default.RecordBlocked("Game01Debug.JoinMatch", "Online Arena disabled in offline mode");
         }
 
         [Button]
@@ -484,7 +485,7 @@ namespace Game
             var backdropType = ModalBackdropType.Blur;
             if (menuType == GameDebugMenuType.CardMenu) backdropType = ModalBackdropType.None;
 
-            ModalController.Instance.OpenModal(debugMenuPrefab.gameObject, modal =>
+            ModalController.Instance?.OpenModal(debugMenuPrefab.gameObject, modal =>
             {
                 var controller = modal.GetComponent<GameDebugMenu>();
                 controller.gameController = this;

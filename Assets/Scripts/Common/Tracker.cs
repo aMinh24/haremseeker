@@ -76,12 +76,7 @@ public class Tracker: MonoBehaviour
         
         public void TrackScreenEvent(string screenName)
         {
-                // if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                
-                // ServerController.Instance.Tracking.Screen(screenName);
-                Logger.Info("Track Screen Event " + JsonConvert.SerializeObject(screenName));
-
+                if (string.IsNullOrEmpty(screenName)) return;
                 ExecuteHandlers(EventName.goToScene.ToString(), new Dictionary<string, object>()
                 {
                         { "name", screenName }
@@ -90,48 +85,31 @@ public class Tracker: MonoBehaviour
         
         public void TrackActionEvent(string eventName, Dictionary<string, object> data = null)
         {
-                ExecuteHandlers(eventName,data);
-
-                //temp disable
-
-                // if (ServerController.Instance is null) return;
-                // if (Common.gameConfig.Session is null) return;
-
-                // if (data != null)
-                // {
-                //         await SendData(eventName,data);
-                // }
-
+                if (string.IsNullOrEmpty(eventName)) return;
+                ExecuteHandlers(eventName, data);
         }
 
-        public async Task SendData(string eventName, Dictionary<string, object> data = null)
+        public Task SendData(string eventName, Dictionary<string, object> data = null)
         {
-                if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                if (data is null) return;
-                await ServerController.Instance.Rpc.DataLog(Common.gameConfig.Session, new Dictionary<string,object>()
-                {
-                        {"event", eventName},
-                        {"data",data}
-                });
+                return Task.CompletedTask;
         }
 
         public void TrackPVEBattleEvent(string eventName, CampaignController campaign, List<BattleUnitData> battleUnits, string gameId)
         {
-                if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                var mapId = campaign.PlayerData.currentMapId;
-                var stageId = campaign.PlayingStage.id;
-                var gameMode = campaign.PlayerData.currentPlayingMode.ToString();
-
-                var battleUnitClientIds = battleUnits.Select(unit => unit.clientId);
-                ExecuteHandlers(eventName,new Dictionary<string, object>()
+                if (string.IsNullOrEmpty(eventName)) return;
+                var mapId = campaign?.PlayerData?.currentMapId ?? string.Empty;
+                var stageId = campaign?.PlayingStage?.id ?? string.Empty;
+                var gameMode = campaign?.PlayerData?.currentPlayingMode.ToString() ?? string.Empty;
+                var battleUnitClientIds = battleUnits != null
+                        ? battleUnits.Where(unit => unit != null).Select(unit => unit.clientId)
+                        : Enumerable.Empty<string>();
+                ExecuteHandlers(eventName, new Dictionary<string, object>()
                 {
-                        {"gameId", gameId},
-                        {"mapId",mapId},
-                        {"stageId",stageId},
-                        {"gameMode",gameMode},
-                        {"battleUnitClientIds", string.Join(",",battleUnitClientIds)}
+                        {"gameId", gameId ?? string.Empty},
+                        {"mapId", mapId},
+                        {"stageId", stageId},
+                        {"gameMode", gameMode},
+                        {"battleUnitClientIds", string.Join(",", battleUnitClientIds)}
                 });
         }
         
@@ -142,20 +120,17 @@ public class Tracker: MonoBehaviour
                 string gameId
         )
         {
-                if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                var me = arenaController.PlayerData;
-                // var opponent = arenaController.OpponentPlayerData;
-                ExecuteHandlers(eventName,new Dictionary<string, object>()
+                if (string.IsNullOrEmpty(eventName)) return;
+                var me = arenaController?.PlayerData;
+                ExecuteHandlers(eventName, new Dictionary<string, object>()
                 {
-                        {"gameId", gameId},
+                        {"gameId", gameId ?? string.Empty},
                         {"gameMode", mode},
-                        {"meWinCount", me.winCount},
-                        {"meLossCount", me.lossCount},
-                        {"meStreakCount", me.streakCount},
-                        {"meArenaUnitIds", string.Join(",",me.arenaUnitIds)},
-                        {"meArenaUnitResourceIds",  string.Join(",",me.arenaUnitResourceIds)},
-                        // {"opponent", opponent}
+                        {"meWinCount", me?.winCount ?? 0},
+                        {"meLossCount", me?.lossCount ?? 0},
+                        {"meStreakCount", me?.streakCount ?? 0},
+                        {"meArenaUnitIds", me?.arenaUnitIds != null ? string.Join(",", me.arenaUnitIds) : string.Empty},
+                        {"meArenaUnitResourceIds", me?.arenaUnitResourceIds != null ? string.Join(",", me.arenaUnitResourceIds) : string.Empty},
                 });
         }
         
@@ -166,24 +141,11 @@ public class Tracker: MonoBehaviour
                 string gameId
         )
         {
-                if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                var myUnit = Utility.GetUnitConfigListTrack(towerData.myUnits);
-                var enemyUnit = Utility.GetUnitConfigListTrack(towerData.enemyUnits);
+                if (string.IsNullOrEmpty(eventName)) return;
                 ExecuteHandlers(eventName, new Dictionary<string, object>()
                 {
-                        {"gameId",gameId},
+                        {"gameId", gameId ?? string.Empty},
                         {"gameMode", mode},
-                        // {"me", new Dictionary<string, object>()
-                        // {
-                        //         {"towerData", towerData.myTowerData},
-                        //         {"units", myUnit},
-                        // }},
-                        // {"opponent", new Dictionary<string, object>()
-                        // {
-                        //         {"towerData", towerData.enemyTowerData},
-                        //         {"units", enemyUnit},
-                        // }}
                 });
         }
         
@@ -195,18 +157,14 @@ public class Tracker: MonoBehaviour
                 ArenaController arenaController = null,
                 PlayerTowerModeData myTowerModeData = null,
                 PlayerTowerModeData opponentTowerModeData = null
-                ){
-                
-                if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                
-                if(result is null) return;
+                )
+        {
+                if (result is null) return;
                 
                 var eventName = "";
-
                 var resultDict = new Dictionary<string, object>()
                 {
-                        {"gameId", gameId},
+                        {"gameId", gameId ?? string.Empty},
                         { "isVictory", result.isVictory },
                         { "rankStr", result.isVictory ? result.rank.ToString() : CampaignRank.F.ToString() },
                         { "matchTime", result.gameTime.ToString() }
@@ -219,25 +177,17 @@ public class Tracker: MonoBehaviour
                         case GameMode.WaveDefense:
                                 eventName = EventName.pveFinishMatch.ToString();
                                 resultDict.Add("gameMode", mode.ToString());
-                                // resultDict.Add("playerData", campaignController.PlayerData);
                                 break;
                         case GameMode.Host:
                         case GameMode.Client:
-                                eventName = EventName.pvpFinishMatch.ToString();
-                                resultDict.Add("gameMode", mode.ToString());
-                                // resultDict.Add("me", arenaController.PlayerData);
-                                // resultDict.Add("opponent", arenaController.OpponentPlayerData);
-                                break;
                         case GameMode.Tower:
                                 eventName = EventName.pvpFinishMatch.ToString();
                                 resultDict.Add("gameMode", mode.ToString());
-                                // resultDict.Add("me", myTowerModeData);
-                                // resultDict.Add("opponent", opponentTowerModeData);
                                 break;
                         default: 
                                 break;
                 }
-                ExecuteHandlers(eventName, resultDict);
+                if (!string.IsNullOrEmpty(eventName)) ExecuteHandlers(eventName, resultDict);
         }
 
         public void TrackCommandPhaseEvent(
@@ -249,34 +199,25 @@ public class Tracker: MonoBehaviour
                 string gameId
         )
         {
-                if (ServerController.Instance is null) return;
-                if (Common.gameConfig.Session is null) return;
-                
-                var battleUnitList = new BattleUnitListTrack();
-
-                foreach (var battleUnit in battleUnits)
-                {
-                        
-                        battleUnitList.battleUnits.Add(battleUnit);
-                }
-
-                var myCardList = new List<CardConfigTrack>();
-                foreach (var aCard in availableCards)
-                {
-                        myCardList.Add(new CardConfigTrack(aCard.cardId));
-                }
-
                 var myCells = new List<BattleCellInfoTrack>();
                 var myCell3s = new List<BattleCellInfoTrack>();
 		
-                foreach (var bc in battleCells)
+                if (battleCells != null)
                 {
-                        myCells.Add(new BattleCellInfoTrack(bc.Info.id, new List<RSPoint>() {bc.location}));
+                        foreach (var bc in battleCells)
+                        {
+                                if (bc?.Info == null) continue;
+                                myCells.Add(new BattleCellInfoTrack(bc.Info.id, new List<RSPoint>() { bc.location }));
+                        }
                 }
 			
-                foreach (var bc3 in battleCell3s)
+                if (battleCell3s != null)
                 {
-                        myCell3s.Add(new BattleCellInfoTrack(bc3.cellInfo.id, bc3.Locations));
+                        foreach (var bc3 in battleCell3s)
+                        {
+                                if (bc3?.cellInfo == null) continue;
+                                myCell3s.Add(new BattleCellInfoTrack(bc3.cellInfo.id, bc3.Locations));
+                        }
                 }
 		
                 var eventName = "";
@@ -292,10 +233,11 @@ public class Tracker: MonoBehaviour
                                 break;
                 }
 
+                if (string.IsNullOrEmpty(eventName)) return;
                 ExecuteHandlers(eventName, new Dictionary<string, object>()
                 {
-                        {"gameId",gameId},
-                        {"gameMode",gameMode.ToString()},
+                        {"gameId", gameId ?? string.Empty},
+                        {"gameMode", gameMode.ToString()},
                         {"battleUnits", battleUnits},
                         {"battleCells", myCells},
                         {"battleCell3s", myCell3s},
@@ -307,32 +249,26 @@ public class Tracker: MonoBehaviour
                 public static UnitConfigListTrack GetUnitConfigListTrack(List<UnitConfig> units)
                 {
                         var unitConfigList = new UnitConfigListTrack();
+                        if (units == null) return unitConfigList;
                 
                         foreach (var unit in units)
                         {
+                                if (unit?.unitInfo == null) continue;
                                 var unitConfig = new UnitConfigTrack(
                                         new UnitInfoTrack(
                                                 unit.unitInfo.id,
-                                                // unit.unitInfo.height,
-                                                // unit.unitInfo.name,
-                                                // unit.unitInfo.type,
-                                                // unit.unitInfo.element,
-                                                unit.unitInfo.isBoss ,
-                                                // unit.unitInfo.action,
-                                                // unit.unitInfo.atk,
-                                                // unit.unitInfo.hp,
-                                                // unit.unitInfo.spd,
-                                                // unit.unitInfo.eql,
-                                                // unit.unitInfo.skills,
+                                                unit.unitInfo.isBoss,
                                                 unit.unitInfo.items,
                                                 unit.unitInfo.gears
                                         ));
                         
-                                foreach (var card in unit.cards)
+                                if (unit.cards != null)
                                 {
-                                        var cardConfig = new CardConfigTrack(card.cardInfo.id);
-                                
-                                        unitConfig.cards.Add(cardConfig);
+                                        foreach (var card in unit.cards)
+                                        {
+                                                if (card?.cardInfo == null) continue;
+                                                unitConfig.cards.Add(new CardConfigTrack(card.cardInfo.id));
+                                        }
                                 }
 
                                 unitConfigList.unitConfigs.Add(unitConfig);
@@ -343,39 +279,7 @@ public class Tracker: MonoBehaviour
                 
                 public static UnitConfigListTrack GetCardListTrack(List<UnitConfig> units)
                 {
-                        var unitConfigList = new UnitConfigListTrack();
-                
-                        foreach (var unit in units)
-                        {
-                                var unitConfig = new UnitConfigTrack(
-                                        new UnitInfoTrack(
-                                                unit.unitInfo.id,
-                                                // unit.unitInfo.height,
-                                                // unit.unitInfo.name,
-                                                // unit.unitInfo.type,
-                                                // unit.unitInfo.element,
-                                                unit.unitInfo.isBoss ,
-                                                // unit.unitInfo.action,
-                                                // unit.unitInfo.atk,
-                                                // unit.unitInfo.hp,
-                                                // unit.unitInfo.spd,
-                                                // unit.unitInfo.eql,
-                                                // unit.unitInfo.skills,
-                                                unit.unitInfo.items,
-                                                unit.unitInfo.gears
-                                        ));
-                        
-                                foreach (var card in unit.cards)
-                                {
-                                        var cardConfig = new CardConfigTrack(card.cardInfo.id);
-                                
-                                        unitConfig.cards.Add(cardConfig);
-                                }
-
-                                unitConfigList.unitConfigs.Add(unitConfig);
-                        }
-
-                        return unitConfigList;
+                        return GetUnitConfigListTrack(units);
                 }
                 
         }        

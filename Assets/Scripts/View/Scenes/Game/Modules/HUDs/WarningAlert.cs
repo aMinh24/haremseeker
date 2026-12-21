@@ -41,12 +41,12 @@ namespace Game
 
             if (shown)
             {
-                yield return new WaitForEndOfFrame();
+                yield return null;
                 _canvasGroup.gameObject.SetActive(true);
                 _tweens.Add(_canvasGroup.DOFade(1f, _duration)
                     .SetEase(Ease.OutQuad)
                 );
-                yield return new WaitForEndOfFrame();
+                yield return null;
                 yield return new WaitForSeconds(0.1f);
                 _tweens.Add(_canvasGroup.transform
                     .DOLocalMoveY(_canvasGroup.transform.localPosition.y, _duration)

@@ -141,7 +141,7 @@ namespace Game
             else
             {
                 _lightSA.SetAnimation(0, false);
-                yield return new WaitForEndOfFrame();
+                yield return null;
                 _lightSA.SetLayerSortingOrder(sortinglayerName, 10);
             }
 
@@ -163,7 +163,7 @@ namespace Game
                     _cellSA.addAnimation(0);
                 }
 
-                yield return new WaitForEndOfFrame();
+                yield return null;
                 _cellSA.SetLayerSortingOrder(LayerName, 1);
             }
             else

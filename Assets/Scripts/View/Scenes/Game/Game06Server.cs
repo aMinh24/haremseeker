@@ -51,338 +51,54 @@ namespace Game
 
         private IEnumerator InitArenaGame()
         {
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.InitArenaGame", "Online Arena disabled in offline mode");
             _gamePlacedCard = new List<RSCardVersusData>();
             _queueMessages = new Dictionary<string, RSGameSocketMessage>();
             _usedCards2 = new List<BattleCard>();
             _unusedCards2 = new List<BattleCard>();
             _allCards2 = new List<BattleCard>();
             _showingCards2 = new List<BattleCard>();
-
-            Common.gameConfig.Arena.IngameActionReceivedNotifier += MessageReceived;
-            ServerController.Instance.AddSocketStageChangedEvent(SocketStageChanged);
-
-            // gameHID.isReadyButton = true;
-            // gameHID.buttonClick = OnHIDClick;
-            // gameHID.cardClick = OnHIDCardClick;
-
-            GameHud.OnActionBtnClick = TryEndAction;
-            GameHud.OnDebugBtnClick = OnHIDCardClick;
-
-
-            // StartCoroutine(PingOpponent());
-            StartCoroutine(SendQueueMessages());
-
-            print("InitGamePvp 1");
-
-            if (Mode != GameMode.Watcher)
-                SendSocket(RSGameSocketMessageType.CmdReady, RSGameSocketMessageTarget.Players, true);
-
-            while (!_isReady)
-            {
-                if (!ArenaController.IsInAMatch)
-                {
-                    IsGamePaused = true;
-                    ShowWaitDialog(true);
-                    yield return new WaitUntil(() => IsGamePaused = false);
-                }
-
-                if (Mode == GameMode.Watcher) break;
-
-                yield return Helper.Delay(0.5f);
-            }
-
-            Logger.ValidInfo("Init game DONE");
-
-            //init cell
-            if (Mode == GameMode.Host)
-            {
-                _battleCellData = GetCellInitDatas();
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitCellData,
-                    cellData = _battleCellData,
-                    messageTarget = RSGameSocketMessageTarget.Client,
-                    isAckRequired = true
-                });
-            }
-            else
-            {
-                if (Mode == GameMode.Watcher)
-                {
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitCellDataRequest,
-                        messageTarget = RSGameSocketMessageTarget.Host,
-                        isAckRequired = true
-                    });
-                }
-
-                while (_battleCellData == null) yield return Helper.Delay(0.25f);
-            }
-
-            yield return GameResources.Instance.PreloadCellSkeleton();
-
-            InitCells(_battleCellData);
-            Logger.ValidInfo("Init cells DONE");
-
-            if (Mode == GameMode.Watcher)
-            {
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitUnitSpecRequest,
-                    messageTarget = RSGameSocketMessageTarget.Host,
-                    isAckRequired = true
-                });
-
-                while (_enemyUnitSpecs is null || _allyUnitSpecs is null) yield return Helper.Delay(0.25f);
-            }
-            else
-            {
-                //send your unit spec to the opponent
-                _allyUnitSpecs = GameStorage.GetPublicStorage2();
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitUnitSpec,
-                    unitSpecData = _allyUnitSpecs,
-                    messageTarget = RSGameSocketMessageTarget.Players,
-                    isAckRequired = true
-                });
-
-                while (_enemyUnitSpecs == null) yield return Helper.Delay(0.25f);
-            }
-
-
-            var arenaData = Common.LoadSceneData.initGameData.arenaData;
-            //generate list of selected units
-            var unitIndexers = arenaData.player1Units.Select(item =>
-                new InitUnitData()
-                {
-                    privateId = _allyUnitSpecs.unitLiveStats.FirstOrDefault(u => u.id == item.unitInfo.id).privateId,
-                    unitId = item.unitInfo.id,
-                    unitConfig = item,
-                    initType = UnitInitType.PvpHost,
-                    isEnemy = false
-                }).ToList();
-            unitIndexers.AddRange(arenaData.player2Units.Select(item =>
-                new InitUnitData()
-                {
-                    privateId = _enemyUnitSpecs.unitLiveStats.FirstOrDefault(u => u.id == item.unitInfo.id).privateId,
-                    unitId = item.unitInfo.id,
-                    unitConfig = item,
-                    initType = UnitInitType.PvpGuest,
-                    isEnemy = true,
-                    customStorage = _enemyUnitSpecs
-                }));
-
-            //load resource for unit first
-            var initCards = new List<Dictionary<string, string>>();
-            yield return LoadGameResources(unitIndexers, initCards);
-
-            InitUnits(unitIndexers);
-            Logger.ValidInfo("Init units DONE");
-
-
-            //init card here
-            if (Mode != GameMode.Watcher)
-            {
-                _unusedCards.AddRange(GenerateCards(true));
-                // gameHID.cardCounter = _unusedCards.Count;
-                GameHud.SetCardCounter(_unusedCards.Count);
-                _allCards.AddRange(_unusedCards);
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitCardData,
-                    cardData = GetLogCardData(),
-                    messageTarget = RSGameSocketMessageTarget.Players,
-                    isAckRequired = true
-                });
-            }
+            _isReady = false;
+            _isReadyActionPhase = false;
+            _isEndTurnClicked = false;
             IsInitUnUsed = true;
-
-
-            // init enemy card
-            if (Mode == GameMode.Watcher)
+            if (GameHud != null)
             {
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitCardDataRequest,
-                    messageTarget = RSGameSocketMessageTarget.Host,
-                    isAckRequired = true
-                });
+                GameHud.OnActionBtnClick = TryEndAction;
+                GameHud.OnDebugBtnClick = OnHIDCardClick;
             }
-
-            while (_enemyCardData == null) yield return Helper.Delay(0.25f);
-
-            _unusedCards2.AddRange(GenerateCards(_enemyCardData, true));
-            _allCards2.AddRange(_unusedCards2);
-
-            //load resource for unit and card
-            var playerCardList = _unusedCards.Select(x => $"{x.cardId}").ToList();
-            initCards.AddRange(GenerateCardDict(playerCardList));
-            var enemyCardList = _unusedCards2.Select(x => $"{x.cardId}").ToList();
-            initCards.AddRange(GenerateCardDict(enemyCardList));
-            yield return LoadGameResources(unitIndexers, initCards);
-
-
-            Logger.ValidInfo("Init cards DONE");
-
-            if (Mode != GameMode.Watcher) yield break;
-            StartCoroutine(InitArenaFirstCommandPhaseForWatcher());
-            // gameHID.isReadyButton = false;
-            // gameHID.SetEndTurnGrayscale(true);
+            yield break;
         }
 
         private IEnumerator InitArenaFirstCommandPhaseForWatcher()
         {
-            Logger.ValidInfo("InitArenaFirstCommandPhaseForWatcher");
-
-            LockUnitCircle();
-
-            SendSocket(new RSGameSocketMessage()
-            {
-                messageType = RSGameSocketMessageType.DataInitUnitDataRequest,
-                messageTarget = RSGameSocketMessageTarget.Host,
-                isAckRequired = true,
-            });
-
-            while (_enemyUnitData == null) //doi xem nao moi co du thong tin cac unit
-            {
-                yield return Helper.Delay(0.25f);
-            }
-            Logger.ValidInfo("Load units position DONE");
-
-            foreach (var item in units)
-            {
-                if (!item.isEnemy) continue;
-                var tempUnit = _enemyUnitData.First(x => x.id == item.UnitConfig.unitInfo.id);
-                item.ClientId = tempUnit.uniqueId.Split("|")[0];
-                item.PrivateId = tempUnit.uniqueId.Split("|")[1];
-                var cell = battleCells.First(x => x.location.Equals(Helper.ReversePoint(tempUnit.location)));
-                item.CurrentCell = cell;
-                cell.Unit = item;
-            }
-
-
-            StartCoroutine(ShowAllies());
-            yield return ShowEnemies();
-
-            SendSocket(new RSGameSocketMessage()
-            {
-                messageType = RSGameSocketMessageType.DataInitTransformCellDataRequest,
-                messageTarget = RSGameSocketMessageTarget.Host,
-                isAckRequired = true,
-            });
-            while (_gameCellData == null) yield return Helper.Delay(0.25f);
-
-            Logger.ValidInfo("Load cell transform DONE");
-
-            var randomCell = SetGameCellData(_gameCellData);
-
-            yield return ProcessInitRandomCell(randomCell);
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.InitArenaFirstCommandPhaseForWatcher", "Online Arena watcher disabled in offline mode");
+            yield break;
         }
 
         private IEnumerator InitArenaFirstCommandPhase()
         {
-            if (Mode == GameMode.Watcher) yield break;
-
-            PreShowAllies();
-
-            // Wait for other send data
-            while (true)
-            {
-
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitUnitData,
-                    messageTarget = Mode == GameMode.Host ? RSGameSocketMessageTarget.Client : RSGameSocketMessageTarget.Host,
-                    unitData = GetInitUnitDatas(),
-                });
-                yield return Helper.Delay(0.25f);
-                if (_enemyUnitData != null) break;
-            }
-
-            Logger.ValidInfo("Load units position DONE");
-
-            foreach (var item in units)
-            {
-                if (!item.isEnemy) continue;
-                var tempUnit = _enemyUnitData.First(x => x.uniqueId == item.UniqueId);
-                var cell = battleCells.First(x => x.location.Equals(Helper.ReversePoint(tempUnit.location)));
-                item.CurrentCell = cell;
-                cell.Unit = item;
-            }
-
-            CleanUpDraggingUnitCircle();
-            LockUnitCircle();
-            yield return SetPhase(GamePhases.InitPhase);
-
-            StartCoroutine(ShowAllies());
-            yield return ShowEnemies();
-
-            ValidateCellBeforeFirstCommandPhase();
-
-            // yield return Helper.Delay(0.2f);
-            List<object> randomCells = null;
-            if (Mode == GameMode.Host)
-            {
-                randomCells = InitRandomCell();
-                _gameCellData = GetGameCellData(randomCells);
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.DataInitTransformCellData,
-                    transformCellData = _gameCellData,
-                    messageTarget = RSGameSocketMessageTarget.Client,
-                    isAckRequired = true,
-                });
-
-            }
-            else
-            {
-                while (_gameCellData == null) yield return Helper.Delay(0.25f);
-                randomCells = SetGameCellData(_gameCellData);
-            }
-
-            yield return ProcessInitRandomCell(randomCells);
-
-            // yield return Helper.Delay(.15f);
-
-            if (Mode == GameMode.Host)
-            {
-                yield return StartCommandPhase(true);
-            }
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.InitArenaFirstCommandPhase", "Online Arena disabled in offline mode");
+            yield break;
         }
-
 
         private IEnumerator StartArenaActionPhase()
         {
-            _isEndTurnClicked = true;
-            // gameHID.EndTurn();
-            SetGameState(GameState.ActionPhase);
-            CleanUpBeforeActionPhase();
-
-
-            SendSocket(RSGameSocketMessageType.CmdActionPhase, true);
-            while (!_isReadyActionPhase) yield return Helper.Delay(0.25f);
-
-            yield return Helper.Delay(0.25f);
-
-            if (Mode == GameMode.Host)
-            {
-                yield return ValidateCardPlaced();
-                StartCoroutine(ProcessActionPhase());
-            }
-
-            _isEndTurnClicked = false;
-            _isReadyActionPhase = false;
-            _gamePlacedCard.Clear();
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.StartArenaActionPhase", "Online Arena disabled in offline mode");
+            yield break;
         }
 
         private void OnDestroy()
         {
-            Common.gameConfig.IsInBattle = false;
-            Common.gameConfig.Arena.IngameActionReceivedNotifier -= MessageReceived;
-            Common.gameConfig.Arena.IngamePresenceChangeNotifier -= HandlePresenceChange;
-            ServerController.Instance?.RemoveSocketStageChangedEvent(SocketStageChanged);
+            if (Common.gameConfig != null)
+            {
+                Common.gameConfig.IsInBattle = false;
+                if (Common.gameConfig.Arena != null)
+                {
+                    Common.gameConfig.Arena.IngameActionReceivedNotifier -= MessageReceived;
+                    Common.gameConfig.Arena.IngamePresenceChangeNotifier -= HandlePresenceChange;
+                }
+            }
             if (GameResources.Instance is not null) GameResources.Instance.Cleanup();
         }
 
@@ -444,7 +160,7 @@ namespace Game
         //call for server only
         private IEnumerator UpdateCardPlace(Dictionary<RSPoint, RSCardVersusData> cardData)
         {
-            var cardList = _allCards;
+            var cardList = new List<BattleCard>(_allCards);
             if (_allCards2 != null) cardList.AddRange(_allCards2);
             _actionSteps.Clear();
 
@@ -512,14 +228,15 @@ namespace Game
 
         private IEnumerator PlayCardVersus(RSPoint cellLocation, RSCardVersusData cardVersusData, bool isRandomResult, GameMode clientMode = GameMode.None)
         {
-            var cardList = _allCards;
+            var cardList = new List<BattleCard>(_allCards);
             if (_allCards2 != null) cardList.AddRange(_allCards2);
 
-            var cell = battleCells.First(x => x.location.Equals(cellLocation));
-            var card = cardList.First(x => x.cardConfig.cardInfo.id == cardVersusData.cardId);
+            var cell = battleCells.FirstOrDefault(x => x.location.Equals(cellLocation));
+            var card = cardList.FirstOrDefault(x => x.cardConfig.cardInfo.id == cardVersusData.cardId);
+            var loseCard = cardList.FirstOrDefault(x => x.cardConfig.cardInfo.id == cardVersusData.loseCardId);
+            if (cell == null || card == null || loseCard == null) yield break;
             _lastClosestCell = cell;
-            var isEnemyCard = _allCards2!.Contains(card);
-            var loseCard = cardList.First(x => x.cardConfig.cardInfo.id == cardVersusData.loseCardId);
+            var isEnemyCard = _allCards2 != null && _allCards2.Contains(card);
             var placeTime = GetShortTime(cardVersusData.createdTime);
             var losePlaceTime = GetShortTime(cardVersusData.loseCreatedTime);
             var isUnitShard = cardVersusData.isUnitShard;
@@ -737,244 +454,96 @@ namespace Game
 
         private void HandlePresenceChange(IMatchPresenceEvent e)
         {
-            StartCoroutine(WaitForInit());
-            // Đợi init tất cả, phòng trường hợp chưa kịp init đã end match do enemy out sớm
-            IEnumerator WaitForInit()
-            {
-                yield return new WaitUntil(() => IsInitAll == true);
-                PresenceChange();
-            }
-            void PresenceChange()
-            {
-                // trường hợp loading chưa tắt mà đã hiện win, loading sẽ đè lên win
-                print($"HandlePresenceChange {e}");
-                
-                //check ki cai nay
-               
-
-                var leftPlayer = e.Leaves?.FirstOrDefault();
-                var joinPlayer = e.Joins?.FirstOrDefault();
-                var isPlayerJoined = joinPlayer != null &&
-                                     (joinPlayer.UserId == Player1.id || joinPlayer.UserId == Player2.id);
-                var isPlayerLeft = leftPlayer != null &&
-                                   (leftPlayer.UserId == Player1.id || leftPlayer.UserId == Player2.id);
-                bool IsWatcherJoinOrLeft = !isPlayerJoined && !isPlayerLeft;
-
-
-                 if (isGameOver){
-                    if(isPlayerLeft){
-                        if(leftPlayer.UserId == Common.gameConfig.Arena.CurrentCustomMatch?.Joiner?.id){
-                            Common.gameConfig.Arena.CurrentCustomMatch.Joiner = null;
-                        }else if(leftPlayer.UserId == Common.gameConfig.Arena.CurrentCustomMatch?.Host?.id){
-                            Common.gameConfig.Arena.CleanUpAfterChallenge();
-                        }
-                    }
-                    return;
-                } 
-
-                if (_loading != null && !IsWatcherJoinOrLeft)
-                {
-                    _loading.BlackScreen.SetActive(true);
-                    Destroy(_loading.gameObject);
-                }
-
-                if (leftPlayer is null) 
-                {
-                    return;
-                }
-
-                if (Mode == GameMode.Watcher
-                    && (leftPlayer.UserId == Common.gameConfig.Arena.CurrentCustomMatch.Joiner.id || leftPlayer.UserId == Common.gameConfig.Arena.CurrentCustomMatch.Host.id))
-                {
-                    isPlayerLeft = true;
-                }
-
-                if (isPlayerLeft)
-                {
-                    _afkingPlayerId = leftPlayer.UserId;
-                    IsGamePaused = true;
-                    if (GameState == GameState.CommandPhase)
-                    {
-                        UnityThread.executeInLateUpdate(CleanUpBeforeActionPhase);
-                    }
-                    Common.gameConfig.Arena.IngamePresenceChangeNotifier -= HandlePresenceChange;
-
-
-                    SetGameState(GameState.UnInteractable);
-                    ModalController.Instance.ClearLoading();
-                    string winPlayerName = leftPlayer.UserId == Player1.id ? Player2.name : Player1.name;
-                    string message = Mode == GameMode.Watcher ? (winPlayerName + " " + LanguageKeys.CommonVictory.Text()): LanguageKeys.GameOpponentLeft.Text();
-                    ModalController.Instance.CloseAllAlert();
-                    StartCoroutine(ShowMatchEndInfo(message));
-                }
-            }
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.HandlePresenceChange", "Online Arena presence disabled in offline mode");
         }
-               public IEnumerator ShowDialogOpponentForeit(string nameLose, string nameWin){
-            yield return new WaitForEndOfFrame();
-             ModalController.Instance.ClearLoading();
-             if (Mode == GameMode.Watcher){
-            Common.gameConfig.Arena.CleanUpAfterChallenge();
-             }
-            string message = Mode == GameMode.Watcher ? LanguageKeys.Victory.Text(new object[]{nameWin}) : LanguageKeys.Surrendered.Text(new object[]{nameLose});
-                 ModalController.Instance.ShowAlert(LanguageKeys.GameMatchEnd.Text(), message , onOk: () =>
+        public IEnumerator ShowDialogOpponentForeit(string nameLose, string nameWin)
+        {
+            yield return null;
+            ModalController.Instance?.ClearLoading();
+            if (Mode == GameMode.Watcher)
+            {
+                OfflineNetworkGuard.Default.RecordBlocked("Game06Server.ArenaCleanup", "Online Arena disabled in offline mode");
+            }
+            string message = Mode == GameMode.Watcher ? LanguageKeys.Victory.Text(new object[] { nameWin }) : LanguageKeys.Surrendered.Text(new object[] { nameLose });
+            ModalController.Instance?.ShowAlert(LanguageKeys.GameMatchEnd.Text(), message, onOk: () =>
+            {
+                UnityThread.executeInLateUpdate(() =>
+                {
+                    if (Mode == GameMode.Watcher)
                     {
-                        UnityThread.executeInLateUpdate(async () =>
-                        {
-                            if (Mode == GameMode.Watcher)
-                            {
-                                //leave match
-                                Common.LoadScene(GameScenes.BaseScene, shouldCleanUpAddressable: true, forceClearPersistentAddressable: true);
+                        Common.LoadScene(GameScenes.BaseScene, shouldCleanUpAddressable: true, forceClearPersistentAddressable: true);
+                        return;
+                    }
 
-                                return;
-                            }
-
-                            if (ArenaController.IsInCustomMatch)
-                            {
-                              if(Mode == GameMode.Host){
-                             //   Common.gameConfig.Arena.CurrentCustomMatch.HasAllPlayersReady = false;
-                              }
-                            }
-                            // InstantWin();
-                             if (battleGuide != null)
-                      {
-                      Destroy(battleGuide.gameObject);
-                       battleGuide = null;
-                       }
-                         StartCoroutine(ShowEnding(Helper.config.WIN, false));
-                            ModalController.Instance.CloseModal();
-                        });
-                    }, LanguageKeys.CommonOkBtn.Text());
+                    if (battleGuide != null)
+                    {
+                        Destroy(battleGuide.gameObject);
+                        battleGuide = null;
+                    }
+                    StartCoroutine(ShowEnding(Helper.config.WIN, false));
+                    ModalController.Instance?.CloseModal();
+                });
+            }, LanguageKeys.CommonOkBtn.Text());
         }
-        public IEnumerator ShowMatchEndInfo(string message){
-            yield return new WaitForEndOfFrame();
-            ModalController.Instance.ClearLoading();
-              if (Mode == GameMode.Watcher){
-            Common.gameConfig.Arena.CleanUpAfterChallenge();
-             }
-      ModalController.Instance.ShowAlert(LanguageKeys.GameMatchEnd.Text(), message , () =>
+        public IEnumerator ShowMatchEndInfo(string message)
+        {
+            yield return null;
+            ModalController.Instance?.ClearLoading();
+            if (Mode == GameMode.Watcher)
+            {
+                OfflineNetworkGuard.Default.RecordBlocked("Game06Server.ArenaCleanup", "Online Arena disabled in offline mode");
+            }
+            ModalController.Instance?.ShowAlert(LanguageKeys.GameMatchEnd.Text(), message, () =>
+            {
+                UnityThread.executeInLateUpdate(() =>
+                {
+                    if (Mode == GameMode.Watcher)
                     {
-                        UnityThread.executeInLateUpdate(() =>
-                        {
-                            if (Mode == GameMode.Watcher)
-                            {
-                                //leave match
-                                Common.LoadScene(GameScenes.BaseScene, shouldCleanUpAddressable: true, forceClearPersistentAddressable: true);
-                                return;
-                            }
+                        Common.LoadScene(GameScenes.BaseScene, shouldCleanUpAddressable: true, forceClearPersistentAddressable: true);
+                        return;
+                    }
 
-                            if (ArenaController.IsInCustomMatch)
-                            {
-         
-                                if (Common.gameConfig.Arena.IsHostingCustomMatch){
-                                    Common.gameConfig.Arena.CurrentCustomMatch.Joiner = null;
-                                }
-                                else {
-                                    Common.gameConfig.Arena.CurrentCustomMatch.Host = null;
-                                }
-                            }
-                                InstantWin();
-                            
-                            ModalController.Instance.CloseModal();
-                        });
-                    }, LanguageKeys.CommonOkBtn.Text());
+                    InstantWin();
+                    ModalController.Instance?.CloseModal();
+                });
+            }, LanguageKeys.CommonOkBtn.Text());
         }
         private void ShowWaitDialog(bool isShow, bool shouldCountDown = true, string winUser = null)
         {
-            if (isShow)
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.ShowWaitDialog", "Online Arena wait dialog disabled in offline mode");
+            if (!isShow && _waitDialog is not null)
             {
-                if (IsGamePaused && _waitDialog is not null) return;
-                SetGameState(GameState.UnInteractable);
-                ModalController.Instance.ClearLoading();
-
-                string message = winUser == null ? LanguageKeys.GameOpponentLeft.Text() : (winUser + " " + LanguageKeys.CommonVictory.Text());
-                
-                ModalController.Instance.ShowConfirm(LanguageKeys.GameMatchEnd.Text(), message ,
-                    () =>
-                    {
-                        QuitGameAction(true);
-                        ModalController.Instance.CloseModal();
-                    },
-                    () => QuitGameAction(false),
-                    null,
-                    "Wait",
-                    onModalSpawned: modal =>
-                    {
-                        _waitDialog = modal;
-                        if (true) // !shouldCountDown
-                        {
-                            _waitDialog.cancelBtn.SetActive(false);
-                            return;
-                        }
-
-                        _waitDialog.okBtn.SetActive(false);
-                        _waitDialog.cancelBtn.SetActive(true);
-                        StartCoroutine(WaitOpponentCounter());
-                    });
-            }
-            else
-            {
-                ResetGameState();
-                IsGamePaused = false;
-                if (_waitDialog is null) return;
-                ModalController.Instance.CloseModal(_waitDialog.gameObject);
+                ModalController.Instance?.CloseModal(_waitDialog.gameObject);
+                _waitDialog = null;
             }
         }
 
         private async void QuitGameAction(bool isWin)
         {
-            if (ArenaController.IsInCustomMatch)
-            {
-             //   if (Common.gameConfig.Arena.IsHostingCustomMatch)
-              //      Common.gameConfig.Arena.CurrentCustomMatch.Joiner = null;
-             //   else Common.gameConfig.Arena.CurrentCustomMatch.Host = null;
-             Common.gameConfig.Arena.CurrentCustomMatch.HasAllPlayersReady = false;
-            }
-
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.QuitGameAction", "Online Arena quit disabled in offline mode");
             if (isWin)
             {
                 InstantWin();
-                ModalController.Instance.CloseModal(_waitDialog.gameObject);
-
-                Tracker.Instance.TrackActionEvent(EventName.quitBattle.ToString(), new Dictionary<string, object>()
-                {
-                    { "gameMode", Mode.ToString() },
-                    {
-                        "quitBattleReason", "opponent disconnect"
-                    },
-                });
+                if (_waitDialog != null) ModalController.Instance?.CloseModal(_waitDialog.gameObject);
             }
             else
             {
-                await Common.gameConfig.Arena.CleanUpAfterChallenge(!ArenaController.IsInCustomMatch);
                 Common.LoadPreviousScene();
             }
 
             MouseMgr.SetVisible(true);
+            await Task.CompletedTask;
         }
 
         private IEnumerator WaitOpponentCounter()
         {
-            var counter = 9;
-            _leaveWaitCounter = 9;
-            while (counter > 0)
-            {
-                if (_leaveWaitCounter != counter) yield break;
-                if (!IsGamePaused || _waitDialog is null) yield break;
-
-                _waitDialog.cancelText.text = $"Wait ({counter--})";
-                _leaveWaitCounter = counter;
-                yield return Helper.Delay(1.0f);
-            }
-
-            _waitDialog.okBtn.SetActive(true);
-            _waitDialog.cancelBtn.SetActive(false);
+            yield break;
         }
 
-        public async Task LeaveBattleProcess()
+        public Task LeaveBattleProcess()
         {
-            // Leaving with confirm (confirming)
-            await SendSocket(new RSGameSocketMessage() { messageType = RSGameSocketMessageType.CmdOpponentQuit });
-            // Leaving with confirm (confirmed)
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.LeaveBattleProcess", "Online Arena leave disabled in offline mode");
+            return Task.CompletedTask;
         }
 
 
@@ -982,279 +551,17 @@ namespace Game
 
         private void SocketStageChanged(bool isSocketConnected)
         {
-            if (isSocketConnected) Common.gameConfig.Arena.JoinMatch();
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.SocketStageChanged", "Online Arena socket disabled in offline mode");
         }
         private IEnumerator WaitForInitMyCard(Action callback) // phòng trường hợp send card cho watcher trước khi init
         {
             yield return new WaitUntil(() => IsInitUnUsed == true);
-            callback.Invoke();
+            callback?.Invoke();
         }
 
         private void MessageReceived(string msg)
         {
-
-            if (Application.isEditor && isNetworkDown) return;
-
-            var socketData = Common.jsonToObject<RSGameSocketMessage>(msg);
-
-            if (socketData.clientId == Common.gameConfig.clientId) return;
-            switch (socketData.messageTarget)
-            {
-                case RSGameSocketMessageTarget.Host:
-                    if (Mode is not GameMode.Host) return;
-                    break;
-                case RSGameSocketMessageTarget.Client:
-                    if (Mode is not GameMode.Client) return;
-                    break;
-                case RSGameSocketMessageTarget.Players:
-                    if (Mode is GameMode.Watcher) return;
-                    break;
-                case RSGameSocketMessageTarget.Watchers:
-                    if (Mode is not GameMode.Watcher) return;
-                    break;
-                case RSGameSocketMessageTarget.Any:
-                default:
-                    //if (Mode == socketData.clientGameMode) return;
-                    break;
-            }
-            print("<<<MessageReceived: " + msg);
-            if (Mode == GameMode.Host && !string.IsNullOrEmpty(socketData.createdDate))
-            {
-                if (timeDiff is null) SyncTimeDiff(socketData.createdDate);
-                socketData.createdDate = GetSyncTime(socketData.createdDate);
-            }
-            switch (socketData.messageType)
-            {
-                case RSGameSocketMessageType.CmdReady:
-                    if (Mode == GameMode.Watcher) return;
-                    _isReady = true;
-                    break;
-
-                //DataInitUnitSpec
-                case RSGameSocketMessageType.DataInitUnitSpec:
-                    if (Mode == GameMode.Watcher) return;
-                    _enemyUnitSpecs = socketData.unitSpecData;
-                    break;
-                case RSGameSocketMessageType.DataInitUnitSpecServer:
-                    if (Mode != GameMode.Watcher) return;
-                    _enemyUnitSpecs = socketData.unitSpecData;
-                    break;
-                case RSGameSocketMessageType.DataInitUnitSpecClient:
-                    if (Mode != GameMode.Watcher) return;
-                    _allyUnitSpecs = socketData.unitSpecData;
-                    break;
-                case RSGameSocketMessageType.DataInitUnitSpecRequest:
-                    if (Mode != GameMode.Host) return;
-                    if (_enemyUnitSpecs is null) return;
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitUnitSpecServer,
-                        unitSpecData = GameStorage.GetPublicStorage2(),
-                        messageTarget = RSGameSocketMessageTarget.Watchers
-                    });
-
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitUnitSpecClient,
-                        unitSpecData = _enemyUnitSpecs,
-                        messageTarget = RSGameSocketMessageTarget.Watchers
-                    });
-                    break;
-
-                //DataInitCardData
-                case RSGameSocketMessageType.DataInitCardData:
-                    if (Mode == GameMode.Watcher) return;
-                    _enemyCardData = socketData.cardData;
-                    break;
-                case RSGameSocketMessageType.DataInitCardDataClient:
-                    if (Mode != GameMode.Watcher) return;
-                    // add your card here
-                    _unusedCards.AddRange(GenerateCards(socketData.cardData, false));
-                    // gameHID.cardCounter = _unusedCards.Count;
-                    GameHud.SetCardCounter(_unusedCards.Count);
-                    _allCards.AddRange(_unusedCards);
-                    break;
-                case RSGameSocketMessageType.DataInitCardDataServer:
-                    if (Mode != GameMode.Watcher) return;
-                    _enemyCardData = socketData.cardData;
-                    break;
-                case RSGameSocketMessageType.DataInitCardDataRequest:
-                    if (Mode != GameMode.Host) return;
-                    if (_enemyCardData is null) return;
-                    StartCoroutine(WaitForInitMyCard(()=>{
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitCardDataClient,
-                        cardData = _enemyCardData,
-                        messageTarget = RSGameSocketMessageTarget.Watchers
-                    });
-
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitCardDataServer,
-                        cardData = GetLogCardData(),
-                        messageTarget = RSGameSocketMessageTarget.Watchers
-                    });
-                    }));
-                    break;
-
-                //DataInitCellData
-                case RSGameSocketMessageType.DataInitCellData:
-                    if (Mode == GameMode.Host) return;
-                    _battleCellData = socketData.cellData;
-                    break;
-                case RSGameSocketMessageType.DataInitCellDataRequest:
-                    if (Mode != GameMode.Host) return;
-                    if (_battleCellData is null) return;
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitCellData,
-                        cellData = _battleCellData,
-                        messageTarget = RSGameSocketMessageTarget.Watchers
-                    });
-                    break;
-
-                //DataInitUnitData
-                case RSGameSocketMessageType.DataInitUnitData:
-                    if (Mode == GameMode.Watcher) return;
-                    _enemyUnitData = socketData.unitData;
-                    // if (!gameHID.isReadyButton && Mode is GameMode.Client)
-                    // if (CurrentPhase == GamePhases.InitPhase && Mode is GameMode.Client)
-                    // {
-                    //     SendSocket(new RSGameSocketMessage()
-                    //     {
-                    //         messageType = RSGameSocketMessageType.DataInitUnitData,
-                    //         unitData = GetInitUnitDatas(),
-                    //         messageTarget = RSGameSocketMessageTarget.Host
-                    //     });
-                    // }
-                    break;
-                case RSGameSocketMessageType.DataInitUnitDataClient:
-                    if (Mode != GameMode.Watcher) return;
-                    foreach (var item in units)
-                    {
-                        if (item.isEnemy) continue;
-                        var tempUnit = socketData.unitData.First(x => x.id == item.UnitConfig.unitInfo.id);
-                        item.ClientId = tempUnit.uniqueId.Split("|")[0];
-                        item.PrivateId = tempUnit.uniqueId.Split("|")[1];
-                        var cell = battleCells.First(x => x.location.Equals(tempUnit.location));
-                        item.CurrentCell = cell;
-                        cell.Unit = item;
-                    }
-
-                    break;
-                case RSGameSocketMessageType.DataInitUnitDataServer:
-                    if (Mode != GameMode.Watcher) return;
-                    _enemyUnitData = socketData.unitData;
-                    break;
-                case RSGameSocketMessageType.DataInitUnitDataRequest:
-                    if (Mode != GameMode.Host) return;
-                    if (_enemyUnitData is null) return;
-                    if (_enemyUnitData.Any(x => x.location == new RSPoint(0, 0)))
-                    {
-                        StartCoroutine(WaitForGetAllUnit());
-                    }
-                    else
-                    {
-                        SendUnitsInfo();
-                    }
-
-                    void SendUnitsInfo()
-                    {
-                        SendSocket(new RSGameSocketMessage()
-                        {
-                            messageType = RSGameSocketMessageType.DataInitUnitDataClient,
-                            unitData = _enemyUnitData,
-                            messageTarget = RSGameSocketMessageTarget.Watchers
-                        });
-
-                        SendSocket(new RSGameSocketMessage()
-                        {
-                            messageType = RSGameSocketMessageType.DataInitUnitDataServer,
-                            unitData = GetInitUnitDatas(),
-                            messageTarget = RSGameSocketMessageTarget.Watchers
-                        });
-                    }
-                    IEnumerator WaitForGetAllUnit()
-                    {
-                        yield return new WaitUntil(() => !GetInitUnitDatas().Any(x => x.location == new RSPoint(0, 0)));
-                        SendUnitsInfo();
-                    }
-                    break;
-
-
-                //DataInitTransformCellData
-                case RSGameSocketMessageType.DataInitTransformCellData:
-                    if (Mode == GameMode.Host) return;
-                    _gameCellData = socketData.transformCellData;
-                    break;
-
-                case RSGameSocketMessageType.DataInitTransformCellDataRequest:
-                    if (Mode != GameMode.Host) return;
-                    SendSocket(new RSGameSocketMessage()
-                    {
-                        messageType = RSGameSocketMessageType.DataInitTransformCellData,
-                        transformCellData = _gameCellData,
-                        messageTarget = RSGameSocketMessageTarget.Watchers
-                    });
-                    break;
-
-                //============================== OTHER COMMAND ========================
-                case RSGameSocketMessageType.CmdActionPhase:
-                    if (socketData.clientGameMode == GameMode.Watcher)
-                    {
-                        //watcher can not send ready event 
-                        break;
-                    }
-                    _isReadyActionPhase = true;
-                    break;
-
-                case RSGameSocketMessageType.CmdOpponentQuit:
-                    Debug.Log("Someone left with confirm!");
-                    isFullyPresent = false;
-                    break;
-
-                case RSGameSocketMessageType.ActionData:
-                    if (socketData.clientGameMode == GameMode.Watcher)
-                    {
-                        //watcher can not send action event 
-                        break;
-                    }
-                    var validated = socketData.clientId != Common.gameConfig.GameStorage.clientId;
-                    UnityThread.executeCoroutine(HandleActionLog(socketData, createdAt: socketData.createdDate));
-                    break;
-
-                case RSGameSocketMessageType.CmdPing:
-                    _pingCounter = 0;
-                    _afkingPlayerId = null;
-                    ShowWaitDialog(false);
-                    break;
-
-                case RSGameSocketMessageType.CmdAckMessage:
-                    lock (_queueMessages)
-                    {
-                        _queueMessages.Remove(socketData.messageId);
-                    }
-
-                    break;
-            }
-
-
-            //send ack message
-            if (socketData.isAckRequired)
-            {
-                SendSocket(new RSGameSocketMessage()
-                {
-                    messageType = RSGameSocketMessageType.CmdAckMessage,
-                    messageId = socketData.messageId,
-                    messageTarget = socketData.clientGameMode switch
-                    {
-                        GameMode.Client => RSGameSocketMessageTarget.Client,
-                        GameMode.Host => RSGameSocketMessageTarget.Host,
-                        _ => RSGameSocketMessageTarget.Watchers
-                    }
-                });
-            }
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.MessageReceived", "Online Arena messages disabled in offline mode");
         }
 
         private void SendActionLogSocket(RSGameSocketMessage socketMessage)
@@ -1376,69 +683,34 @@ namespace Game
             });
         }
 
-        private async Task SendSocket(RSGameSocketMessage socketMessage)
+        private Task SendSocket(RSGameSocketMessage socketMessage)
         {
-            if (isGameOver && socketMessage.actionData.gameOver == null) return;
-            if (Mode is not (GameMode.Host or GameMode.Client or GameMode.Watcher)) return;
-
-            if (string.IsNullOrEmpty(socketMessage.createdDate))
-                socketMessage.createdDate = DateTime.Now.ToString("yyyyMMddHHmmss");
-
-            if (string.IsNullOrEmpty(socketMessage.messageId))
-                socketMessage.messageId = $"{Common.gameConfig.clientId}-{_messageCounter++}";
-
-            if (socketMessage.isAckRequired && !_queueMessages.ContainsKey(socketMessage.messageId))
-            {
-                lock (_queueMessages)
-                {
-                    _queueMessages.Add(socketMessage.messageId, socketMessage);
-                }
-            }
-
-            socketMessage.clientId = Common.gameConfig.clientId;
-            socketMessage.clientGameMode = Mode;
-
-            var json = Common.objectToJson(socketMessage);
-
-            if (Application.isEditor && isNetworkDown) return;
-            await Common.gameConfig.Arena.SendBattleAction(json);
-            print($">>>MessageSent: {json}");
+            OfflineNetworkGuard.Default.RecordBlocked(
+                $"Game06Server.SendSocket.{socketMessage?.messageType}",
+                "Online Arena socket disabled in offline mode");
+            return Task.CompletedTask;
         }
 
         private IEnumerator PingOpponent()
         {
-            _pingCounter = 0;
-            while (true)
-            {
-                if (isGameOver) break;
-                yield return Helper.Delay(1f);
-                _pingCounter++;
-                SendSocket(new RSGameSocketMessage() { messageType = RSGameSocketMessageType.CmdPing });
-                if (_pingCounter % 3 == 0) Common.gameConfig.Arena.JoinMatch();
-            }
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.PingOpponent", "Online Arena ping disabled in offline mode");
+            yield break;
         }
 
         private IEnumerator SendQueueMessages()
         {
-            while (true)
-            {
-                yield return Helper.Delay(1f);
-
-                lock (_queueMessages)
-                {
-                    foreach (var msg in _queueMessages.Values.ToList())
-                    {
-                        SendSocket(msg);
-                        yield return Helper.Delay(0.15f);
-                    }
-                }
-
-            }
+            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.SendQueueMessages", "Online Arena queue disabled in offline mode");
+            yield break;
         }
 
         private void SyncTimeDiff(string dateTime)
         {
-            var opDt = DateTime.ParseExact(dateTime, "yyyyMMddHHmmss", null);
+            if (string.IsNullOrEmpty(dateTime) ||
+                !DateTime.TryParseExact(dateTime, "yyyyMMddHHmmss", null, System.Globalization.DateTimeStyles.None, out var opDt))
+            {
+                timeDiff = TimeSpan.Zero;
+                return;
+            }
             var myDt = DateTime.Now;
             timeDiff = myDt - opDt;
             print("TIME DIFF " + timeDiff);
@@ -1446,7 +718,11 @@ namespace Game
 
         private string GetSyncTime(string dateTime)
         {
-            var opDt = DateTime.ParseExact(dateTime, "yyyyMMddHHmmss", null);
+            if (string.IsNullOrEmpty(dateTime) ||
+                !DateTime.TryParseExact(dateTime, "yyyyMMddHHmmss", null, System.Globalization.DateTimeStyles.None, out var opDt))
+            {
+                return DateTime.Now.ToString("yyyyMMddHHmmss");
+            }
             if (!timeDiff.HasValue) return opDt.ToString("yyyyMMddHHmmss");
 
             var toMyDt = opDt + timeDiff;
@@ -1455,7 +731,11 @@ namespace Game
 
         private string GetShortTime(string dateTime)
         {
-            var opDt = DateTime.ParseExact(dateTime, "yyyyMMddHHmmss", null);
+            if (string.IsNullOrEmpty(dateTime) ||
+                !DateTime.TryParseExact(dateTime, "yyyyMMddHHmmss", null, System.Globalization.DateTimeStyles.None, out var opDt))
+            {
+                return "00:00";
+            }
             return opDt.ToString("HH:mm");
         }
 

@@ -100,7 +100,7 @@ namespace Game
                 catch (Exception e)
                 {
                     Logger.Exception(e);
-                    ModalController.Instance.ShowAlert("Error", "Something wrong. Try again!",
+                    ModalController.Instance?.ShowAlert("Error", "Something wrong. Try again!",
                         onOk: () => { UnityThread.executeInUpdate(() => Common.LoadPreviousScene(shouldCleanUpAddressable:true, forceClearPersistentAddressable:true)); },
                         okText: "Return"
                     );
@@ -110,34 +110,39 @@ namespace Game
                 Loader.SetActive(false);
             }
 
-            game01?.GameHud.SetInteractable(false);
-            game01?.GameOverlay.ToggleBlur(false, duration: 0.3f, shouldDisableOverlayCamera: false);
+            game01?.GameHud?.SetInteractable(false);
+            game01?.GameOverlay?.ToggleBlur(false, duration: 0.3f, shouldDisableOverlayCamera: false);
             // game01.gameHID.HidePhase(shouldDestroy: true);
-            game01.GameOverlay.HidePhase(shouldDestroy: true);
+            game01?.GameOverlay?.HidePhase(shouldDestroy: true);
 
-            _rankImg.gameObject.SetActive(true);
-            _rankImg.sprite = rankLetters[(int)_rank];
-            _rankImg.transform.DOScale(new Vector3(1, 1, 1), 0.3f).SetDelay(0.2f).SetEase(Ease.OutExpo);
-            _rankImg.DOColor(Color.white, 0.3f).SetDelay(0.2f);
+            if (_rankImg != null && rankLetters != null && (int)_rank >= 0 && (int)_rank < rankLetters.Count)
+            {
+                _rankImg.gameObject.SetActive(true);
+                _rankImg.sprite = rankLetters[(int)_rank];
+                _rankImg.transform.DOScale(new Vector3(1, 1, 1), 0.3f).SetDelay(0.2f).SetEase(Ease.OutExpo);
+                _rankImg.DOColor(Color.white, 0.3f).SetDelay(0.2f);
+            }
 
-            SoundManager.Instance.StopBgMusic();
-            SoundManager.Instance.PlaySfx(IsVictory ? SfxClips.VictorySound : SfxClips.DefeatSound);
+            SoundManager.Instance?.StopBgMusic();
+            SoundManager.Instance?.PlaySfx(IsVictory ? SfxClips.VictorySound : SfxClips.DefeatSound);
 
             var skeleton = IsVictory ? victoryBoardSA : deafeatBoardSA;
+            if (skeleton != null)
+            {
+                var spine = new SpineAnimator(skeleton);
+                spine.SetAnimation("show", false);
+                spine.addAnimation("idle", true);
+                spine.setSkin(0);
+                spine.Reload();
+            }
 
-            var spine = new SpineAnimator(skeleton);
-            spine.SetAnimation("show", false);
-            spine.addAnimation("idle", true);
-            spine.setSkin(0);
-            spine.Reload();
+            if (victoryBox != null) victoryBox.SetActive(IsVictory);
+            if (deafeatBox != null) deafeatBox.SetActive(!IsVictory);
 
-            victoryBox.SetActive(IsVictory);
-            deafeatBox.SetActive(!IsVictory);
+            if (_victoryActionBox != null) _victoryActionBox.SetActive(IsVictory);
+            if (_defeatActionBox != null) _defeatActionBox.SetActive(!IsVictory);
 
-            _victoryActionBox.SetActive(IsVictory);
-            _defeatActionBox.SetActive(!IsVictory);
-
-            var tutorialHandler = game01.GetComponent<TutorialSignalHandler>();
+            var tutorialHandler = game01 != null ? game01.GetComponent<TutorialSignalHandler>() : null;
             if (tutorialHandler != null)
             {
                 tutorialHandler.enabled = true;
@@ -271,31 +276,13 @@ namespace Game
 
         public void rightAction()
         {
-            SoundManager.Instance.PlaySfx(SfxClips.Click);
+            SoundManager.Instance?.PlaySfx(SfxClips.Click);
         }
 
         private IEnumerator SubmitSimulationGame(string winUserId)
         {
-            print($"SubmitSimulationGame {winUserId}");
-            var api = new APICaller();
-            yield return api.SendPostRequest($"{GameConfig.GeneratorDomain}/core/v1/betting/save-betting-queue",
-                JsonConvert.SerializeObject(new Dictionary<string, string>()
-                {
-                    {
-                        "payload", JsonConvert.SerializeObject(new SaveBettingMatchRequest()
-                        {
-                            betting_match_id = Common.gameConfig.Simulator.CurrentMatchId,
-                            win_user_id = winUserId,
-                            metadata = "{}",
-                            replay_data = JsonConvert.SerializeObject(game01.GameData)
-                        })
-                    }
-                }),
-                (rs, req) => { },
-                (error, req) => { }
-            );
-
-            Common.LoadScene(GameScenes.GameGenerator, shouldCleanUpAddressable:true, forceClearPersistentAddressable:true,showLoading:false);
+            OfflineNetworkGuard.Default.RecordBlocked("GameEndScene.SubmitSimulationGame", "Offline disabled");
+            yield break;
         }
 
         private async Task PostGame(bool isVictory, CampaignRank rank, PostGameData postGameData = null)
@@ -335,11 +322,8 @@ namespace Game
             {
                 case GameMode.Simulation:
                 {
-                    if (Common.LoadSceneData?.initGameData?.simulationData.pipeline == "debug")
-                        Common.LoadScene(GameScenes.GameGenerator, shouldCleanUpAddressable:true, forceClearPersistentAddressable:true);
-                    else
-                        StartCoroutine(SubmitSimulationGame(isVictory ? userId : opponentUserId));
-                    return;
+                    OfflineNetworkGuard.Default.RecordBlocked("GameEndScene.SimulationSubmit", "Offline disabled");
+                    break;
                 }
                 case GameMode.RogueLike:
                 {
@@ -378,61 +362,55 @@ namespace Game
                 case GameMode.Campaign:
                     if (isVictory)
                     {
-                        rewardByType = await Common.gameConfig.Campaign.GetRewards(rank);
-                        await Common.UpdateXp(UpdateXPKeys.WinPve, new Dictionary<string, object>()
+                        if (Common.gameConfig.Campaign?.CurrentMap != null && Common.gameConfig.Campaign?.PlayingStage != null)
                         {
-                            { "game_mode", game01.Mode },
-                            { "game_id", game01.gameId },
-                            { "units", game01.units.Select(x => x.UniqueId) },
-                            { "map_index", mapIndex },
-                            { "match_id", matchId },
-                            { "opponent_id", opponentUserId },
-                            { "is_victory", isVictory },
-                        });
+                            rewardByType = await Common.gameConfig.Campaign.GetRewards(rank);
+                        }
+                        if (ServerController.Instance?.Rpc != null && Common.gameConfig.Session != null)
+                        {
+                            await Common.UpdateXp(UpdateXPKeys.WinPve, new Dictionary<string, object>()
+                            {
+                                { "game_mode", game01.Mode },
+                                { "game_id", game01.gameId },
+                                { "units", game01.units.Select(x => x.UniqueId) },
+                                { "map_index", mapIndex },
+                                { "match_id", matchId },
+                                { "opponent_id", opponentUserId },
+                                { "is_victory", isVictory },
+                            });
+                        }
                     }
 
-                    await Common.gameConfig.Campaign.SummarizeMatch(isVictory, rank);
-                    Tracker.Instance.TrackBattleEndEvent(
-                        game01.Mode,
-                        game01.gameId,
-                        new MatchResultInfoTrack(isVictory, this._rank, gameTime),
-                        campaignController: Common.gameConfig.Campaign
-                    );
-                    Common.gameConfig.Campaign.CleanUp();
+                    if (Common.gameConfig.Campaign != null)
+                    {
+                        await Common.gameConfig.Campaign.SummarizeMatch(isVictory, rank);
+                        Tracker.Instance?.TrackBattleEndEvent(
+                            game01.Mode,
+                            game01.gameId,
+                            new MatchResultInfoTrack(isVictory, this._rank, gameTime),
+                            campaignController: Common.gameConfig.Campaign
+                        );
+                        Common.gameConfig.Campaign.CleanUp();
+                    }
                     break;
                 case GameMode.Client:
                 case GameMode.Host:
-                    await Common.UpdateXp(UpdateXPKeys.FinishPvp, new Dictionary<string, object>()
-                    {
-                        { "game_mode", game01.Mode },
-                        { "game_id", game01.gameId },
-                        { "units", game01.units.Select(x => x.UniqueId) },
-                        { "map_index", mapIndex },
-                        { "match_id", matchId },
-                        { "opponent_id", opponentUserId },
-                        { "is_victory", isVictory },
-                    });
-                    await Common.gameConfig.Arena.SummarizeMatch(isVictory, game01.isFullyPresent);
-                    Tracker.Instance.TrackBattleEndEvent(
-                        game01.Mode,
-                        game01.gameId,
-                        new MatchResultInfoTrack(isVictory, this._rank, gameTime),
-                        arenaController: Common.gameConfig.Arena
-                    );
-                    Common.gameConfig.Arena.CleanUpAfterChallenge(IsLeaveReal: false);
+                    OfflineNetworkGuard.Default.RecordBlocked("GameEndScene.ArenaSummarizeMatch", "Online Arena disabled in offline mode");
                     break;
                 case GameMode.Tower:
-                    var opponent = Common.LoadSceneData.initGameData.towerData.enemyTowerData;
-                    opponentUserId = opponent.id;
-                    await Common.gameConfig.Tower.SummarizeMatch(isVictory, opponent);
-
-                    Tracker.Instance.TrackBattleEndEvent(
-                        game01.Mode,
-                        game01.gameId,
-                        new MatchResultInfoTrack(isVictory, this._rank, gameTime),
-                        myTowerModeData: Common.gameConfig.Tower.PlayerData,
-                        opponentTowerModeData: opponent
-                    );
+                    var opponent = Common.LoadSceneData?.initGameData?.towerData?.enemyTowerData;
+                    opponentUserId = opponent?.id;
+                    if (opponent != null && Common.gameConfig.Tower != null)
+                    {
+                        await Common.gameConfig.Tower.SummarizeMatch(isVictory, opponent);
+                        Tracker.Instance?.TrackBattleEndEvent(
+                            game01.Mode,
+                            game01.gameId,
+                            new MatchResultInfoTrack(isVictory, this._rank, gameTime),
+                            myTowerModeData: Common.gameConfig.Tower.PlayerData,
+                            opponentTowerModeData: opponent
+                        );
+                    }
                     break;
             }
 
@@ -491,16 +469,22 @@ namespace Game
                         metadata);
                     
                     // Get match rewards
-                    var matchRewards = await ServerController.Instance.Rpc.MatchReward(Common.gameConfig.Session, matchId);
-                    if (rewardByType == null)
+                    if (ServerController.Instance?.Rpc != null && Common.gameConfig.Session != null)
                     {
-                        rewardByType = new Dictionary<RewardType, List<string>>();
+                        var matchRewards = await ServerController.Instance.Rpc.MatchReward(Common.gameConfig.Session, matchId);
+                        if (matchRewards != null)
+                        {
+                            if (rewardByType == null)
+                            {
+                                rewardByType = new Dictionary<RewardType, List<string>>();
+                            }
+                            if (!rewardByType.ContainsKey(RewardType.Resource))
+                            {
+                                rewardByType.Add(RewardType.Resource, new List<string>());
+                            }
+                            rewardByType[RewardType.Resource].AddRange(matchRewards.Select(i => i.Id));
+                        }
                     }
-                    if (!rewardByType.ContainsKey(RewardType.Resource))
-                    {
-                        rewardByType.Add(RewardType.Resource, new List<string>());
-                    }
-                    rewardByType[RewardType.Resource].AddRange(matchRewards.Select(i => i.Id));
                 }
                 catch (Exception e)
                 {

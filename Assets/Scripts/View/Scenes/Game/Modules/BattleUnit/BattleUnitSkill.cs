@@ -860,7 +860,7 @@ namespace Game
                         {
                             yield return ApplyStatusFx(item.Key, item.Value[0], this, value: item.Value[1],
                                 showTitle: false);
-                            if (effects.Keys.ToList().IndexOf(item.Key) == 0) yield return new WaitForEndOfFrame();
+                            if (effects.Keys.ToList().IndexOf(item.Key) == 0) yield return null;
                         }
                     }
 

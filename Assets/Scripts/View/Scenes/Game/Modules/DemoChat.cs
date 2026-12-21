@@ -30,6 +30,7 @@ namespace Game
         private BattleUnit actor;
         private Vector3 toPosition;
         private bool shouldSkipText = false;
+        private bool _skipAll = false;
 
         private bool isFirstStart = true;
         private Vector3 arrowOrgPosition;
@@ -67,6 +68,11 @@ namespace Game
 
             if (animHelper != null)
             {
+                if (actor == null)
+                {
+                    animHelper = null;
+                    return;
+                }
                 if (animHelper.update())
                 {
                     actor.transform.position = animHelper.valuePosition;
@@ -89,9 +95,15 @@ namespace Game
             yield return autoSkipText();
         }
 
+        public void SkipForTest()
+        {
+            _skipAll = true;
+            shouldSkipText = true;
+        }
+
         private void skipText()
         {
-            SoundManager.Instance.PlaySfx(SfxClips.Click);
+            SoundManager.Instance?.PlaySfx(SfxClips.Click);
             shouldSkipText = true;
         }
 
@@ -133,7 +145,7 @@ namespace Game
 
             actor.ResetSpineColor();
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
 
             var isEnemy = srcUnit.isEnemy;
 
@@ -142,7 +154,7 @@ namespace Game
             actor.transform.position = new Vector3(100, 100);
             textName.text = srcUnit.UnitConfig.unitInfo.LocaleDisplayData.name;
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
             animHelper = new AnimateHelper(.5f, fromPosition, toPosition, curveType: AnimateHelperCurveType.EasyOut);
 
             for (var i = 0; i < chatContents.Count; i++)
@@ -168,15 +180,15 @@ namespace Game
                 result += content.Substring(i, 1);
                 chatText.text = result;
                 yield return new WaitForSeconds(0.015f);
-                if (!shouldSkipText) continue;
+                if (!shouldSkipText && !_skipAll) continue;
                 chatText.text = content;
-                yield return new WaitForSeconds(.25f);
-                shouldSkipText = false;
+                yield return new WaitForSeconds(_skipAll ? 0.01f : 0.25f);
+                shouldSkipText = _skipAll;
                 break;
             }
 
-            yield return new WaitForEndOfFrame();
-            while (!shouldSkipText) yield return new WaitForEndOfFrame();
+            yield return null;
+            while (!shouldSkipText && !_skipAll) yield return null;
         }
 
         private IEnumerator IE_AnimateArrow()
@@ -198,7 +210,7 @@ namespace Game
                 while (anim.update())
                 {
                     arrowBox.transform.position = anim.valuePosition;
-                    yield return new WaitForEndOfFrame();
+                    yield return null;
                 }
 
                 arrowBox.transform.position = anim.endPoint;

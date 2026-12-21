@@ -2530,7 +2530,7 @@ private void OnDisable() {
                 while (poisonAnim.update())
                 {
                     _baseSA.setFillColor(poisonColor, poisonAnim.value);
-                    yield return new WaitForEndOfFrame();
+                    yield return null;
                 }
                 
                 _baseSA.setFillColor(poisonColor, poisonAnim.endValue);

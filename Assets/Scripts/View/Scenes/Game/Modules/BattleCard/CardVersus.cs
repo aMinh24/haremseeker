@@ -129,11 +129,11 @@ namespace Game
             {
                 foreach (var obj in objs) Common.setObjOpacity(obj, animate.value);
 
-                yield return new WaitForEndOfFrame();
+                yield return null;
             }
 
             foreach (var obj in objs) Common.setObjOpacity(obj, 0);
-            yield return new WaitForEndOfFrame();
+            yield return null;
         }
 
         private IEnumerator showText(TextMeshProUGUI obj, string text, bool isWin)
@@ -164,7 +164,7 @@ namespace Game
 
             card.sprite = sprite;
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
 
             card.DOColor(Color.white, duration);
 
@@ -173,7 +173,7 @@ namespace Game
             card.transform.localPosition = new Vector3(firstPos.x + offset.x, firstPos.y + offset.y, firstPos.z);
             firstPos += container.transform.localPosition;
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
 
             card.transform.DOMove(firstPos, duration);
 

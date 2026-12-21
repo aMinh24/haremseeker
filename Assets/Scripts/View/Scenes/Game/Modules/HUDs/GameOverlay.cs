@@ -72,12 +72,12 @@ namespace Game.Managers
         {
             // yield return ToggleBackdrop(true, duration: .3f);
             // yield return Helper.Delay(1.1f);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             _warningAlert.Render(turnLeft);
             StartCoroutine(_warningAlert.Toggle(true));
-            yield return new WaitForEndOfFrame();
+            yield return null;
             yield return ToggleBackdrop(true);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             yield return Helper.Delay(0.8f);
             
             StartCoroutine(_warningAlert.Toggle(false));
@@ -161,7 +161,7 @@ namespace Game.Managers
                     {
                         yield return Helper.Delay(0.25f);
                         _endGameParticlePrefab.SetActive(true);
-                        yield return new WaitForEndOfFrame();
+                        yield return null;
                         
                         yield return ToggleBackdrop(true, duration: .3f);
                         yield return Helper.Delay(1.1f);
@@ -179,7 +179,7 @@ namespace Game.Managers
                     {
                         yield return Helper.Delay(0.25f);
                         _phaseParticlePrefab.SetActive(true);
-                        yield return new WaitForEndOfFrame();
+                        yield return null;
                         
                         yield return ToggleBackdrop(true, duration: .3f);
                         yield return Helper.Delay(1.1f);

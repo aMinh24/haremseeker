@@ -567,7 +567,7 @@ namespace Game
         private void OnCardStartDrag(BattleCard obj, Vector3 mousePosition)
         {
             if (Mode is GameMode.Tutorial) CardStartDragTutorial();
-            SoundManager.Instance.PlaySfx(SfxClips.CardDragUp);
+            SoundManager.Instance?.PlaySfx(SfxClips.CardDragUp);
             draggingCard = obj;
             StartCoroutine(StakeCard(false));
         }
@@ -622,7 +622,7 @@ namespace Game
             {
                 Logger.Info("OnCardEndDrag", "Card placed");
                 // Success
-                SoundManager.Instance.PlaySfx(SfxClips.CardDragDown);
+                SoundManager.Instance?.PlaySfx(SfxClips.CardDragDown);
                 if (_actionSteps.ContainsKey(card)) _actionSteps.Remove(card);
                 _actionSteps.Add(card, _lastClosestCell);
 

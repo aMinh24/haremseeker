@@ -307,7 +307,7 @@ namespace Game
             
             //StartBreaking();
             // Wait for transition complete
-           // while (!slideHolder.activeSelf) yield return new WaitForEndOfFrame();
+           // while (!slideHolder.activeSelf) yield return null;
             //init battle scene
             battleScene.SetActive(true);
 
@@ -415,7 +415,7 @@ namespace Game
             this.targetUnit = !isLeftUnitAttack ? lUnit : rUnit;
       
             //setup camera
-            yield return new WaitForEndOfFrame();
+            yield return null;
             _BattleCamera.transform.position = battleData.cameraStartPosition.ToVector3();
 
         }
@@ -426,13 +426,13 @@ namespace Game
             if (battleData.isSpecial || attackIndex == (int)AttackActionType.Skill3)
             {
                  yield return StartSkillEffectV2();
-                 yield return new WaitForEndOfFrame();
-                 yield return new WaitForEndOfFrame();
-                 yield return new WaitForEndOfFrame();
+                 yield return null;
+                 yield return null;
+                 yield return null;
             }
             else
             {
-                yield return new WaitForEndOfFrame();
+                yield return null;
             }
 
             if (battleData.isMoveCamera)
@@ -669,7 +669,7 @@ namespace Game
 
             // yield return new WaitForSeconds(10000.75f);
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
             // if (blurCameras != null) blurCameras.Blur(false, duration: 0);
             game01?.GameOverlay.ToggleBlur(false, duration: 0);
 
@@ -730,7 +730,7 @@ namespace Game
                     new Vector3(
                         positionX + (float)(Common.random.Next(0, frequency) - Common.random.Next(0, frequency)) / 100F,
                         positionY, positionZ);
-                yield return new WaitForEndOfFrame();
+                yield return null;
             }
         }
 
@@ -788,7 +788,7 @@ namespace Game
 
         private IEnumerator CleanUp()
         {
-            yield return new WaitForEndOfFrame();
+            yield return null;
             var width = Screen.width;
             var height = Screen.height;
 
@@ -801,7 +801,7 @@ namespace Game
 
          //   shatterMaterial.SetTexture("_BaseMap", srcTexture);
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
 
            // slideHolder.SetActive(true);
 
@@ -872,11 +872,11 @@ namespace Game
                 // Chờ các tween hoàn thành
                 yield return fadeTween.WaitForCompletion();
                 yield return moveTween.WaitForCompletion();
-                yield return new WaitForEndOfFrame();
+                yield return null;
             }
 
             // Chờ thêm frame để đảm bảo tween hoàn tất
-            yield return new WaitForEndOfFrame();
+            yield return null;
             if (_cvgMainBattle.alpha <= 1 && _cvgMainBattle!=null) _cvgMainBattle.alpha = 1;
         }
         

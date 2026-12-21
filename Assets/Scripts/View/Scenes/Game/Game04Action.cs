@@ -380,6 +380,7 @@ namespace Game
         /// </summary>
         private IEnumerator ProcessRuneUnitShardFxOnCell(BattleCell cell, BattleCard card, bool shouldShowFx = true)
         {
+            if (GameResources.Instance == null) yield break;
 
             var effectSDA = GameResources.Instance.GetEffectDataAsset(card.cardConfig.cardInfo.unitShard.id);
 
@@ -390,7 +391,7 @@ namespace Game
             
             if (shouldShowFx && effectSDA is not null)
             {
-                SoundManager.Instance.PlaySfx( card.cardConfig.cardInfo.unitShard.id == "UC-06" || card.cardConfig.cardInfo.unitShard.id == "UC-08"
+                SoundManager.Instance?.PlaySfx( card.cardConfig.cardInfo.unitShard.id == "UC-06" || card.cardConfig.cardInfo.unitShard.id == "UC-08"
                     ? SfxClips.Healing
                     : SfxClips.BuffEffect);
                 if (cell.Unit != null) StartCoroutine(cell.Unit.ProcessStatusFxAnimation(effectSDA));

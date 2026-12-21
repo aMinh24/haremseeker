@@ -82,21 +82,31 @@ namespace Game.Managers
                     if (Common.IsTablet)
                     {
                         var controller = controllerGo.GetComponentInChildren<Tablet_GameReplayHUD>();
-                        var rt = controller.GetComponent<RectTransform>();
-                        rt.offsetMin = Vector2.zero;
-                        rt.offsetMax = Vector2.zero;
-                    
-                        controller.game01 = GameController;
-                        controller.Init();
-                        _currentHud = controller;
+                        if (controller != null)
+                        {
+                            var rt = controller.GetComponent<RectTransform>();
+                            if (rt != null)
+                            {
+                                rt.offsetMin = Vector2.zero;
+                                rt.offsetMax = Vector2.zero;
+                            }
+
+                            controller.game01 = GameController;
+                            controller.Init();
+                            _currentHud = controller;
+                        }
                     }
-                    else
+
+                    if (_currentHud == null)
                     {
                         var controller = controllerGo.GetComponentInChildren<GameReplayHUD>();
                         var rt = controller.GetComponent<RectTransform>();
-                        rt.offsetMin = Vector2.zero;
-                        rt.offsetMax = Vector2.zero;
-                    
+                        if (rt != null)
+                        {
+                            rt.offsetMin = Vector2.zero;
+                            rt.offsetMax = Vector2.zero;
+                        }
+
                         controller.game01 = GameController;
                         controller.Init();
                         _currentHud = controller;
@@ -107,36 +117,43 @@ namespace Game.Managers
                 default:
                 {
                     controllerGo = Instantiate(_gameHidPrefab, _hudCanvasTF);
-                  
+
                     if (Common.IsTablet)
                     {
                         var controller = controllerGo.GetComponentInChildren<Tablet_GameHID>();
-                        var rt = controller.GetComponent<RectTransform>();
-                        rt.offsetMin = Vector2.zero;
-                        rt.offsetMax = Vector2.zero;
-                    
-                        controller.game01 = GameController;
-                        controller.Init();
-             
-                        controller.ToggleSpeedUpButton(false);
-                        _currentHud = controller;
+                        if (controller != null)
+                        {
+                            var rt = controller.GetComponent<RectTransform>();
+                            if (rt != null)
+                            {
+                                rt.offsetMin = Vector2.zero;
+                                rt.offsetMax = Vector2.zero;
+                            }
+
+                            controller.game01 = GameController;
+                            controller.Init();
+                            controller.ToggleSpeedUpButton(false);
+                            _currentHud = controller;
+                        }
                     }
-                    else
+
+                    if (_currentHud == null)
                     {
                         var controller = controllerGo.GetComponentInChildren<GameHID>();
                         var rt = controller.GetComponent<RectTransform>();
-                        rt.offsetMin = Vector2.zero;
-                        rt.offsetMax = Vector2.zero;
-                    
+                        if (rt != null)
+                        {
+                            rt.offsetMin = Vector2.zero;
+                            rt.offsetMax = Vector2.zero;
+                        }
+
                         controller.game01 = GameController;
                         controller.Init();
-    
                         controller.ToggleSpeedUpButton(false);
                         _currentHud = controller;
                     }
-                    
-                 
-                    _commandPhaseWaitingDuration =  game01.Helper.GetCommandPhaseDelay(GameController.Mode);
+
+                    _commandPhaseWaitingDuration = game01.Helper.GetCommandPhaseDelay(GameController.Mode);
                     _initPhaseWaitingDuration = game01.Helper.GetInitPhaseDelay(GameController.Mode);
                     break;
                 }

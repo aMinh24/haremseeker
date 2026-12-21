@@ -1746,8 +1746,8 @@ if(Mode == GameMode.Watcher){
             LogDataOrSendSocket(new RSGameSocketActionData(){
                 actionType = RSGameSocketActionType.ActionGameForfeit,
                 gameOver = new RSGameSocketActionGameOver(){
-                   LosePlayer = Common.gameConfig.Owner.name,
-                   WinPlayer = Player1.name == Common.gameConfig.Owner.name ? Player2.name : Player1.name
+                   LosePlayer = Common.gameConfig.Owner?.name ?? Player1?.name ?? "Player 1",
+                   WinPlayer = Player1?.name == (Common.gameConfig.Owner?.name ?? Player1?.name ?? "Player 1") ? Player2?.name : Player1?.name
                 }
             });
         }

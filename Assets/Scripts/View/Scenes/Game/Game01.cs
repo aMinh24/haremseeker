@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using dnntung.Tutorial;
 using Game.Managers;
+using HaremSeeker.Offline;
 using NaughtyAttributes;
+using Newtonsoft.Json;
 using Spine.Unity;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -41,6 +43,7 @@ namespace Game
         public GameObject astronomyTower;
         public DemoChat demoChat;
         public GameEndScene gameEndScene;
+        public GameEndScene ActiveGameEndScene { get; private set; }
         public GameDebugMenu debugMenuPrefab;
         public GameBattle gameBattle;
         public Camera BattleCamera;
@@ -117,10 +120,10 @@ namespace Game
                     case GameMode.Client:
                     case GameMode.Simulation:
                     case GameMode.Playback:
-                        return Player1.id;
+                        return Player1?.id ?? "Player 1";
                     case GameMode.WaveDefense:
                     {
-                        if (Application.isEditor && Common.gameConfig.Owner?.id == null)
+                        if (Common.gameConfig.Owner?.id == null)
                         {
                             return "Defender";
                         }
@@ -130,7 +133,7 @@ namespace Game
                     default:
                         if (Common.LoadSceneData?.initGameData == null && IsTesting)
                             return "Player 1";
-                        return Common.gameConfig.Owner.id;
+                        return Common.gameConfig.Owner?.id ?? "Player 1";
                 }
             }
         }
@@ -145,13 +148,13 @@ namespace Game
                     case (GameMode.Campaign):
                         return "Bot";
                     case (GameMode.Tower):
-                        return Common.LoadSceneData.initGameData.towerData.enemyTowerData.id;
+                        return Common.LoadSceneData?.initGameData?.towerData?.enemyTowerData?.id ?? "Bot";
                     case GameMode.Host:
                     case GameMode.Watcher:
                     case GameMode.Client:
                     case GameMode.Simulation:
                     case GameMode.Playback:
-                        return Player2.id;
+                        return Player2?.id ?? "Player2";
                     default:
                         return "Player2";
                 }
@@ -185,9 +188,9 @@ namespace Game
             {
                 QuitController.Instance.OverridingSceneController = gameObject;
             }
-            Common.gameConfig.Arena.IngamePresenceChangeNotifier += HandlePresenceChange;
             Helper = new GameHelper();
             UnityThread.initUnityThread();
+            Debug.Log("[Game01] Start step: ToggleLoadingOverlay(true)");
             yield return ToggleLoadingOverlay(true);
 
             Mode = GameMode.Demo;
@@ -203,14 +206,16 @@ namespace Game
             
 
             _waitTime = Helper.GetCommandPhaseDelay(Mode);
+            Debug.Log($"[Game01] Start step: Init HUD/Overlay (Mode={Mode})");
             GameHud.Init(this, Helper);
             GameOverlay.Init(this, Helper);
+            Debug.Log("[Game01] Start step: InitMap");
             yield return InitMap();
             InitLogData();
             InitLogger();
             InitDebugTools();
             InitConfigs();
-            IsInitAll = true;
+            Debug.Log($"[Game01] Start step: Init mode {Mode}");
             ActionLogger.Info($"[INIT_GAME] {Mode} (map {GameTheme.CurrentMap})");
             ShouldRecordGame = !(new List<GameMode>()
             {
@@ -224,17 +229,8 @@ namespace Game
             {
                 case GameMode.Playback:
                 {
-                    Player1 = Common.LoadSceneData?.initGameData?.playbackData?.player1;
-                    Player2 = Common.LoadSceneData?.initGameData?.playbackData?.player2;
-                    if (Player1 == null && Application.isEditor)
-                    {
-                        Player1 = new Challenger() { name = "Player 1" };
-                    }
-
-                    if (Player2 == null && Application.isEditor)
-                    {
-                        Player2 = new Challenger() { name = "Player 2" };
-                    }
+                    Player1 = Common.LoadSceneData?.initGameData?.playbackData?.player1 ?? new Challenger() { id = "Player 1", name = "Player 1" };
+                    Player2 = Common.LoadSceneData?.initGameData?.playbackData?.player2 ?? new Challenger() { id = "Player 2", name = "Player 2" };
 
                     GameHud.RenderPlayers(Player1, Player2);
                     yield return InitPlaybackGame(Common.LoadSceneData?.initGameData?.playbackData?.gameData);
@@ -244,27 +240,30 @@ namespace Game
                 case GameMode.Client:
                 case GameMode.Watcher:
                 {
-                    Tracker.Instance.TrackPVPArenaBattleEvent(EventName.pvpStartMatch.ToString(), Common.gameConfig.Arena, Mode, gameId);
-                    Player1 = Common.LoadSceneData!.initGameData!.arenaData.player1;
-                    Player2 = Common.LoadSceneData!.initGameData!.arenaData.player2;
+                    Tracker.Instance?.TrackPVPArenaBattleEvent(EventName.pvpStartMatch.ToString(), Common.gameConfig.Arena, Mode, gameId);
+                    Player1 = Common.LoadSceneData?.initGameData?.arenaData?.player1 ?? new Challenger() { id = "Player 1", name = "Player 1" };
+                    Player2 = Common.LoadSceneData?.initGameData?.arenaData?.player2 ?? new Challenger() { id = "Player 2", name = "Player 2" };
                     GameHud.RenderPlayers(Player1, Player2);
                     yield return InitArenaGame();
-                    break;
+                    IsInitAll = true;
+                    yield return ToggleLoadingOverlay(false);
+                    yield break;
                 }
 
                 case GameMode.Tower:
                 {
-                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner);
-                    var opponent = Common.LoadSceneData.initGameData.towerData.enemyTowerData;
-                    Player2 = new Challenger()
-                        { id = opponent.id, name = opponent.name, avatarGame = opponent.avatarGame };
+                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner) ?? new Challenger() { id = MyDefaultClientId, name = "Player 1" };
+                    var opponent = Common.LoadSceneData?.initGameData?.towerData?.enemyTowerData;
+                    Player2 = opponent != null
+                        ? new Challenger() { id = opponent.id, name = opponent.name, avatarGame = opponent.avatarGame }
+                        : new Challenger() { id = "Bot", name = "Bot" };
                     GameHud.RenderPlayers(Player1, Player2);
                     yield return InitGameTowerCampaign();
                     break;
                 }
                 case GameMode.Campaign:
                 {
-                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner);
+                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner) ?? new Challenger() { id = MyDefaultClientId, name = "Player 1" };
                     GameHud.RenderPlayers(Player1);
                     yield return InitGameTowerCampaign();
                     break;
@@ -272,11 +271,7 @@ namespace Game
                 case GameMode.Tutorial:
                 {
                     
-                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner);
-                    if (Player1 == null && Application.isEditor)
-                    {
-                        Player1 = new Challenger() { name = "Player 1" };
-                    }
+                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner) ?? new Challenger() { id = MyDefaultClientId, name = "Player 1" };
 
                     GameHud.RenderPlayers(Player1);
                     yield return InitGameTutorial();
@@ -287,11 +282,7 @@ namespace Game
                 }
                 case GameMode.WaveDefense:
                 {
-                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner);
-                    if (Player1 == null && Application.isEditor)
-                    {
-                        Player1 = new Challenger() { name = "Player 1" };
-                    }
+                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner) ?? new Challenger() { id = MyDefaultClientId, name = "Defender" };
 
                     GameHud.RenderPlayers(Player1);
                     yield return InitWaveDefenseGame();
@@ -300,11 +291,7 @@ namespace Game
                 }
                 case GameMode.RogueLike:
                 {
-                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner);
-                    if (Player1 == null && Application.isEditor)
-                    {
-                        Player1 = new Challenger() { name = "Player 1" };
-                    }
+                    Player1 = Challenger.FromUserInfoData(Common.gameConfig.Owner) ?? new Challenger() { id = MyDefaultClientId, name = "Adventurer" };
 
                     GameHud.RenderPlayers(Player1);
                     yield return InitRougelikeGame();
@@ -312,7 +299,7 @@ namespace Game
                 }
                 case GameMode.Simulation:
                 {
-                    if (Common.LoadSceneData?.initGameData?.simulationData.pipeline == "debug")
+                    if (Common.LoadSceneData?.initGameData?.simulationData?.pipeline == "debug")
                     {
                        // Application.targetFrameRate = 10;
                         Time.timeScale = 2;
@@ -323,18 +310,9 @@ namespace Game
                         Time.timeScale = 1;
                     }
                     
-                    Player1 = Common.LoadSceneData?.initGameData?.simulationData?.player1;
+                    Player1 = Common.LoadSceneData?.initGameData?.simulationData?.player1 ?? new Challenger() { id = "Player 1", name = "Player 1" };
                     Player2 = Common.LoadSceneData?.initGameData?.simulationData?.player2
-                              ?? new Challenger() { name = "ChickenSir69" };
-                    if (Player1 == null && Application.isEditor)
-                    {
-                        Player1 = new Challenger() { name = "Player 1" };
-                    }
-
-                    if (Player2 == null && Application.isEditor)
-                    {
-                        Player2 = new Challenger() { name = "Player 2" };
-                    }
+                              ?? new Challenger() { id = "Player 2", name = "ChickenSir69" };
 
                     GameHud.RenderPlayers(Player1, Player2);
                     yield return InitSimulationGame();
@@ -351,7 +329,7 @@ namespace Game
             }
 
             GameTheme.Init(Helper);
-            if (Mode != GameMode.Tutorial) Destroy(battleGuide);
+            if (Mode != GameMode.Tutorial && battleGuide != null) Destroy(battleGuide);
 
             GetCardData();
             GetUnitData();
@@ -365,7 +343,7 @@ namespace Game
                 case GameMode.Simulation:
                 {
 
-                    if (Common.LoadSceneData?.initGameData?.simulationData.pipeline == "debug")
+                    if (Common.LoadSceneData?.initGameData?.simulationData?.pipeline == "debug")
                     {
                         GameConfig.ShouldSkipVisual = true;                        
                     }
@@ -386,12 +364,15 @@ namespace Game
                     switch (Mode)
                     {
                         case GameMode.Playback:
+                            IsInitAll = true;
                             TryEndAction(GamePhases.BeforeInitPhase);
                             yield break;
                         case GameMode.Tutorial:
+                            IsInitAll = true;
                             InitGameTutorialEnd();
                             yield break;
                         case GameMode.Watcher:
+                            IsInitAll = true;
                             yield break;
                     }
 
@@ -401,7 +382,10 @@ namespace Game
             }
 
             //if Mode is host or client set timer else set to infinity time
+            Debug.Log("[Game01] Start step: SetPhase(BeforeInitPhase)");
             yield return SetPhase(GamePhases.BeforeInitPhase);
+            IsInitAll = true;
+            Debug.Log($"[Game01] Start step: IsInitAll=true (units={units?.Count ?? 0}, unusedCards={_unusedCards?.Count ?? 0})");
             if (Common.gameConfig.AutoTest)
             {
                 GameHud.TryTriggerActionBtn(GamePhases.BeforeInitPhase);
@@ -519,7 +503,7 @@ namespace Game
         private void TryEndAction(GamePhases phase)
         {
 
-            SoundManager.Instance.PlaySfx(SfxClips.Click);
+            SoundManager.Instance?.PlaySfx(SfxClips.Click);
 
             // Tracker.TrackActionEvent("Game HID Button Click", new Dictionary<string, object>()
             // {
@@ -581,7 +565,7 @@ namespace Game
                     remain += Time.deltaTime;
                     var value = ((remain / duration) * remainVol) + startVol;
                     GetAstronomyLightVolume(value);
-                    yield return new WaitForEndOfFrame();
+                    yield return null;
                 }
             }
 
@@ -591,18 +575,20 @@ namespace Game
 
         private float GetAstronomyLightVolume(float volume = -1)
         {
+            if (astronomyLight == null) return 0f;
             var intensities = new List<float> { 1, 0.5f, 0.8f, 0.8f };
             float totalVolume = 0, maxVolume = 0;
 
-            for (var i = 0; i < astronomyLight.transform.childCount; i++)
+            for (var i = 0; i < astronomyLight.transform.childCount && i < intensities.Count; i++)
             {
                 var lightObj = astronomyLight.transform.GetChild(i).gameObject.GetComponent<Light>();
+                if (lightObj == null) continue;
                 if (volume >= 0) lightObj.intensity = intensities[i] * volume;
                 totalVolume += lightObj.intensity;
                 maxVolume += intensities[i];
             }
 
-            return totalVolume / maxVolume;
+            return maxVolume > 0f ? totalVolume / maxVolume : 0f;
         }
 
         private IEnumerator ToggleLoadingOverlay(bool isShow)
@@ -612,7 +598,7 @@ namespace Game
                 ShowAstronomyTower(false);
                 ShowAstronomyLight(0);
 
-                SoundManager.Instance.StopBgMusic();
+                SoundManager.Instance?.StopBgMusic();
                 MouseMgr.SetVisible(false);
                 // gameHID.game01 = this;
                 MouseMgr.SetCursor(0);
@@ -635,7 +621,7 @@ namespace Game
                 yield return Helper.Delay(delay);
 
 
-                SoundManager.Instance.PlayBgMusic(BgAudios.Game);
+                SoundManager.Instance?.PlayBgMusic(BgAudios.Game);
                 GameOverlay.ToggleBlur(true, duration: 0);
 
 
@@ -706,7 +692,7 @@ namespace Game
         {
             while (IsGamePaused)
             {
-                yield return new WaitForEndOfFrame();
+                yield return null;
             }
         }
 
@@ -791,7 +777,7 @@ namespace Game
                 }
                 default:
                 {
-                    SoundManager.Instance.PlaySfx(phase == GamePhases.CommandPhase
+                    SoundManager.Instance?.PlaySfx(phase == GamePhases.CommandPhase
                         ? SfxClips.CommandPhase
                         : SfxClips.ActionPhase);
                     yield return GameOverlay.SetPhase(phase, turn: CurrentTurn, shouldDisableOverlayCamera: !isGameOver);
@@ -838,9 +824,92 @@ namespace Game
                 terrainShardIds.Add(item["tid"]);
             }
             
+            if (GameResources.Instance == null)
+            {
+                Debug.LogWarning("[Game01] GameResources.Instance is null; skipping preload.");
+                yield break;
+            }
             yield return GameResources.Instance.LoadGameResources(unitIds, unitShardIds, terrainShardIds);
             
             while (!GameResources.Instance.IsLoaded) yield return new WaitForSeconds(0.1f);
+        }
+
+        [Obsolete]
+        public bool TryPlayFirstValidCardForTest()
+        {
+            if (isGameOver || GameState != GameState.CommandPhase || isPlacing) return false;
+            if (_showingCards == null || _showingCards.Count == 0 || battleCells == null || battleCells.Count == 0) return false;
+
+            var candidateCells = battleCells
+                .Where(c => c != null && c.gameObject.activeInHierarchy && c.Rune == null)
+                .OrderByDescending(c => c.HasValidUnitNotSubUnit)
+                .ToList();
+
+            foreach (var card in _showingCards.ToList())
+            {
+                if (card == null || card.isUsed || !card.gameObject.activeInHierarchy) continue;
+
+                foreach (var cell in candidateCells)
+                {
+                    if (!CanPlaceOnCell(card, cell, card.isEnemyCard)) continue;
+                    _lastClosestCell = cell;
+                    OnCardEndDrag(card, Vector3.zero, true);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public void TriggerEndTurnForTest()
+        {
+            if (isGameOver) return;
+
+            if (CurrentPhase == GamePhases.BeforeInitPhase)
+            {
+                LockDragUnitCircle();
+                TryEndAction(GamePhases.BeforeInitPhase);
+                return;
+            }
+
+            if (GameState == GameState.CommandPhase && !IsInActionPhase)
+            {
+                TryEndAction(GamePhases.CommandPhase);
+            }
+        }
+
+        public string GetBattleSnapshotJson()
+        {
+            var snapshot = new
+            {
+                isInitAll = IsInitAll,
+                isGameOver = isGameOver,
+                currentTurn = CurrentTurn,
+                currentPhase = CurrentPhase.ToString(),
+                gameState = GameState.ToString(),
+                mode = Mode.ToString(),
+                unitCount = units?.Count ?? 0,
+                allyUnits = units == null ? 0 : GetAllyUnits(isAliveOnly: true, includeSubUnits: true).Count,
+                enemyUnits = units == null ? 0 : GetEnemyUnits(isAliveOnly: true, includeSubUnits: true).Count,
+                handCardCount = _showingCards?.Count ?? 0,
+                unusedCardCount = _unusedCards?.Count ?? 0,
+                usedCardCount = _usedCards?.Count ?? 0,
+                enemyHandCardCount = _showingCards2?.Count ?? 0,
+                enemyPlacedCardCount = _gamePlacedCard?.Count(c => c != null && c.isEnemyCard) ?? 0,
+                actionStepCount = _actionSteps?.Count ?? 0,
+                isInActionPhase = IsInActionPhase,
+                isOpponentReady = _isOpponentReady,
+                hasActiveDialogue = _currentDialog != null && _currentDialog.gameObject.activeInHierarchy,
+                isReadyForInput = IsInitAll && !isGameOver && (CurrentPhase == GamePhases.BeforeInitPhase || (GameState == GameState.CommandPhase && !IsInActionPhase && !isPlacing)),
+                gameEndActive = ActiveGameEndScene != null && ActiveGameEndScene.gameObject.activeInHierarchy,
+                gameEndBoxVisible = ActiveGameEndScene != null &&
+                                    ((ActiveGameEndScene.victoryBox != null && ActiveGameEndScene.victoryBox.activeInHierarchy) ||
+                                     (ActiveGameEndScene.deafeatBox != null && ActiveGameEndScene.deafeatBox.activeInHierarchy)),
+                gameEndResult = ActiveGameEndScene?.Result ?? string.Empty,
+                blockedNetworkCount = OfflineNetworkGuard.Default.BlockedCount
+            };
+
+            return JsonConvert.SerializeObject(snapshot);
         }
     }
 }

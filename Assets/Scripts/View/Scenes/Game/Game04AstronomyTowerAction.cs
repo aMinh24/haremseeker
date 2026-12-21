@@ -17,9 +17,10 @@ namespace Game
         private void ShowAstronomyLightUpFx(bool shouldRelay = true)
         {
             if (shouldRelay) LogAstronomyLightUp();
+            if (astronomyTowerEffect2 == null || astronomyTower == null) return;
 
             var obj = Common.duplicateObject(astronomyTowerEffect2);
-            SoundManager.Instance.PlaySfx(SfxClips.AstronomyLightUp);
+            SoundManager.Instance?.PlaySfx(SfxClips.AstronomyLightUp);
             obj.transform.position = astronomyTower.transform.position;
             Common.SetSortingLayer(obj, "Popup");
 
@@ -56,7 +57,7 @@ namespace Game
                 cell.transform,
                 layerName: cell.LayerName.Replace("Cell", "Unit"),
                 sortingOrder: "100", fadeInDuration: 0));
-            SoundManager.Instance.PlaySfx(SfxClips.AstronomyLightDown);
+            SoundManager.Instance?.PlaySfx(SfxClips.AstronomyLightDown);
         }
 
 

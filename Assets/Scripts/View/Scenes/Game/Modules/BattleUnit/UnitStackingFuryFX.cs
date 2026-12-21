@@ -76,7 +76,7 @@ namespace Game
         
         public override IEnumerator Validate()
         {
-            yield return new WaitForEndOfFrame();
+            yield return null;
             _initializedGO.SetActive(true);
             var activeOrbs = GetOrbs();
             var inactiveOrbs = GetOrbs(false);

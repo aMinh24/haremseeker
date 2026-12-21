@@ -1724,7 +1724,7 @@ namespace Game
                     var color = item.GetColor("_BaseColor");
                     color.a = anim.value;
                     item.SetColor("_BaseColor", color);
-                    yield return new WaitForEndOfFrame();
+                    yield return null;
                 }
             }
 
