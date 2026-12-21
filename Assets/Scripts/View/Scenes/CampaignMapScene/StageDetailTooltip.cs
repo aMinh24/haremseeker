@@ -44,13 +44,14 @@ public class StageDetailTooltip : MonoBehaviour
 
     public void ResetAvatar()
     {
-        if (enemyAvatars?.Any() ?? false)
+        if (!(enemyAvatars?.Any() ?? false))
         {
             Logger.Error("enemyAvatars is null or empty");
             return;
         }
         foreach (var enemyAvatar in enemyAvatars)
         {
+            if (enemyAvatar == null) continue;
             enemyAvatar.sprite = disabledAvatar ?? null;
         }
     }

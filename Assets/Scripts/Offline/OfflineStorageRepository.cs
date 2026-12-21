@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
@@ -47,6 +48,7 @@ namespace HaremSeeker.Offline
         public List<RsMatch> MatchHistory { get; set; } = new List<RsMatch>();
         public HashSet<string> ClaimedMatchRewards { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> ClaimedCampaignRewards { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> ClaimedRoguelikeNodes { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public int WaveDefenseTickets { get; set; } = 3;
         public int LightFuelTickets { get; set; } = 3;
         public int MaxWaveDefense { get; set; } = 0;
@@ -56,6 +58,7 @@ namespace HaremSeeker.Offline
         public string LastTicketResetDate { get; set; } = string.Empty;
         public string CurrentRoguelikeId { get; set; } = string.Empty;
         public Dictionary<string, RpcRoguelike> RoguelikeMaps { get; set; } = new Dictionary<string, RpcRoguelike>();
+        public Dictionary<string, OfflineRoguelikeRunState> RoguelikeRuns { get; set; } = new Dictionary<string, OfflineRoguelikeRunState>();
         public List<RpcTowerClimb> TowerEntries { get; set; } = new List<RpcTowerClimb>();
         public string TowerOwnerMetadata { get; set; } = "{}";
         public string ActiveWaveGoodId { get; set; } = "G-01";
@@ -266,13 +269,28 @@ namespace HaremSeeker.Offline
                 _versions["offline/state"] = ComputeVersion(json);
 
                 // Mirror key slices to dedicated TECH-04 state files for readability/debugging
-                if (state.RoguelikeMaps.Count > 0 || !string.IsNullOrEmpty(state.CurrentRoguelikeId))
+                if (state.RoguelikeMaps.Count > 0 || state.RoguelikeRuns.Count > 0 || state.ClaimedRoguelikeNodes.Count > 0 || !string.IsNullOrEmpty(state.CurrentRoguelikeId))
                 {
-                    WriteAtomic(GetFullPath(RoguelikeStateFile), JsonConvert.SerializeObject(new
+                    OfflineRoguelikeRunState activeRun = null;
+                    if (!string.IsNullOrEmpty(state.CurrentRoguelikeId) && state.RoguelikeRuns.TryGetValue(state.CurrentRoguelikeId, out var foundRun))
                     {
-                        currentId = state.CurrentRoguelikeId,
-                        maps = state.RoguelikeMaps
-                    }, Formatting.Indented));
+                        activeRun = foundRun;
+                    }
+                    var activeClaimedNodes = activeRun?.ClaimedNodeIds != null
+                        ? new List<string>(activeRun.ClaimedNodeIds)
+                        : new List<string>();
+                    var snapshot = new OfflineRoguelikeStateSnapshot
+                    {
+                        CurrentId = state.CurrentRoguelikeId ?? string.Empty,
+                        ActiveRun = activeRun,
+                        ClaimedNodeIds = activeClaimedNodes,
+                        ClaimedNodeKeys = new List<string>(state.ClaimedRoguelikeNodes),
+                        Maps = state.RoguelikeMaps,
+                        Runs = state.RoguelikeRuns
+                    };
+                    var rlJson = JsonConvert.SerializeObject(snapshot, Formatting.Indented);
+                    WriteAtomic(GetFullPath(RoguelikeStateFile), rlJson);
+                    _versions["roguelike/state"] = ComputeVersion(rlJson);
                 }
 
                 if (state.TowerEntries.Count > 0 || !string.IsNullOrEmpty(state.TowerOwnerMetadata))
@@ -319,6 +337,168 @@ namespace HaremSeeker.Offline
                     date = DateTime.UtcNow.ToString("yyyy-MM-dd")
                 }, Formatting.Indented));
                 EnsureFile(BackendStateFile, () => JsonConvert.SerializeObject(CreateDefaultBackendState(), Formatting.Indented));
+            }
+        }
+
+        public JObject ReadCampaignJsonObject()
+        {
+            lock (_lock)
+            {
+                var fullPath = GetFullPath(CampaignDataFile);
+                if (!File.Exists(fullPath)) return new JObject();
+                var raw = ReadValidJsonOrRecover(fullPath, CampaignDataFile);
+                if (string.IsNullOrWhiteSpace(raw)) return new JObject();
+                try
+                {
+                    return JObject.Parse(raw);
+                }
+                catch
+                {
+                    return new JObject();
+                }
+            }
+        }
+
+        public void WriteCampaignJsonObject(JObject obj)
+        {
+            var safeObj = obj ?? new JObject();
+            lock (_lock)
+            {
+                var json = safeObj.ToString(Formatting.Indented);
+                WriteAtomic(GetFullPath(CampaignDataFile), json);
+                _versions["campaign/data"] = ComputeVersion(json);
+            }
+        }
+
+        public OfflineCampaignData LoadCampaignData()
+        {
+            lock (_lock)
+            {
+                var obj = ReadCampaignJsonObject();
+                var data = new OfflineCampaignData
+                {
+                    CurrentMapId = obj["currentMapId"]?.ToString() ?? string.Empty,
+                    CurrentStageIndex = obj["currentStageIndex"]?.Value<int>() ?? -1,
+                    Stages = new Dictionary<string, OfflineCampaignStageProgress>(StringComparer.OrdinalIgnoreCase),
+                    ClaimedRewards = new List<string>()
+                };
+
+                if (obj["claimedRewards"] is JArray claimedArr)
+                {
+                    foreach (var token in claimedArr)
+                    {
+                        var key = token?.ToString();
+                        if (!string.IsNullOrEmpty(key) && !data.ClaimedRewards.Contains(key, StringComparer.OrdinalIgnoreCase))
+                        {
+                            data.ClaimedRewards.Add(key);
+                        }
+                    }
+                }
+
+                if (obj["stages"] is JObject stagesObj)
+                {
+                    foreach (var prop in stagesObj.Properties())
+                    {
+                        if (string.IsNullOrEmpty(prop.Name)) continue;
+                        if (prop.Value is JObject stageObj)
+                        {
+                            try
+                            {
+                                var parsed = stageObj.ToObject<OfflineCampaignStageProgress>() ?? new OfflineCampaignStageProgress();
+                                parsed.StageId = string.IsNullOrEmpty(parsed.StageId) ? prop.Name : parsed.StageId;
+                                parsed.Modes ??= new Dictionary<string, OfflineCampaignModeProgress>(StringComparer.OrdinalIgnoreCase);
+                                data.Stages[prop.Name] = parsed;
+                            }
+                            catch
+                            {
+                                data.Stages[prop.Name] = new OfflineCampaignStageProgress { StageId = prop.Name };
+                            }
+                        }
+                        else if (prop.Value.Type == JTokenType.Integer)
+                        {
+                            var stars = Math.Max(0, Math.Min(3, prop.Value.Value<int>()));
+                            data.Stages[prop.Name] = new OfflineCampaignStageProgress
+                            {
+                                StageId = prop.Name,
+                                Cleared = stars > 0,
+                                BestStars = stars
+                            };
+                        }
+                    }
+                }
+
+                return data;
+            }
+        }
+
+        public void SaveCampaignData(OfflineCampaignData data)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            lock (_lock)
+            {
+                // Merge into existing campaign_data.json so PlayerCampaignModeData fields (unitIds, currentPlayingMode, etc.) are preserved.
+                var root = ReadCampaignJsonObject();
+                if (!string.IsNullOrEmpty(data.CurrentMapId))
+                {
+                    root["currentMapId"] = data.CurrentMapId;
+                }
+                if (data.CurrentStageIndex >= -1 && (root["currentStageIndex"] == null || data.CurrentStageIndex >= 0))
+                {
+                    root["currentStageIndex"] = data.CurrentStageIndex;
+                }
+
+                root["stages"] = JObject.FromObject(data.Stages ?? new Dictionary<string, OfflineCampaignStageProgress>(StringComparer.OrdinalIgnoreCase));
+                var dedupedClaims = new List<string>();
+                if (data.ClaimedRewards != null)
+                {
+                    foreach (var claim in data.ClaimedRewards)
+                    {
+                        if (!string.IsNullOrEmpty(claim) && !dedupedClaims.Exists(x => string.Equals(x, claim, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            dedupedClaims.Add(claim);
+                        }
+                    }
+                }
+                root["claimedRewards"] = JArray.FromObject(dedupedClaims);
+
+                WriteCampaignJsonObject(root);
+            }
+        }
+
+        public OfflineRoguelikeStateSnapshot LoadRoguelikeStateSnapshot()
+        {
+            lock (_lock)
+            {
+                var fullPath = GetFullPath(RoguelikeStateFile);
+                if (!File.Exists(fullPath))
+                {
+                    return new OfflineRoguelikeStateSnapshot();
+                }
+
+                var raw = ReadValidJsonOrRecover(fullPath, RoguelikeStateFile);
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return new OfflineRoguelikeStateSnapshot();
+                }
+
+                try
+                {
+                    var snapshot = JsonConvert.DeserializeObject<OfflineRoguelikeStateSnapshot>(raw) ?? new OfflineRoguelikeStateSnapshot();
+                    snapshot.CurrentId ??= string.Empty;
+                    snapshot.Maps ??= new Dictionary<string, RpcRoguelike>();
+                    snapshot.Runs ??= new Dictionary<string, OfflineRoguelikeRunState>();
+                    snapshot.ClaimedNodeIds ??= new List<string>();
+                    snapshot.ClaimedNodeKeys ??= new List<string>();
+                    if (snapshot.ActiveRun == null && !string.IsNullOrEmpty(snapshot.CurrentId) && snapshot.Runs.TryGetValue(snapshot.CurrentId, out var active))
+                    {
+                        snapshot.ActiveRun = active;
+                    }
+                    return snapshot;
+                }
+                catch
+                {
+                    return new OfflineRoguelikeStateSnapshot();
+                }
             }
         }
 
@@ -840,7 +1020,9 @@ namespace HaremSeeker.Offline
             state.MatchHistory ??= new List<RsMatch>();
             state.ClaimedMatchRewards ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             state.ClaimedCampaignRewards ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            state.ClaimedRoguelikeNodes ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             state.RoguelikeMaps ??= new Dictionary<string, RpcRoguelike>();
+            state.RoguelikeRuns ??= new Dictionary<string, OfflineRoguelikeRunState>();
             state.TowerEntries ??= new List<RpcTowerClimb>();
             state.WaveDefenseTickets = ClampNonNegative(state.WaveDefenseTickets);
             state.LightFuelTickets = ClampNonNegative(state.LightFuelTickets);

@@ -18,6 +18,7 @@ namespace Mobile.UI.Roguelike.Subscenes
 
         private List<Mobile_RelicRewardTile> tiles = new List<Mobile_RelicRewardTile>();
         private RelicData _selectedRelic = null;
+        private bool _isClaiming = false;
 
         private Throttle _throttle = new(1);
 
@@ -25,15 +26,19 @@ namespace Mobile.UI.Roguelike.Subscenes
         {
             _throttle.Run(async () =>
             {
-            if (_selectedRelic == null) return;
+                if (_isClaiming || _selectedRelic == null) return;
+                _isClaiming = true;
 
-            _btnClaim.interactable = false;
-            // claim rougelike reward relic
-            await Common.gameConfig.Rougelike.ClaimRelic(_selectedRelic.id);
-            OnClaimed?.Invoke();
+                if (_btnClaim != null) _btnClaim.interactable = false;
+                // claim rougelike reward relic
+                if (Common.gameConfig?.Rougelike != null)
+                {
+                    await Common.gameConfig.Rougelike.ClaimRelic(_selectedRelic.id);
+                }
+                OnClaimed?.Invoke();
 
-            _btnClaim.interactable = true;
-                
+                _isClaiming = false;
+                if (_btnClaim != null) _btnClaim.interactable = true;
             });
         }
 

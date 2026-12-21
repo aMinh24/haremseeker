@@ -112,7 +112,7 @@ namespace Mobile.UI
 
         private void InitBattleGuide()
         {
-            Destroy(battleGuide);
+            if (battleGuide != null) Destroy(battleGuide);
             
             // if (
             //     Common.gameConfig.getGuideView(4)
@@ -162,7 +162,11 @@ namespace Mobile.UI
             if (!_mapLoaded) return;
             RepositionPointer();
             ValidateMapNavBtnAppearance();
-            if (_btnReset != null) _btnReset.GetComponent<Button>().interactable = Common.gameConfig.Campaign.PlayerData.currentStageIndex > -1;
+            if (_btnReset != null && Common.gameConfig?.Campaign?.PlayerData != null)
+            {
+                var resetBtn = _btnReset.GetComponent<Button>();
+                if (resetBtn != null) resetBtn.interactable = Common.gameConfig.Campaign.PlayerData.currentStageIndex > -1;
+            }
 
         }
         private void ValidateMapNavBtnAppearance()
@@ -210,16 +214,21 @@ namespace Mobile.UI
                 return false;
             }
 
-            _mapName.text = map!.LocaleDisplayData.name ?? map.id;
+            _mapName.text = map.LocaleDisplayData?.name ?? map.id;
             var currentStageIndex = 0;
-            var selectedMapObject = _mapObjects.Find((go) => go.name == $"{map.id}_MOBILE");
+            var selectedMapObject = _mapObjects?.Find((go) => go != null && go.name == $"{map.id}_MOBILE");
+            if (selectedMapObject == null)
+            {
+                Logger.Error($"Missing campaign map object: {map.id}_MOBILE");
+                return false;
+            }
             var generatedMapGO = Instantiate(selectedMapObject, _mapContainerTf);
-            _mapScrollRect.content = generatedMapGO.GetComponent<RectTransform>();
+            if (_mapScrollRect != null) _mapScrollRect.content = generatedMapGO.GetComponent<RectTransform>();
 
             var generatedStageControllers = generatedMapGO.transform.GetComponentsInChildren<CampaignStageController>();
             var availableStageControllers = new List<CampaignStageController>();
 
-            for (var i = 0; i < generatedStageControllers.Length; i++)
+            for (var i = 0; i < generatedStageControllers.Length && i < (map.stages?.Count ?? 0); i++)
             {
                 var isLastRound = (i == (generatedStageControllers.Count() - 1));
                 // if (!generatedStageControllers[i].isActive) continue;
@@ -294,20 +303,17 @@ namespace Mobile.UI
         
         private void RenderStages(List<CampaignStageInfo> playedStages)
         {
+            if (_stages == null || _stages.Count == 0) return;
+            playedStages ??= new List<CampaignStageInfo>();
             playedStages.ForEach(stage =>
             {
-                var renderedStage = _stages.Find(controller => controller.stage.id == stage.id);
+                if (stage == null) return;
+                var renderedStage = _stages.Find(controller => controller?.stage != null && controller.stage.id == stage.id);
                 if (renderedStage == null) return;
                 renderedStage.isActive = true;
                 // Display rank
-                if (stage.playedData.dataByMode.Any())
+                if (stage.playedData?.dataByMode != null && stage.playedData.dataByMode.Any())
                 {
-                    // Display stage rank by mode
-                    // Priority by default: hardest -> easiest
-                    // var rankByPrioritizedMode = stage.playedData.dataByMode.Keys.OrderByDescending(item => item);
-                    // CampaignRank rank = stage.playedData.dataByMode[rankByPrioritizedMode.First()].rank;
-                    // stageController.SetRank(rankSprites[(int) rank]);
-            
                     // Render played mode
                     renderedStage.SetPlayedModes(new Dictionary<CampaignStageMode, bool> {
                         {CampaignStageMode.Easy, Common.GetValueOrDefault(stage.playedData.dataByMode, CampaignStageMode.Easy) != null},
@@ -323,7 +329,7 @@ namespace Mobile.UI
             var playedIndex = playedStages.Count;
             var step = shouldActiveNext ? 1 : 0;
             
-            _stages[Math.Clamp(playedIndex, 0, _stages.Count-1)].isActive = true;
+            _stages[Math.Clamp(playedIndex, 0, _stages.Count - 1)].isActive = true;
             
             for (var index = playedIndex + step; index < _stages.Count; index++)
             {
@@ -333,10 +339,13 @@ namespace Mobile.UI
         
         private IEnumerator IE_AnimateOverlay(Action onBeforeFadeOut = null, Action onCompleted = null, float fadeOutDelay = 0f)
         {
-            _mapOverlay.raycastTarget = true;
-            // Fade in
-            yield return _mapOverlay.DOFade(1,_fadeInDuration).WaitForCompletion();
-            yield return new WaitForEndOfFrame();
+            if (_mapOverlay != null)
+            {
+                _mapOverlay.raycastTarget = true;
+                // Fade in
+                yield return _mapOverlay.DOFade(1, _fadeInDuration).WaitForCompletion();
+            }
+            yield return null;
 
             _mapLoaded = false;
             onBeforeFadeOut?.Invoke();
@@ -344,8 +353,11 @@ namespace Mobile.UI
             yield return new WaitForSeconds(fadeOutDelay);
             
             // Fade out
-            _mapOverlay.DOFade(0,_fadeInDuration);
-            _mapOverlay.raycastTarget = false;
+            if (_mapOverlay != null)
+            {
+                _mapOverlay.DOFade(0, _fadeInDuration);
+                _mapOverlay.raycastTarget = false;
+            }
             
             onCompleted?.Invoke();
             Logger.Info("Map playable!");
@@ -391,14 +403,16 @@ namespace Mobile.UI
                 { CampaignStageMode.Hard, Common.GetValueOrDefault(currentInfor?.playedData.dataByMode, CampaignStageMode.Hard) != null },
             };
             
-            var mode = _dicDataMode.FirstOrDefault(pair => !pair.Value).Key;
-   
-            Common.gameConfig.Campaign.PlayerData.currentPlayingMode = mode != null ? mode : CampaignStageMode.Easy;
+            var modePair = _dicDataMode.FirstOrDefault(pair => !pair.Value);
+            Common.gameConfig.Campaign.PlayerData.currentPlayingMode = _dicDataMode.Any(pair => !pair.Value)
+                ? modePair.Key
+                : CampaignStageMode.Easy;
 
             #endregion
             
-            ModalController.Instance.OpenModal(_campaignStageDetailModalTemplate, modal =>
+            ModalController.Instance?.OpenModal(_campaignStageDetailModalTemplate, modal =>
             {
+                if (modal == null) return;
                 modal.transform.localScale *= 1.2f;
                 var controller = modal.GetComponent<Tablet_CampaignStageModal>();
                 if (battleGuide != null)
@@ -406,7 +420,7 @@ namespace Mobile.UI
                     LockExitBtn(false);
                     Destroy(battleGuide.gameObject);
                 }
-                controller.SetupStage(stage,_dicDataMode);
+                if (controller != null) controller.SetupStage(stage, _dicDataMode);
             }, showPopupAnimation: false);
         }
 

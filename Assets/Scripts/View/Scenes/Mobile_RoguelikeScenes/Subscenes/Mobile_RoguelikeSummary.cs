@@ -32,7 +32,7 @@ namespace Mobile.UI.Roguelike.Subscenes
 
         private void Awake()
         {
-            _section1.gameObject.SetActive(false);
+            if (_section1 != null) _section1.gameObject.SetActive(false);
         }
 
         private void Start()
@@ -46,7 +46,12 @@ namespace Mobile.UI.Roguelike.Subscenes
         }
         private void RenderStats()
         {
-            var leaderboardData = Common.gameConfig.Rougelike.PlayerData.leaderboardData;
+            var leaderboardData = Common.gameConfig?.Rougelike?.PlayerData?.leaderboardData;
+            if (leaderboardData == null || Common.RougelikeItemsData?.ScoringCriteria == null)
+            {
+                if (_score != null) _score.text = "0 Pts";
+                return;
+            }
             var leftData = new Dictionary<string, int>();
             var rightData = new Dictionary<string, int>();
             var totalScore = 0;
@@ -138,7 +143,7 @@ namespace Mobile.UI.Roguelike.Subscenes
                 title.text = item.Key;
                 value.text = item.Value.ToString();
             }
-            _refresher1.RefreshContentFitters();
+            if (_refresher1 != null) _refresher1.RefreshContentFitters();
 
             foreach (var item in rightData)
             {
@@ -148,23 +153,29 @@ namespace Mobile.UI.Roguelike.Subscenes
                 title.text = item.Key;
                 value.text = $"{item.Value} Pts";
             }
-            _refresher2.RefreshContentFitters();
-            _score.text = $"{totalScore} Pts";
+            if (_refresher2 != null) _refresher2.RefreshContentFitters();
+            if (_score != null) _score.text = $"{totalScore} Pts";
         }
 
         public void ShowRewardSection()
         {
             _throttle.Run(() =>
             {
-                if (Common.gameConfig.Rougelike.RunRewardedResources?.Count <= 0)
+                var rewards = Common.gameConfig?.Rougelike?.RunRewardedResources;
+                if (rewards == null || rewards.Count <= 0)
                 {
                     Return();
                     return;
                 }
                 var obtainableItems = new List<ObtainableItem>();
-                foreach (var (id, quantity) in Common.gameConfig.Rougelike.RunRewardedResources)
+                foreach (var (id, quantity) in rewards)
                 {
                     obtainableItems.Add(new ObtainableItem() {id = id, quantity = quantity});
+                }
+                if (ModalController.Instance == null)
+                {
+                    Return();
+                    return;
                 }
                 ModalController.Instance.ShowObtainableItems(obtainableItems, ObtainableItemType.Resource, LanguageKeys.CommonObtainReward.Text(),
                     OnClaim1: Return, maxColumns: 5);

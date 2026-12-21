@@ -129,6 +129,7 @@ public class CampaignStageController : MonoBehaviour, IPointerClickHandler, IPoi
     private void Awake()
     {
         var nodeGO = gameObject.transform.Find("Node");
+        if (nodeGO == null) return;
         node = nodeGO.GetComponent<Image>();
         
         // Get node button component and add click event
@@ -140,14 +141,14 @@ public class CampaignStageController : MonoBehaviour, IPointerClickHandler, IPoi
         }
         nodeButton.onClick.AddListener(() =>
         {
-            SoundManager.Instance.PlaySfx(SfxClips.Paper);
+            SoundManager.Instance?.PlaySfx(SfxClips.Paper);
             OnPointerClick(null);
         });
 
     }
     private void Start()
     {
-        Rank.SetActive(false);
+        if (Rank != null) Rank.SetActive(false);
         _canPlay = true;
         RenderStageImg();
         
@@ -159,6 +160,7 @@ public class CampaignStageController : MonoBehaviour, IPointerClickHandler, IPoi
     }
     private void ShowRankIfAvailable()
     {
+        if (Rank == null) return;
         if (hasRank)
         {
             Rank.SetActive(true);
@@ -186,7 +188,9 @@ public class CampaignStageController : MonoBehaviour, IPointerClickHandler, IPoi
     }
     public void SetPlayedModes(Dictionary<CampaignStageMode, bool> playedStateByModes)
     {
+        if (modeIcons == null || playedStateByModes == null) return;
         for (var index = 0; index < modeIcons.Count; index++) {
+            if (modeIcons[index] == null) continue;
             bool isActive = Common.GetValueOrDefault(playedStateByModes, (CampaignStageMode) index);
             modeIcons[index].sprite = isActive ? activeModeIcon : defaultModeIcon;
         }

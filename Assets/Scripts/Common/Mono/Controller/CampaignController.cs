@@ -21,14 +21,19 @@ public class CampaignController: GameModeController
     {
         get
         {
-            // Default map id
-            if (Common.campaignData.mapsV2.FindIndex(i => i.id ==Common.gameConfig.Campaign.PlayerData?.currentMapId) <
-                0)
+            var maps = Common.campaignData?.mapsV2;
+            var playerData = Common.gameConfig?.Campaign?.PlayerData;
+            if (maps == null || maps.Count == 0 || playerData == null)
             {
-                Common.gameConfig.Campaign.PlayerData.currentMapId = Common.campaignData.mapsV2.First().id;
-                Common.gameConfig.Campaign.PlayerData.currentStageIndex = -1;
+                return playerData?.currentMapId ?? string.Empty;
             }
-            return Common.gameConfig.Campaign.PlayerData.currentMapId;
+            // Default map id
+            if (maps.FindIndex(i => i.id == playerData.currentMapId) < 0)
+            {
+                playerData.currentMapId = maps.First().id;
+                playerData.currentStageIndex = -1;
+            }
+            return playerData.currentMapId;
         }
     }
     #endregion
@@ -50,18 +55,48 @@ public class CampaignController: GameModeController
     
     public async Task<bool> SavePlayerData()
     {
-      
+        PlayerData ??= new PlayerCampaignModeData();
         var unitIds = new List<string>();
         var unitResourceIds = new List<string>();
-        Units.ForEach(item =>
+        if (Units != null)
         {
-            unitIds.Add(item.unitInfo.id);
-            if (item.resource == null) return;
-            unitResourceIds.Add(item.resource.Id);
-        });
+            Units.ForEach(item =>
+            {
+                if (item?.unitInfo == null) return;
+                unitIds.Add(item.unitInfo.id);
+                if (item.resource == null) return;
+                unitResourceIds.Add(item.resource.Id);
+            });
+        }
         PlayerData.unitIds = unitIds;
         PlayerData.unitResourceIds = unitResourceIds;
-        return await base.SavePlayerData(JsonConvert.SerializeObject(PlayerData));
+
+        // Merge PlayerCampaignModeData into campaign_data.json without wiping stages/claimedRewards.
+        var mergedJson = JsonConvert.SerializeObject(PlayerData);
+        try
+        {
+            var storage = HaremSeeker.Offline.OfflineStorageRepository.Default;
+            var existing = storage.ReadCampaignJsonObject();
+            var playerObj = Newtonsoft.Json.Linq.JObject.Parse(mergedJson);
+            foreach (var prop in playerObj.Properties())
+            {
+                existing[prop.Name] = prop.Value;
+            }
+            if (existing["stages"] == null) existing["stages"] = new Newtonsoft.Json.Linq.JObject();
+            if (existing["claimedRewards"] == null) existing["claimedRewards"] = new Newtonsoft.Json.Linq.JArray();
+            mergedJson = existing.ToString(Formatting.Indented);
+        }
+        catch (Exception e)
+        {
+            Logger.Exception(e);
+        }
+
+        if (GQLController.Instance == null)
+        {
+            HaremSeeker.Offline.OfflineStorageRepository.Default.WriteStorage(storageCollection, storageKey, mergedJson, true);
+            return true;
+        }
+        return await base.SavePlayerData(mergedJson);
     }
 
     public async Task<bool> SummarizeMatch(bool isVictory, CampaignRank? rank = null)
@@ -76,14 +111,15 @@ public class CampaignController: GameModeController
                 GetDefaultData();
                 return false;
             }
+
+            PlayerData ??= new PlayerCampaignModeData();
+            PlayingStage.playedData ??= new CampaignStageSubmitableData { id = PlayingStage.id };
+            PlayingStage.playedData.dataByMode ??= new Dictionary<CampaignStageMode, CampaignStageModeSubmitableData>();
         
             var currentPlayedStage = PlayingStage;
             var playedDataByMode = Common.GetValueOrDefault(currentPlayedStage.playedData.dataByMode, PlayerData.currentPlayingMode);
 
-            // If current played stage 
-            // - not have rank -> savable
-            // - has higher rank than last played -> savable
-            // Otherwise keep last played rank
+            // CampaignRank enum order is S=0, A=1, B=2, C=3, D=4, F=5 (smaller integer = better rank).
             if (playedDataByMode == null)
             {
                 currentPlayedStage.playedData.dataByMode.Add(PlayerData.currentPlayingMode, new CampaignStageModeSubmitableData
@@ -91,7 +127,7 @@ public class CampaignController: GameModeController
                     rank = rank.Value
                 });
             }
-            else if ((int)playedDataByMode.rank < (int)rank)
+            else if ((int)rank.Value < (int)playedDataByMode.rank)
             {
                 currentPlayedStage.playedData.dataByMode[PlayerData.currentPlayingMode].rank = rank.Value;
             }
@@ -115,15 +151,28 @@ public class CampaignController: GameModeController
     {
         try
         {
-            var storageData = await GQLController.Instance.LoadStorage(storageCollection, storageKey, Common.gameConfig.Owner.id);
-            if (storageData == null) {
+            if (GQLController.Instance == null)
+            {
+                var localCampaign = HaremSeeker.Offline.OfflineStorageRepository.Default.ReadCampaignJsonObject();
+                PlayerData = localCampaign.HasValues ? localCampaign.ToObject<PlayerCampaignModeData>() : null;
+                if (PlayerData == null) GetDefaultData();
+                return true;
+            }
+            var storageData = await GQLController.Instance.LoadStorage(storageCollection, storageKey, Common.gameConfig?.Owner?.id);
+            if (storageData?.data == null) {
                 GetDefaultData();
                 await SavePlayerData();
             }
             else
             {
-                PlayerData = storageData.data.ToObject<PlayerCampaignModeData>();
-                Units = GameStorage.GetGameUnits(Common.gameConfig.Campaign.PlayerData.unitResourceIds);
+                PlayerData = storageData.data.ToObject<PlayerCampaignModeData>() ?? new PlayerCampaignModeData();
+                if (string.IsNullOrEmpty(PlayerData.currentMapId) && Common.campaignData?.mapsV2?.Count > 0)
+                {
+                    PlayerData.currentMapId = Common.campaignData.mapsV2.First().id;
+                }
+                Units = PlayerData.unitResourceIds != null
+                    ? GameStorage.GetGameUnits(PlayerData.unitResourceIds)
+                    : new List<UnitConfig>();
             }
             return true;
         }
@@ -161,6 +210,7 @@ public class CampaignController: GameModeController
     }
     
     private async Task<bool> SubmitToLeaderboard() {
+        if (ServerController.Instance?.Client == null) return false;
         // calc score by number of played stages
         var scoreObj = await CountCampaignTotalPlayedStages();
         if (scoreObj == null) return false;
@@ -172,7 +222,7 @@ public class CampaignController: GameModeController
             JsonConvert.SerializeObject(
             new PlayerCampaignModeRankingData
             {
-                unitIds = PlayerData.unitIds,
+                unitIds = PlayerData?.unitIds ?? new List<string>(),
                 winCount = score,
                 easyWinCount = scoreObj.ElementAtOrDefault(0).Value,
                 normalWinCount = scoreObj.ElementAtOrDefault(1).Value,
@@ -239,13 +289,21 @@ public class CampaignController: GameModeController
         var showableRewards = new Dictionary<RewardType, List<string>>();
         try
         {
-            var rs = await ServerController.Instance?.Rpc.CampaignReward(
+            if (ServerController.Instance?.Rpc == null || CurrentMap == null || PlayingStage == null)
+            {
+                return showableRewards;
+            }
+            var modeStr = modeByCampaignMode.TryGetValue(PlayerData.currentPlayingMode, out var m) ? m : "easy";
+            var rs = await ServerController.Instance.Rpc.CampaignReward(
                 Common.gameConfig.Session,
                 CurrentMap.id,
-                PlayingStage.id, modeByCampaignMode[PlayerData.currentPlayingMode]);
+                PlayingStage.id, modeStr);
             Logger.Info(JsonConvert.SerializeObject(rs));
 
-            showableRewards.Add(RewardType.Resource, rs.Keys.ToList());
+            if (rs != null && rs.Count > 0)
+            {
+                showableRewards.Add(RewardType.Resource, rs.Keys.ToList());
+            }
         }
         catch (Exception e)
         {
@@ -274,10 +332,25 @@ public class CampaignController: GameModeController
         return showableRewards;
     }
 
+    private static int RankToStars(CampaignRank rank)
+    {
+        switch (rank)
+        {
+            case CampaignRank.S: return 3;
+            case CampaignRank.A:
+            case CampaignRank.B: return 2;
+            case CampaignRank.C:
+            case CampaignRank.D: return 1;
+            default: return 0;
+        }
+    }
+
     private async Task<bool> SaveStage(CampaignStageInfo stageData)
     {
         try
         {
+            if (stageData == null || CurrentMap == null) return false;
+            stageData.playedData ??= new CampaignStageSubmitableData { id = stageData.id };
             var savedData = JsonConvert.SerializeObject(stageData.playedData);
             var stageIndex = PlayedStages.FindIndex(item => item.id == stageData.id);
             if (stageIndex > -1)
@@ -286,10 +359,31 @@ public class CampaignController: GameModeController
             }
 
             PlayedStages.Add(stageData);
-            GQLController.Instance.SaveStorage(
-                storageCollection,
-                $"stage/{CurrentMap.id}/{stageData.id}",
-                savedData.ToString(), false);
+            if (GQLController.Instance != null)
+            {
+                await GQLController.Instance.SaveStorage(
+                    storageCollection,
+                    $"stage/{CurrentMap.id}/{stageData.id}",
+                    savedData, false);
+            }
+
+            // Persist consolidated stars/rank/clear status into campaign_data.json without double-claiming rewards.
+            var mode = PlayerData?.currentPlayingMode ?? CampaignStageMode.Easy;
+            var modeStr = mode.ToString().ToLowerInvariant();
+            var modeData = Common.GetValueOrDefault(stageData.playedData.dataByMode, mode);
+            var rank = modeData?.rank ?? CampaignRank.D;
+            var router = ServerController.Instance?.Rpc?.Router;
+            if (router != null)
+            {
+                await router.RecordCampaignStageClear(
+                    Common.gameConfig?.Session,
+                    CurrentMap.id,
+                    stageData.id,
+                    modeStr,
+                    RankToStars(rank),
+                    rank.ToString(),
+                    claimFirstClearReward: false);
+            }
             return true;
         }
         catch (Exception e)
@@ -441,8 +535,12 @@ public class CampaignController: GameModeController
     }
     public async Task<List<CampaignStageInfo>> GetPlayedStages()
     {
-        var user = Common.gameConfig.Owner;
         PlayedStages = new List<CampaignStageInfo>();
+        if (CurrentMap?.stages == null || CurrentMap.stages.Count == 0)
+        {
+            return PlayedStages;
+        }
+        var user = Common.gameConfig?.Owner;
         var stageIds = new List<string>();
         CurrentMap.stages.ForEach(item =>
         {
@@ -452,47 +550,93 @@ public class CampaignController: GameModeController
         try
         {
             // Get played stage data
-            var storageDatas = await GQLController.Instance.LoadStorages("campaign", stageIds, user.id);
-            if (storageDatas == null) return null;
-
-            storageDatas.ForEach(item =>
+            if (GQLController.Instance != null && user != null)
+            {
+                var storageDatas = await GQLController.Instance.LoadStorages("campaign", stageIds, user.id);
+                if (storageDatas != null)
                 {
-                    // Logger.Info(message: json.ToString());
-                    if (item == null) return;
-                    var data = item.data.ToObject<CampaignStageSubmitableData>();
+                    storageDatas.ForEach(item =>
+                    {
+                        if (item?.data == null) return;
+                        var data = item.data.ToObject<CampaignStageSubmitableData>();
+                        if (data == null || string.IsNullOrEmpty(data.id)) return;
+                        var stage = CurrentMap.stages.FirstOrDefault(s => s.id == data.id);
+                        if (stage == null) return;
 
-                    // var id = (string)json.GetValue("id");
-                    // var rank = int.Parse(json.GetValue("rank").ToString());
-                    // var isPassedBefore = (bool)json.GetValue("isPassedBefore");
+                        var playedStage = new CampaignStageInfo(stage);
+                        playedStage.playedData = data;
+                        PlayedStages.Add(playedStage);
+                    });
+                }
+            }
 
-                    // Merge data to create stage info
-                    var stage = CurrentMap.stages.FirstOrDefault(item => item.id == data.id);
-                    if (stage == null) return;
+            // Hydrate any cleared stages recorded directly in campaign_data.json
+            var campaignData = HaremSeeker.Offline.OfflineStorageRepository.Default.LoadCampaignData();
+            if (campaignData?.Stages != null)
+            {
+                foreach (var stage in CurrentMap.stages)
+                {
+                    if (!campaignData.Stages.TryGetValue(stage.id, out var savedStage) || savedStage == null || !savedStage.Cleared)
+                    {
+                        continue;
+                    }
+                    if (!string.IsNullOrEmpty(savedStage.MapId) && !string.Equals(savedStage.MapId, CurrentMap.id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    var existing = PlayedStages.FirstOrDefault(p => p.id == stage.id);
+                    if (existing == null)
+                    {
+                        existing = new CampaignStageInfo(stage);
+                        PlayedStages.Add(existing);
+                    }
+                    existing.playedData ??= new CampaignStageSubmitableData { id = stage.id };
+                    existing.playedData.dataByMode ??= new Dictionary<CampaignStageMode, CampaignStageModeSubmitableData>();
+                    if (savedStage.Modes != null)
+                    {
+                        foreach (var kv in savedStage.Modes)
+                        {
+                            if (!Enum.TryParse<CampaignStageMode>(kv.Key, true, out var modeEnum) || kv.Value == null || !kv.Value.Cleared)
+                            {
+                                continue;
+                            }
+                            var parsedRank = Enum.TryParse<CampaignRank>(kv.Value.BestRank, true, out var r) ? r : CampaignRank.D;
+                            if (!existing.playedData.dataByMode.TryGetValue(modeEnum, out var modeSubmit) || modeSubmit == null)
+                            {
+                                existing.playedData.dataByMode[modeEnum] = new CampaignStageModeSubmitableData { rank = parsedRank };
+                            }
+                            else if ((int)parsedRank < (int)modeSubmit.rank)
+                            {
+                                modeSubmit.rank = parsedRank;
+                            }
+                        }
+                    }
+                }
+            }
 
-                    // Logger.Info(JsonConvert.SerializeObject(stage));
-                    var playedStage = new CampaignStageInfo(stage);
-
-                    playedStage.playedData = data;
-                    PlayedStages.Add(playedStage);
-                });
             await ValidatePlayerData();
             return PlayedStages;
         }
         catch (Exception e)
         {
             Logger.Exception(e);
-            return null;
+            return PlayedStages;
         }
     }
     public CampaignMapV2 GetMap(string mapId)
     {
-        CurrentMap = Common.campaignData.mapsV2.FirstOrDefault(item => item.id == mapId);
+        CurrentMap = Common.campaignData?.mapsV2?.FirstOrDefault(item => item.id == mapId);
         return CurrentMap;
     }
     
     public void GoToNextStageIfAvailable() {
+        if (CurrentMap?.stages == null || PlayingStage == null || PlayerData == null || Common.campaignData?.mapsV2 == null)
+        {
+            return;
+        }
         // Get current stage index by id
         var playingStageIndex = CurrentMap.stages.FindIndex(item => item.id == PlayingStage.id);
+        if (playingStageIndex < 0) return;
         // Move to next stage if 
         // - current stage is already current & 
         // - current map is already current

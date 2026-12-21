@@ -94,7 +94,7 @@ namespace Game.Rougelike.Subscenes
                 _tooltipRTF.localPosition.x, _tooltipRTF.localPosition.y, 0);
 
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
             
                    
             // Animation

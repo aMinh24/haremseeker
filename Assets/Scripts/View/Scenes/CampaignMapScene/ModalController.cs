@@ -450,7 +450,7 @@ public class ModalController : MonoBehaviour
             var cameraData = BlurringCamera.GetUniversalAdditionalCameraData();
             cameraData.renderPostProcessing = false;
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
             MouseMgr.SetVisible(_savedCursorVisibility);
         }
 
@@ -861,7 +861,7 @@ public class ModalController : MonoBehaviour
         Action onComplete = null,
         bool shouldDestroyLastScene = true)
     {
-        yield return new WaitForEndOfFrame();
+        yield return null;
 
         var SCENE_SCALE_AMOUNT = 0.0093f;
         // Show reward subscene respectively

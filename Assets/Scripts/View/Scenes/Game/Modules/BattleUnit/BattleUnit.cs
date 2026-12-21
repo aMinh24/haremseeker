@@ -212,7 +212,7 @@ namespace Game
                 if (UnitConfig.resource is not null)
                 {
                     var currentLiveStat = initUnitData.customStorage?.unitLiveStats?.FirstOrDefault(x =>
-                        x.userResourceId == UnitConfig.resource.Id);
+                        x?.userResourceId == UnitConfig.resource.Id);
                     if (currentLiveStat != null) UnitConfig.star = currentLiveStat.star;
                 }
                 else

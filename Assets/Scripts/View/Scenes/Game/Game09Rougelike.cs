@@ -104,8 +104,8 @@ namespace Game
 
         private IEnumerator InitRougelikeGame()
         {
-            RougelikeTotalTurn = Common.gameConfig.Rougelike.PlayerData.turnPassed;
-            SetStackCounters(Common.gameConfig.Rougelike.GetAutoIncreasableStacks());
+            RougelikeTotalTurn = Common.gameConfig?.Rougelike?.PlayerData?.turnPassed ?? 0;
+            SetStackCounters(Common.gameConfig?.Rougelike?.GetAutoIncreasableStacks() ?? new Dictionary<string, int>());
 
             _prioritizedCardIds.AddRange(Common.LoadSceneData?.initGameData?.prioritizedCardIds ?? new List<string>());
             _gamePlacedCard = new List<RSCardVersusData>();
@@ -127,7 +127,7 @@ namespace Game
             //init units
             var unitIndexers = new List<InitUnitData>();
             var data = Common.LoadSceneData?.initGameData?.rougelikeData;
-            if (IsTesting && data == null)
+            if (data == null)
             {
                 data = new RSInitRougelikeData()
                 {
@@ -139,9 +139,14 @@ namespace Game
             }
 
             // Init buffs/debuffs
-            ExternalBuffs = data.buffs;
-            ExternalDebuffs = data.debuffs;
+            ExternalBuffs = data.buffs ?? new List<string>();
+            ExternalDebuffs = data.debuffs ?? new List<string>();
             HasBoss = data.boss != null;
+            data.myUnits ??= new List<UnitInitData>();
+            data.enemyUnits ??= new List<UnitInitData>();
+            data.initStatusFxs ??= new List<IngameStatusFxInitData>();
+            data.myRuneIds ??= new List<string>();
+            data.enemyRuneIds ??= new List<string>();
 
             // Init unit/unit hp
             var allyUnitsInitData = data.myUnits.Select(info =>
@@ -371,7 +376,7 @@ namespace Game
                 rewardIds = Common.GetSampleFromList(rewardIds, 1);
             }
 
-            if (rewardIds.Contains("obol"))
+            if (rewardIds.Contains("obol") && Common.gameConfig?.Rougelike != null)
             {
                 await Common.gameConfig.Rougelike.GetMatchRewards(isBossBattle);
                 rewards = new Dictionary<RewardType, List<string>>()
@@ -394,14 +399,17 @@ namespace Game
 
             Logger.Info("ProcessRougelikePostGame", JsonConvert.SerializeObject(_endGameRoguelikeRewardTypes));
             // Show summary on run ended
-            if (Common.gameConfig.Rougelike.RunEnded)
+            if (Common.gameConfig?.Rougelike != null && Common.gameConfig.Rougelike.RunEnded)
             {
-                endScene!.gameObject.SetActive(false);
-                var summaryScene = Instantiate(_summarySubscene, new Vector3(0, 0), Quaternion.identity);
+                if (endScene != null) endScene.gameObject.SetActive(false);
+                if (_summarySubscene != null)
+                {
+                    Instantiate(_summarySubscene, new Vector3(0, 0), Quaternion.identity);
+                }
                 yield break;
             }
 
-            if (isVictory)
+            if (isVictory && Common.gameConfig?.Rougelike != null)
             {
                 var hasRewardSelected = false;
                 foreach (var rewardId in _endGameRoguelikeRewardTypes)
@@ -410,6 +418,7 @@ namespace Game
                     {
                         case "relic":
                         {
+                            if (_relicRewardSubscene == null) break;
                             Logger.Info("Select relic rewards");
                             // Select relic reward
                             var relicRewardSubscene = Instantiate(_relicRewardSubscene, new Vector3(0, 0),
@@ -418,8 +427,9 @@ namespace Game
                             var task = Common.gameConfig.Rougelike.GetAfterMatchRelicRewards(isBossBattle);
                             yield return new WaitUntil(() => task.IsCompleted);
 
-                            if (!task.Result.Any())
+                            if (task.IsFaulted || task.Result == null || !task.Result.Any())
                             {
+                                Destroy(relicRewardSubscene.gameObject);
                                 break;
                             }
 
@@ -428,12 +438,13 @@ namespace Game
                             yield return new WaitUntil(() => hasRewardSelected);
 
                             // Reset flag
-                            Destroy(relicRewardSubscene.gameObject);
+                            if (relicRewardSubscene != null) Destroy(relicRewardSubscene.gameObject);
                             hasRewardSelected = false;
                             break;
                         }
                         case "rune":
                         {
+                            if (_runeRewardSubscene == null) break;
                             Logger.Info("Select rune rewards");
 
                             var runeRewardSubscene = Instantiate(_runeRewardSubscene, new Vector3(0, 0),
@@ -442,13 +453,16 @@ namespace Game
                             var task = Common.gameConfig.Rougelike.GetAfterMatchRuneRewards(isBossBattle);
                             yield return new WaitUntil(() => task.IsCompleted);
 
-                            if (!task.Result.Any())
+                            if (task.IsFaulted || task.Result == null || !task.Result.Any())
                             {
+                                Destroy(runeRewardSubscene.gameObject);
                                 break;
                             }
 
                             runeRewardSubscene.ShowAvailableRuneRewards(task.Result);
                             yield return new WaitUntil(() => hasRewardSelected);
+                            if (runeRewardSubscene != null) Destroy(runeRewardSubscene.gameObject);
+                            hasRewardSelected = false;
                             break;
                         }
                     }

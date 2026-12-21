@@ -39,7 +39,7 @@ namespace Game.Rougelike
         {
             get
             {
-                return _worldMap.maps.Values.Count(c => c.hasBoss);
+                return _worldMap?.maps?.Values.Count(c => c.hasBoss) ?? 0;
             }
         }
 
@@ -47,20 +47,23 @@ namespace Game.Rougelike
         {
             get
             {
-                return Common.RougelikeItemsData.MapAssetsByIds.GetValueOrDefault(GameConfig.Roguelike.MapIds[CurrentMap?.themeIndex ?? 0]);
+                var themeIdx = CurrentMap?.themeIndex ?? 0;
+                if (themeIdx < 0 || themeIdx >= GameConfig.Roguelike.MapIds.Count) themeIdx = 0;
+                return Common.RougelikeItemsData?.MapAssetsByIds?.GetValueOrDefault(GameConfig.Roguelike.MapIds[themeIdx]);
             }
         }
         public MapData CurrentMap
         {
             get
             {
+                if (_worldMap?.maps == null) return null;
                 if (PlayerData?.currentMapPos == null)
                 {
                     // Get starting map
-                    return _worldMap?.maps.Values.FirstOrDefault(m => m.type == MapType.Start);
+                    return _worldMap.maps.Values.FirstOrDefault(m => m.type == MapType.Start);
                 }
 
-                return _worldMap?.maps.GetValueOrDefault(PlayerData.currentMapPos);
+                return _worldMap.maps.GetValueOrDefault(PlayerData.currentMapPos);
             }
         }
         private WorldMapData _worldMap = null;
@@ -76,21 +79,24 @@ namespace Game.Rougelike
         {
             get
             {
-                Logger.Info(JsonConvert.SerializeObject(Common.gameConfig.Rougelike.PlayerData.unitHps));
-                return !Common.gameConfig.Rougelike.PlayerData.unitHps.Values.Any(hp => hp > 0);
+                var hps = Common.gameConfig?.Rougelike?.PlayerData?.unitHps;
+                if (hps == null || hps.Count == 0) return false;
+                Logger.Info(JsonConvert.SerializeObject(hps));
+                return !hps.Values.Any(hp => hp > 0);
             }
         }
-        public static bool HasTorch => Common.gameConfig.Rougelike.PlayerData.lightFuel > 0;
-        public static bool HasMaxTorch => Common.gameConfig.Rougelike.PlayerData.lightFuel >= GameConfig.Roguelike.MAX_TORCH;
+        public static bool HasTorch => (Common.gameConfig?.Rougelike?.PlayerData?.lightFuel ?? 0) > 0;
+        public static bool HasMaxTorch => (Common.gameConfig?.Rougelike?.PlayerData?.lightFuel ?? 0) >= GameConfig.Roguelike.MAX_TORCH;
         public static bool CanClaimMoreRelics => true;
         public static bool CanClaimMoreRunes => true;
-        public static bool CanClaimMorePotions => Common.gameConfig.Rougelike.PlayerData.ownedPotions.Count < Common.gameConfig.Rougelike.PlayerData.maxPotionSlotCount;
+        public static bool CanClaimMorePotions => Common.gameConfig?.Rougelike?.PlayerData != null &&
+                                                  Common.gameConfig.Rougelike.PlayerData.ownedPotions.Count < Common.gameConfig.Rougelike.PlayerData.maxPotionSlotCount;
         public static bool HasPreviousSession
         {
             get
             {
-                Logger.ConditionalInfo("Has previous session", $"{Common.gameConfig.Rougelike.PlayerData != null} | {Common.gameConfig.Rougelike.CurrentMap != null}");
-                return Common.gameConfig.Rougelike.PlayerData != null && Common.gameConfig.Rougelike.CurrentMap != null;
+                Logger.ConditionalInfo("Has previous session", $"{Common.gameConfig?.Rougelike?.PlayerData != null} | {Common.gameConfig?.Rougelike?.CurrentMap != null}");
+                return Common.gameConfig?.Rougelike?.PlayerData != null && Common.gameConfig?.Rougelike?.CurrentMap != null;
             }
         }
 
@@ -189,7 +195,7 @@ namespace Game.Rougelike
                 await ProcessRelic(RougelikeRelics.RobesOfTruth, UsageType.OnTrigger);
                 await ProcessRelic(RougelikeRelics.GobletOfProsperity, UsageType.OnTrigger); 
                 var bossCount = string.IsNullOrEmpty(bossId) ? 0 : 1;
-                PlayerData.leaderboardData.totalEnemiesDefeated += (enemyIds?.Count ?? 0 + bossCount);
+                PlayerData.leaderboardData.totalEnemiesDefeated += (enemyIds?.Count ?? 0) + bossCount;
                 PlayerData.leaderboardData.totalBossDefeated += bossCount;
                 PlayerData.leaderboardData.totalBattleWon += 1;
             }
@@ -378,6 +384,7 @@ namespace Game.Rougelike
                 foreach (var rate in rarityRate.Where(rate => randomValue <= rate.Key))
                 {
                     var item = Common.PickFromList(collectionByRate[rate.Key]);
+                    if (item == null) continue;
                     Logger.Info(item.id, item.rarity.ToString());
                     rs.Add(item);
                     
@@ -768,18 +775,89 @@ namespace Game.Rougelike
             return !shouldSave || await SavePlayerData();
         }
 
+        public string GetCurrentNodeId()
+        {
+            if (_interactingCellPos == null) return string.Empty;
+            var cellData = CurrentMap?.cells?.GetValueOrDefault(_interactingCellPos);
+            if (!string.IsNullOrEmpty(cellData?.engageData?.nodeId)) return cellData.engageData.nodeId;
+            if (!string.IsNullOrEmpty(cellData?.eventData?.nodeId)) return cellData.eventData.nodeId;
+            return $"{PlayerData?.currentMapPos}_{_interactingCellPos}";
+        }
+
+        public bool IsNodeRewardClaimed(string nodeId)
+        {
+            if (string.IsNullOrEmpty(nodeId)) return false;
+            if (PlayerData?.passedNodeIds != null && PlayerData.passedNodeIds.Contains(nodeId)) return true;
+            if (!string.IsNullOrEmpty(_dataId))
+            {
+                var snapshot = HaremSeeker.Offline.OfflineStorageRepository.Default.LoadRoguelikeStateSnapshot();
+                var key = $"{_dataId}|{nodeId}".ToLowerInvariant();
+                if (snapshot?.ClaimedNodeKeys != null && snapshot.ClaimedNodeKeys.Contains(key, StringComparer.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+                if (snapshot?.Runs != null && snapshot.Runs.TryGetValue(_dataId, out var run) &&
+                    run?.ClaimedNodeIds != null && run.ClaimedNodeIds.Contains(nodeId, StringComparer.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public async Task<bool> ClaimNodeReward(string nodeId, string rewardType, string rewardId = null, int amount = 0)
+        {
+            if (string.IsNullOrEmpty(nodeId) || PlayerData == null) return false;
+            if (IsNodeRewardClaimed(nodeId)) return false;
+
+            var router = ServerController.Instance?.Rpc?.Router;
+            if (router != null && !_isTesting && !string.IsNullOrEmpty(_dataId))
+            {
+                var res = await router.ClaimRoguelikeNodeReward(
+                    Common.gameConfig?.Session,
+                    _dataId,
+                    nodeId,
+                    rewardType,
+                    rewardId,
+                    amount,
+                    null,
+                    null);
+                if (!res.Claimed) return false;
+            }
+
+            if (!PlayerData.passedNodeIds.Contains(nodeId))
+            {
+                PlayerData.passedNodeIds.Add(nodeId);
+            }
+            return true;
+        }
+
         public async Task<bool> GetBonfireBuff()
         {
+            var nodeId = GetCurrentNodeId();
+            if (!string.IsNullOrEmpty(nodeId) && IsNodeRewardClaimed(nodeId))
+            {
+                return false;
+            }
             var multipler = 1f;
             multipler *= (await ProcessRelic(RougelikeRelics.AnarchySword, UsageType.OnTrigger)).data?.ToFloat() ?? 1;
             
             HealAll(GameConfig.Roguelike.BONFIRE_HEAL_AMOUNT  *multipler, ActionItemType.Bonfire);
             await ProcessRelic(RougelikeRelics.LibertyTiara, UsageType.OnTrigger);
+            if (!string.IsNullOrEmpty(nodeId))
+            {
+                await ClaimNodeReward(nodeId, "bonfire", null, (int)Math.Round(GameConfig.Roguelike.BONFIRE_HEAL_AMOUNT * multipler * 100f));
+            }
             return true;
         }
 
         public async Task<bool> ReviveBonfire()
         {
+            var nodeId = GetCurrentNodeId();
+            if (!string.IsNullOrEmpty(nodeId) && IsNodeRewardClaimed(nodeId))
+            {
+                return false;
+            }
             if (!await AdjustObolByAmount(-1 * GetBonfireRevivePrice(), shouldLog: false))
             {
                 return false;
@@ -793,6 +871,11 @@ namespace Game.Rougelike
                 {
                     PlayerData.unitHps[unitId] = GameConfig.Roguelike.BONFIRE_HEAL_AMOUNT_AFTER_REVIVE * multipler;
                 }
+            }
+            PlayerData.bonfireReviveCount += 1;
+            if (!string.IsNullOrEmpty(nodeId))
+            {
+                await ClaimNodeReward(nodeId, "bonfire", null, (int)Math.Round(GameConfig.Roguelike.BONFIRE_HEAL_AMOUNT_AFTER_REVIVE * multipler * 100f));
             }
             return true;
         }
@@ -814,12 +897,13 @@ namespace Game.Rougelike
             return GetRelics(1, new Dictionary<float, List<RelicRarity>>() {
                 {66, new List<RelicRarity>() {RelicRarity.Rare}},
                 {100, new List<RelicRarity>() {RelicRarity.Epic}},
-            }).First()?.id;
+            }).FirstOrDefault()?.id;
         }
 
         public async Task<bool> ClaimTrap(string id, bool shouldSave = true)
         {
             Logger.Info("Claiming trap = " + id);
+            if (string.IsNullOrEmpty(id) || Common.gameConfig?.Rougelike?.PlayerData == null) return false;
             Common.gameConfig.Rougelike.PlayerData.applyingTraps.Add(id);
             await Common.gameConfig.Rougelike.ProcessTrap(id, false);
             
@@ -833,7 +917,8 @@ namespace Game.Rougelike
         public async Task<string> GetTrap()
         {
             // Get random trap debuff
-            return Common.PickFromList(Common.RougelikeItemsData.Traps.FindAll(t => t.tag == DataTag.Available)).id;
+            var picked = Common.PickFromList(Common.RougelikeItemsData.Traps.FindAll(t => t.tag == DataTag.Available));
+            return picked?.id;
         }
 
         /// <summary>
@@ -898,13 +983,17 @@ namespace Game.Rougelike
 
             if (PlayerData == null) return true;
             
-            // save map in somewhere else
-            if (!shouldSaveNull && _worldMap is not null) PlayerData.Serialize(_worldMap);
-            // return await base.SavePlayerData(
-            //     !shouldSaveNull
-            // ? JsonConvert.SerializeObject(PlayerData)
-            // : emptyData);
-            if (_dataId == null) return false;
+            // Guard against null currentMapPos before PlayerData.Serialize accesses currentMapPos.ToString().
+            if (!shouldSaveNull && _worldMap is not null)
+            {
+                if (PlayerData.currentMapPos == null)
+                {
+                    var startKey = _worldMap.maps?.FirstOrDefault(m => m.Value.type == MapType.Start).Key;
+                    PlayerData.currentMapPos = startKey ?? MapPos.Empty;
+                }
+                PlayerData.Serialize(_worldMap);
+            }
+            if (_dataId == null || ServerController.Instance?.Rpc == null) return false;
             
             try
             {
@@ -1066,7 +1155,8 @@ namespace Game.Rougelike
                     {
                         try
                         {
-                            rs = await ServerController.Instance?.Rpc.UseLightFuel(Common.gameConfig.Session);
+                            rs = ServerController.Instance?.Rpc != null &&
+                                 await ServerController.Instance.Rpc.UseLightFuel(Common.gameConfig.Session);
                         }
                         catch (Exception e)
                         {
@@ -1110,6 +1200,7 @@ namespace Game.Rougelike
 
         public async Task<bool> LeaveNode(bool shouldSave = true)
         {
+            if (_interactingCellPos == null) return false;
             Logger.Info("LeaveNode", _interactingCellPos.ToString());
             Enter(_interactingCellPos, null, true, true);
             _interactingCellPos = null;
@@ -1602,18 +1693,31 @@ namespace Game.Rougelike
         
         public async Task<bool> InitRun(List<UnitConfig> units)
         {
+            RunEnded = false;
+            _interactingCellPos = null;
+            _storyOption = null;
+            _storyActionIndex = -1;
+            QueuePotionReward?.Clear();
+            RunRewardedResources?.Clear();
+
             var unitHps = new Dictionary<string, float>();
-            var unitIds = units.Select(u => u.unitInfo.id).ToList();
+            var safeUnits = units ?? new List<UnitConfig>();
+            var unitIds = new List<string>();
             var cardIds = new List<string>();
-            foreach (var u in units)
+            foreach (var u in safeUnits)
             {
-                unitHps.Add(u.unitInfo.id, 1);
-                cardIds.AddRange(u.cards.Select(c => c.cardInfo.id));
+                if (u?.unitInfo == null || string.IsNullOrEmpty(u.unitInfo.id)) continue;
+                unitIds.Add(u.unitInfo.id);
+                unitHps[u.unitInfo.id] = 1f;
+                if (u.cards != null)
+                {
+                    cardIds.AddRange(u.cards.Where(c => c?.cardInfo != null).Select(c => c.cardInfo.id));
+                }
             }
 
             await InitPlayer(
                 unitHps, 
-                GameStorage.GetPublicStorage2(unitIds).unitLiveStats,
+                GameStorage.GetPublicStorage2(unitIds)?.unitLiveStats ?? new List<UnitLiveStat>(),
                 cardIds);
             await InitPlayerWorldMap(false);
             await MoveToMap(false, shouldLog: false);
@@ -1874,18 +1978,19 @@ namespace Game.Rougelike
                         break;
                     case true:
                     {
-                        var cellData = CurrentMap.cells.GetValueOrDefault(_interactingCellPos);
-                        rs = cellData?.engageData?.nodeId.StartsWith(GameConfig.Roguelike.END_RUN_KEY) ?? false;
+                        var cellData = _interactingCellPos != null ? CurrentMap?.cells?.GetValueOrDefault(_interactingCellPos) : null;
+                        rs = cellData?.engageData?.nodeId?.StartsWith(GameConfig.Roguelike.END_RUN_KEY) ?? false;
                         break;
                     }
                 }
             }
 
+            if (RunEnded && !force) return true;
             RunEnded = rs;
             Logger.ConditionalInfo("Run ended?", isTrue: RunEnded);
             if (RunEnded)
             {
-                PlayerData.endedAt = DateTime.Now;
+                if (PlayerData != null) PlayerData.endedAt = DateTime.Now;
                 await SavePlayerData();
                 await SubmitToLeaderboard();
                 if (shouldGetReward) await GetRunAwards();
@@ -1898,8 +2003,8 @@ namespace Game.Rougelike
 
         private async Task GetRunAwards()
         {
-            var lightFuelUsed = PlayerData.leaderboardData.totalPathEnlightened;
-            float modifier = PlayerData.leaderboardData.totalFloorReached;
+            var lightFuelUsed = PlayerData?.leaderboardData?.totalPathEnlightened ?? 0;
+            float modifier = PlayerData?.leaderboardData?.totalFloorReached ?? 1;
             if (modifier > 1)
             {
                 modifier = 1 + (modifier - 1) * 0.5f;
@@ -1907,29 +2012,41 @@ namespace Game.Rougelike
             RunRewardedResources = new Dictionary<string, int>();
             try
             {
-                var rs = await ServerController.Instance?.Rpc.RoguelikeReward(
-                    Common.gameConfig.Session, 
-                    lightFuelUsed,
-                    modifier);
+                if (ServerController.Instance?.Rpc == null) return;
+                var router = ServerController.Instance.Rpc.Router;
+                List<HaremSeeker.Offline.RpcResourceQuantity> rs = null;
+                if (router != null && !string.IsNullOrEmpty(_dataId))
+                {
+                    var claimRes = await router.ClaimRoguelikeRunReward(
+                        Common.gameConfig.Session,
+                        _dataId,
+                        lightFuelUsed,
+                        modifier,
+                        !AllUnitDead);
+                    rs = claimRes?.GrantedResources;
+                }
+                else
+                {
+                    rs = await ServerController.Instance.Rpc.RoguelikeReward(
+                        Common.gameConfig.Session, 
+                        lightFuelUsed,
+                        modifier);
+                }
                 Logger.Info("Received Rewards", JsonConvert.SerializeObject(rs));
 
-                foreach (var rpcResourceQuantity in rs)
+                if (rs != null)
                 {
-                    RunRewardedResources.Add(rpcResourceQuantity.Id, rpcResourceQuantity.Quantity);
+                    foreach (var rpcResourceQuantity in rs)
+                    {
+                        if (rpcResourceQuantity == null || string.IsNullOrEmpty(rpcResourceQuantity.Id)) continue;
+                        RunRewardedResources[rpcResourceQuantity.Id] = rpcResourceQuantity.Quantity;
+                    }
                 }
             }
             catch (Exception e)
             {
                 Logger.Exception(e);
                 RunRewardedResources.Clear();
-                if (Application.isEditor)
-                {
-                    RunRewardedResources = new Dictionary<string, int>()
-                    {
-                        { "R-01", 10 },
-                        { "R-02", 10 },
-                    };
-                }
             }
         }
 
@@ -1945,8 +2062,13 @@ namespace Game.Rougelike
 
         private async Task<bool> SubmitToLeaderboard()
         {
+            if (PlayerData?.leaderboardData == null || ServerController.Instance?.Client == null) return false;
             GetPlayerScore();
-            PlayerData.leaderboardData.unitIds.AddRange(PlayerData.unitSpecs.Select(u => u.id).ToList());
+            PlayerData.leaderboardData.unitIds.Clear();
+            if (PlayerData.unitSpecs != null)
+            {
+                PlayerData.leaderboardData.unitIds.AddRange(PlayerData.unitSpecs.Select(u => u.id).ToList());
+            }
             return await base.SubmitToLeaderboard(
                 PlayerData.leaderboardData.score, 
                 0, 
@@ -2478,8 +2600,8 @@ namespace Game.Rougelike
 
         public async Task<bool> ProcessPassingGate(string questId)
         {
-            var quest  = Common.RougelikeItemsData.GateQuests.First(q => q.id == questId);
-            if (!CanPassGate(quest)) return false;
+            var quest = Common.RougelikeItemsData?.GateQuests?.FirstOrDefault(q => q.id == questId);
+            if (quest == null || !CanPassGate(quest)) return false;
 
             switch (quest.type)
             {
@@ -2679,28 +2801,38 @@ namespace Game.Rougelike
             const string EMPTY_METADATA = "{}";
             const string NEW_INPUT_ID = "";
             const string LATEST_INPUT_ID = "-1";
-            var data = await ServerController.Instance?.Rpc.GetRoguelikeMap(
+            if (ServerController.Instance?.Rpc == null) return false;
+            var data = await ServerController.Instance.Rpc.GetRoguelikeMap(
                 Common.gameConfig.Session, 
                 shouldGetRecent ? LATEST_INPUT_ID : NEW_INPUT_ID);
             if (shouldGetRecent && string.IsNullOrEmpty(data?.MetaData))
             {
                 // Get a new one if player's latest map not found
-                data = await ServerController.Instance?.Rpc.GetRoguelikeMap(Common.gameConfig.Session, NEW_INPUT_ID);
+                data = await ServerController.Instance.Rpc.GetRoguelikeMap(Common.gameConfig.Session, NEW_INPUT_ID);
             }
+            if (data == null || string.IsNullOrEmpty(data.MapData)) return false;
                 
             _dataId = data.Id;
-            await ImportMaps(JsonConvert.DeserializeObject<WorldMapData>(data.MapData), !shouldGetRecent);
+            var parsedWorldMap = JsonConvert.DeserializeObject<WorldMapData>(data.MapData);
+            if (parsedWorldMap?.rawMaps == null) return false;
+            await ImportMaps(parsedWorldMap, !shouldGetRecent);
             ValidateMapBosses();
             if (!string.IsNullOrEmpty(data.MetaData) && data.MetaData != EMPTY_METADATA)
             {
                 try
                 {
                     PlayerData = JsonConvert.DeserializeObject<PlayerData>(data.MetaData);
-                    if (PlayerData.version == PLAYER_DATA_VERSION)
+                    if (PlayerData != null && PlayerData.version == PLAYER_DATA_VERSION)
                     {
-                        PlayerData.Deserialize();
-
-                    }else {PlayerData = null;}
+                        if (!string.IsNullOrEmpty(PlayerData.hashedMapData))
+                        {
+                            PlayerData.Deserialize();
+                        }
+                    }
+                    else
+                    {
+                        PlayerData = null;
+                    }
                 }
                 catch (Exception e)
                 {
@@ -2739,7 +2871,7 @@ namespace Game.Rougelike
 
             Logger.Info($"Adding stack to {itemId} | {PlayerData.stackCounters[itemId].count} -> {PlayerData.stackCounters[itemId].count + amount}");
             PlayerData.stackCounters[itemId].count += amount;
-            return !shouldSave && await SavePlayerData();
+            return !shouldSave || await SavePlayerData();
 
         }
 

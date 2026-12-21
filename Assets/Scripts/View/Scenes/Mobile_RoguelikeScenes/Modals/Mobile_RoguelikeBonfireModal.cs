@@ -69,7 +69,13 @@ namespace Mobile.UI.Roguelike.Modals
                 if (_isProcessing) return;
                 _isProcessing = true;
             
-                await Common.gameConfig.Rougelike.GetBonfireBuff();
+                var healed = await Common.gameConfig.Rougelike.GetBonfireBuff();
+                if (!healed)
+                {
+                    _isProcessing = false;
+                    await LeaveNode();
+                    return;
+                }
                 await LeaveNode();
 
                 ModalController.Instance?.ShowAlert(LanguageKeys.RoguelikeMapDialogBonfireHealTitle.Text(), LanguageKeys.RoguelikeMapDialogBonfireHealMsg.Text(), 
@@ -122,7 +128,10 @@ namespace Mobile.UI.Roguelike.Modals
                 _isProcessing = true;
 
                 var relicId = await Common.gameConfig.Rougelike.GetBonfireRelic();
-                await Common.gameConfig.Rougelike.ClaimRelic(relicId);
+                if (!string.IsNullOrEmpty(relicId))
+                {
+                    await Common.gameConfig.Rougelike.ClaimRelic(relicId);
+                }
                 await LeaveNode();
 
                 // Show relic reward

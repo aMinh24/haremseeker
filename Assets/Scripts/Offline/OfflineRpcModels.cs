@@ -730,5 +730,99 @@ namespace HaremSeeker.Offline
         [JsonProperty("quantityResource")] public int QuantityExchange;
     }
 
+    public class OfflineCampaignModeProgress
+    {
+        [JsonProperty("mode")] public string Mode = "easy";
+        [JsonProperty("cleared")] public bool Cleared;
+        [JsonProperty("bestStars")] public int BestStars;
+        [JsonProperty("bestRank")] public string BestRank = string.Empty;
+        [JsonProperty("clearCount")] public int ClearCount;
+        [JsonProperty("firstClearRewardClaimed")] public bool FirstClearRewardClaimed;
+        [JsonProperty("completedAt")] public string CompletedAt = string.Empty;
+    }
+
+    public class OfflineCampaignStageProgress
+    {
+        [JsonProperty("stageId")] public string StageId = string.Empty;
+        [JsonProperty("mapId")] public string MapId = string.Empty;
+        [JsonProperty("cleared")] public bool Cleared;
+        [JsonProperty("bestStars")] public int BestStars;
+        [JsonProperty("bestRank")] public string BestRank = string.Empty;
+        [JsonProperty("clearCount")] public int ClearCount;
+        [JsonProperty("firstClearRewardClaimed")] public bool FirstClearRewardClaimed;
+        [JsonProperty("completedAt")] public string CompletedAt = string.Empty;
+        [JsonProperty("modes")] public Dictionary<string, OfflineCampaignModeProgress> Modes = new Dictionary<string, OfflineCampaignModeProgress>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    public class OfflineCampaignData
+    {
+        [JsonProperty("currentMapId")] public string CurrentMapId = string.Empty;
+        [JsonProperty("currentStageIndex")] public int CurrentStageIndex = -1;
+        [JsonProperty("stages")] public Dictionary<string, OfflineCampaignStageProgress> Stages = new Dictionary<string, OfflineCampaignStageProgress>(StringComparer.OrdinalIgnoreCase);
+        [JsonProperty("claimedRewards")] public List<string> ClaimedRewards = new List<string>();
+    }
+
+    public class OfflineCampaignClearResult
+    {
+        public string CampaignId;
+        public string StageId;
+        public string Mode;
+        public int BestStars;
+        public string BestRank;
+        public int ClearCount;
+        public bool FirstClearRewardGranted;
+        public bool AlreadyClaimed;
+        public Dictionary<string, int> Rewards = new Dictionary<string, int>();
+    }
+
+    public class OfflineRoguelikeRunState
+    {
+        [JsonProperty("runId")] public string RunId = string.Empty;
+        [JsonProperty("status")] public string Status = "active";
+        [JsonProperty("currentMapPos")] public string CurrentMapPos = string.Empty;
+        [JsonProperty("currentNodeId")] public string CurrentNodeId = string.Empty;
+        [JsonProperty("unitHps")] public Dictionary<string, float> UnitHps = new Dictionary<string, float>();
+        [JsonProperty("relics")] public List<string> Relics = new List<string>();
+        [JsonProperty("runes")] public List<string> Runes = new List<string>();
+        [JsonProperty("potions")] public List<string> Potions = new List<string>();
+        [JsonProperty("passedNodeIds")] public List<string> PassedNodeIds = new List<string>();
+        [JsonProperty("claimedNodeIds")] public List<string> ClaimedNodeIds = new List<string>();
+        [JsonProperty("obol")] public int Obol;
+        [JsonProperty("lightFuel")] public int LightFuel;
+        [JsonProperty("turnPassed")] public int TurnPassed;
+        [JsonProperty("bossDefeated")] public bool BossDefeated;
+        [JsonProperty("ended")] public bool Ended;
+        [JsonProperty("victory")] public bool Victory;
+        [JsonProperty("endRewardClaimed")] public bool EndRewardClaimed;
+        [JsonProperty("startedAt")] public string StartedAt = string.Empty;
+        [JsonProperty("endedAt")] public string EndedAt;
+        [JsonProperty("updatedAt")] public string UpdatedAt = string.Empty;
+        [JsonProperty("mapData")] public string MapData = "{}";
+        [JsonProperty("metaData")] public string MetaData = "{}";
+    }
+
+    public class OfflineRoguelikeClaimResult
+    {
+        public bool Claimed;
+        public bool AlreadyClaimed;
+        public string RunId = string.Empty;
+        public string NodeId = string.Empty;
+        public string RewardType = string.Empty;
+        public string RewardId = string.Empty;
+        public List<RpcResourceQuantity> GrantedResources = new List<RpcResourceQuantity>();
+        public List<string> ClaimedNodeIds = new List<string>();
+        public OfflineRoguelikeRunState RunState;
+    }
+
+    public class OfflineRoguelikeStateSnapshot
+    {
+        [JsonProperty("currentId")] public string CurrentId = string.Empty;
+        [JsonProperty("activeRun")] public OfflineRoguelikeRunState ActiveRun;
+        [JsonProperty("claimedNodeIds")] public List<string> ClaimedNodeIds = new List<string>();
+        [JsonProperty("claimedNodeKeys")] public List<string> ClaimedNodeKeys = new List<string>();
+        [JsonProperty("maps")] public Dictionary<string, RpcRoguelike> Maps = new Dictionary<string, RpcRoguelike>();
+        [JsonProperty("runs")] public Dictionary<string, OfflineRoguelikeRunState> Runs = new Dictionary<string, OfflineRoguelikeRunState>();
+    }
+
     #endregion
 }

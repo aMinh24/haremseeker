@@ -31,6 +31,7 @@ namespace Mobile.UI.Roguelike.Subscenes
         private CardInfo _selectedRune = null;
         private BonusRewardType? _actionType = null;
         private object _actionData = null;
+        private bool _isClaiming = false;
 
         private Throttle _throttle = new(1);
 
@@ -38,34 +39,40 @@ namespace Mobile.UI.Roguelike.Subscenes
         {
             _throttle.Run( async () =>
             {
+                if (_isClaiming) return;
                 Logger.Info("Selected rune", JsonConvert.SerializeObject(_selectedRune));
                 Logger.Info("Selected action type", _actionType.ToString());
                 
                 if (_selectedRune == null && _actionType == null) return;
+                _isClaiming = true;
 
-                _btnClaim.interactable = false;
-                if (_selectedRune != null)
+                if (_btnClaim != null) _btnClaim.interactable = false;
+                if (Common.gameConfig?.Rougelike != null)
                 {
-                    // claim rougelike reward rune
-                    await Common.gameConfig.Rougelike.ClaimRune(_selectedRune.id);
-                }
-                else if (_actionType != null)
-                {
-                    Logger.Info(JsonConvert.SerializeObject(_actionData));
-                    switch (_actionType)
+                    if (_selectedRune != null)
                     {
-                        case BonusRewardType.Heal:
-                        {
-                            Common.gameConfig.Rougelike.HealAll(_actionData?.ToFloat() ?? 0, ActionItemType.Relic);
-                            break;
-                        }
+                        // claim rougelike reward rune
+                        await Common.gameConfig.Rougelike.ClaimRune(_selectedRune.id);
                     }
-                    await Common.gameConfig.Rougelike.SavePlayerData();
+                    else if (_actionType != null)
+                    {
+                        Logger.Info(JsonConvert.SerializeObject(_actionData));
+                        switch (_actionType)
+                        {
+                            case BonusRewardType.Heal:
+                            {
+                                Common.gameConfig.Rougelike.HealAll(_actionData?.ToFloat() ?? 0, ActionItemType.Relic);
+                                break;
+                            }
+                        }
+                        await Common.gameConfig.Rougelike.SavePlayerData();
+                    }
                 }
 
                 Logger.Info("2");
                 OnClaimed?.Invoke();
-                _btnClaim.interactable = true;
+                _isClaiming = false;
+                if (_btnClaim != null) _btnClaim.interactable = true;
             });
         }
 

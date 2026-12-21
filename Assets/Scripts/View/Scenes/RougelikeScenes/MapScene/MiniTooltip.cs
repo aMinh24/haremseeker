@@ -81,7 +81,7 @@ namespace Game.Rougelike.UI
             _tooltipRTF.localPosition = new Vector3(
                 _tooltipRTF.localPosition.x, _tooltipRTF.localPosition.y, 0);
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
             
             
             // Animation

@@ -33,27 +33,31 @@ namespace Mobile.UI.Roguelike
 
         private void Awake()
         {
-            _initSpineListPosX = _spineListWithFrame.localPosition.x;
+            if (_spineListWithFrame != null) _initSpineListPosX = _spineListWithFrame.localPosition.x;
         }
 
         private void Start()
         {
-            //PrePickUnits(); 
-            _unitSelector.Render(_selectedUnitConfigs);
-            _spineList.Render(_selectedUnitConfigs);
-            
-            _unitSelector.OnSelectedUnitChanged = HandleOnUnitChanged;
-            _unitSelector.CanSelect = !HasEnoughUnitSelected;
-            _spineList.OnUnitRemoved = HandleOnUnitSpineDeselected;
+            if (_unitSelector != null)
+            {
+                _unitSelector.Render(_selectedUnitConfigs);
+                _unitSelector.OnSelectedUnitChanged = HandleOnUnitChanged;
+                _unitSelector.CanSelect = !HasEnoughUnitSelected;
+            }
+            if (_spineList != null)
+            {
+                _spineList.Render(_selectedUnitConfigs);
+                _spineList.OnUnitRemoved = HandleOnUnitSpineDeselected;
+            }
             
             OpenTutorialModal();
         }
         
         private void OpenTutorialModal()
         {
-            if (!Common.gameConfig.GameStorage.tutorialRougeLikeCompleted)
+            if (Common.gameConfig?.GameStorage != null && !Common.gameConfig.GameStorage.tutorialRougeLikeCompleted)
             {
-                ModalController.Instance.OpenGameModeTutorial(
+                ModalController.Instance?.OpenGameModeTutorial(
                     "Expedition Mode",
                     "Expedition represents Rune Seeker's daily PvE game mode. In this mode, players select a squad of 3 Units equipped with Runes from their collection to start. The system then immerses the player in a completely randomly generated map, ensuring a unique experience with each turn in Roguelike Mode. The objective is to conquer challenges and matches on the map, striving to travel as far as possible. On your journey, you will also receive rewards such as new Runes, as well as upgrades exclusive to this gameplay mode such as Relics and Potions. These will all enhance your team significantly to help you progress. The farther you advance and the more you accomplish, the more significant the rewards received at the end.",
                     3,
@@ -186,12 +190,11 @@ namespace Mobile.UI.Roguelike
             ModalController.Instance?.ShowConfirm(LanguageKeys.RoguelikeDialogLeaveWarningTitle.Text(), LanguageKeys.RoguelikeDialogLeaveWarningMsg.Text(),
                 onOk: async () =>
                 {
-                    // Save units
-                    Loader.SetActive(true);
-                    if (!await Common.gameConfig.Rougelike.InitRun(_selectedUnitConfigs))
+                    if (Loader != null) Loader.SetActive(true);
+                    if (Common.gameConfig?.Rougelike == null || !await Common.gameConfig.Rougelike.InitRun(_selectedUnitConfigs))
                     {
                         ModalController.Instance?.ShowAlert("Error", "Something went wrong!");
-                        Loader.SetActive(false);
+                        if (Loader != null) Loader.SetActive(false);
                         return;
                     }
 

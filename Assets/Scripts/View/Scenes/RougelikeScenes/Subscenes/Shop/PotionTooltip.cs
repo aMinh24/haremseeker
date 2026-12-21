@@ -92,7 +92,7 @@ namespace Game.Rougelike.Subscenes
             _tooltipRTF.localPosition = new Vector3(
                 _tooltipRTF.localPosition.x, _tooltipRTF.localPosition.y, 0);
 
-            yield return new WaitForEndOfFrame();
+            yield return null;
             
             // Animation
             // Set initial opacity to 0 (optional)

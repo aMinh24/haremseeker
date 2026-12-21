@@ -93,7 +93,11 @@ namespace Game.Rougelike.Modals
                 }
             }
 
-            if (!rs) return;
+            if (!rs)
+            {
+                _isProcessing = false;
+                return;
+            }
             
             // Show claimed item
             ModalController.Instance?.ShowAlert(LanguageKeys.RougelikeLootClaim.Text(), $"<color={GameConfig.HIGHLIGHT_COLOR}>{itemName}</color> "+LanguageKeys.RougelikeClaim.Text(),

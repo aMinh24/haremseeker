@@ -114,8 +114,9 @@ namespace Game.Rougelike.UI
                         shouldPreventClick = true;
                         shouldShowIcon = true;
                         
-                        if (_data.type == MapCellType.EngageNode &&
-                            _data.engageData?.type is MapEngageCellType.Boss or MapEngageCellType.Enemy)
+                        if (_data != null && _data.type == MapCellType.EngageNode &&
+                            _data.engageData?.type is MapEngageCellType.Boss or MapEngageCellType.Enemy &&
+                            _unitSGCanvas != null)
                         {
                             _unitSGCanvas.sortingOrder += 2;
                         }
@@ -377,9 +378,12 @@ namespace Game.Rougelike.UI
                     if (!_isEntered)
                     {
                         var standingUnitId = _data.engageData?.boss?.id 
-                                             ?? _data.engageData?.generatedUnits?.First().id 
-                                             ?? _data.engageData.standingUnitId;
-                        RenderEnemySpine(standingUnitId);
+                                             ?? _data.engageData?.generatedUnits?.FirstOrDefault()?.id 
+                                             ?? _data.engageData?.standingUnitId;
+                        if (!string.IsNullOrEmpty(standingUnitId))
+                        {
+                            RenderEnemySpine(standingUnitId);
+                        }
                     }
                     break;
                 }
@@ -475,8 +479,11 @@ namespace Game.Rougelike.UI
                 {
                     _objImg.gameObject.SetActive(true);
                     _objImg.color = Color.white;
-                    _objImg.material = _grayscaleMaterial;
-                    _objImg.material.SetFloat("_GrayscaleAmount", 1);
+                    if (_grayscaleMaterial != null)
+                    {
+                        _objImg.material = _grayscaleMaterial;
+                        _objImg.material.SetFloat("_GrayscaleAmount", 1);
+                    }
                     _objImg.gameObject.SetActive(_hasObj && shouldFadeObj);
 
                     if (_objImg.transform.childCount > 0)
@@ -512,8 +519,9 @@ namespace Game.Rougelike.UI
 
         public async void Enter()
         {
-            Logger.ConditionalInfo($"Entering cell {Pos.ToString()}", isTrue:_isEntered);
-            var enterRs = await OnSelected?.Invoke(_pos, _data);
+            Logger.ConditionalInfo($"Entering cell {Pos?.ToString()}", isTrue:_isEntered);
+            if (OnSelected == null) return;
+            var enterRs = await OnSelected.Invoke(_pos, _data);
             if (!_isEntered && enterRs)
             {
                 _floatingObjImg.gameObject.SetActive(false);
@@ -557,7 +565,7 @@ namespace Game.Rougelike.UI
                 yield break;
             }
 
-            DestroyImmediate(_obj);
+            if (_obj != null) DestroyImmediate(_obj);
             yield return Common.SpawnPrefab(GameConfig.Roguelike.PREFAB_ROOT_PATH + "/" + objName, parent, spawnedFx =>
             {
                 _obj = spawnedFx;

@@ -55,20 +55,20 @@ namespace Mobile.UI
         
         private void Start()
         {
-            _pendingOverlay.SetActive(false);
+            if (_pendingOverlay != null) _pendingOverlay.SetActive(false);
             PrePickUnits();
             
             if (Common.gameConfig.getGuideView(4))
             {
-                Destroy(battleGuide);
+                if (battleGuide != null) Destroy(battleGuide);
             }
-            else
+            else if (battleGuide != null)
             {
                 battleGuide.guideAction = BattleGuideAction;
                 battleGuide.gameObject.SetActive(true);
                 StartCoroutine(Common.delayCoroutine(0.25f, () =>
                 {
-                    battleGuide.NextAction(43);
+                    if (battleGuide != null) battleGuide.NextAction(43);
                 }));
             }
         }
@@ -123,17 +123,19 @@ namespace Mobile.UI
             var rewardIds = new List<string>();
             try
             {
-                var rs = await ServerController.Instance?.Rpc.CampaignReward(
+                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Campaign?.CurrentMap == null || _stage == null)
+                {
+                    return;
+                }
+                var rs = await ServerController.Instance.Rpc.CampaignReward(
                     Common.gameConfig.Session,
                     Common.gameConfig.Campaign.CurrentMap.id,
                     _stage.id, modeByCampaignMode[mode], false);
-                // foreach (var id in rs.Keys)
-                // {
-                //     if (rewardIds.Contains(id)) continue;
-                //     rewardIds.Add(id);
-                // }
-                rewardRenderer.Clear();
-                rewardRenderer.SetRewards(rs);
+                if (rewardRenderer != null)
+                {
+                    rewardRenderer.Clear();
+                    if (rs != null) rewardRenderer.SetRewards(rs);
+                }
             }
             catch (Exception e)
             {
@@ -389,7 +391,7 @@ namespace Mobile.UI
                 await SetupBeforeBattle();
 
                 StartCoroutine(IE_NextScene());
-                SoundManager.Instance.PlaySfx(SfxClips.ClickMain);
+                SoundManager.Instance?.PlaySfx(SfxClips.ClickMain);
             });
         }
 

@@ -275,7 +275,7 @@ namespace Game.Rougelike.Modals
         private IEnumerator IE_LoadSkeleton(SkeletonDataAsset asset)
         {
             // load skeleton
-            yield return new WaitForEndOfFrame();
+            yield return null;
             _unitGO = Instantiate(_unitSGTemplate.gameObject, _bossTF);
             _unitGO.gameObject.SetActive(true);
             _unitGO.transform.localPosition = new Vector3(
@@ -298,7 +298,7 @@ namespace Game.Rougelike.Modals
             _unitSG.skeletonDataAsset = asset;
             _unitSG.AnimationState.TimeScale = 1f;
             _unitSG.AnimationState.SetAnimation(0,"idle", true);
-            yield return new WaitForEndOfFrame();
+            yield return null;
             yield return null;
         }
 

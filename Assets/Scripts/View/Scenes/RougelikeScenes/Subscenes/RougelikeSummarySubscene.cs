@@ -22,12 +22,18 @@ namespace Game.Rougelike.Subscenes
 
         private void RenderRewards()
         {
+            if (_rewardList == null || Common.gameConfig?.Rougelike?.RunRewardedResources == null) return;
             _rewardList.SetRewards(Common.gameConfig.Rougelike.RunRewardedResources);
         }
 
         private void RenderData()
         {
-            var leaderboardData = Common.gameConfig.Rougelike.PlayerData.leaderboardData;
+            var leaderboardData = Common.gameConfig?.Rougelike?.PlayerData?.leaderboardData;
+            if (leaderboardData == null || Common.RougelikeItemsData?.ScoringCriteria == null)
+            {
+                if (_score != null) _score.text = "0 Pts";
+                return;
+            }
             var leftData = new Dictionary<string, int>();
             var rightData = new Dictionary<string, int>();
             var totalScore = 0;

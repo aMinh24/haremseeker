@@ -111,7 +111,7 @@ public class UnitInfo
             if (gears == null || gameGears == null) return result;
             foreach (var gearId in gears)
             {
-                var gearResourceShard = gameGears.FirstOrDefault(x => x.Id == gearId);
+                var gearResourceShard = gameGears.FirstOrDefault(x => x != null && x.Id == gearId);
                 if (gearResourceShard == null || string.IsNullOrEmpty(gearResourceShard.Properties)) continue;
                 
                 var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
@@ -130,7 +130,7 @@ public class UnitInfo
         }
         else
         {
-            var data = customStorage.unitLiveStats.FirstOrDefault(x => x?.id == id);
+            var data = customStorage.unitLiveStats?.FirstOrDefault(x => x != null && x.id == id);
             if (data != null)
             {
                 result["atk"] = data.atk;
@@ -168,7 +168,7 @@ public class UnitInfo
             if (string.IsNullOrEmpty(userResourceId) || gears == null || gameGears == null) return result;
             foreach (var gearId in gears)
             {
-                var gearResourceShard = gameGears.FirstOrDefault(x => x.Id == gearId);
+                var gearResourceShard = gameGears.FirstOrDefault(x => x != null && x.Id == gearId);
                 if (gearResourceShard == null || string.IsNullOrEmpty(gearResourceShard.Properties)) continue;
                 var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
                 if (gear == null || string.IsNullOrEmpty(gear.mainstat)) continue;
@@ -186,7 +186,7 @@ public class UnitInfo
         }
         else
         {
-            var data = customStorage.unitLiveStats.FirstOrDefault(x => x.userResourceId == userResourceId);
+            var data = customStorage.unitLiveStats?.FirstOrDefault(x => x != null && x.userResourceId == userResourceId);
             if (data is null) return result;
             result["atk"] = data.atk;
             result["hp"] = data.hp;
@@ -212,9 +212,9 @@ public class UnitInfo
 
         var gameGears3 = Common.gameConfig?.GameStorage?.Gears;
         if (gearLevels == null || gameGears3 == null) return result;
-        foreach (var item in gearLevels.Where(x => x.Id == userResourceId))
+        foreach (var item in gearLevels.Where(x => x != null && x.Id == userResourceId))
         {
-            var gearResourceShard = gameGears3.FirstOrDefault(x => x.Id == item.GearId);
+            var gearResourceShard = gameGears3.FirstOrDefault(x => x != null && x.Id == item.GearId);
             if (gearResourceShard is null || string.IsNullOrEmpty(gearResourceShard.Properties)) continue;
             var gear = Common.jsonToObject<UnitGear>(gearResourceShard.Properties);
             if (gear == null || string.IsNullOrEmpty(gear.mainstat) || gear.levels == null || gear.levels.Count == 0) continue;

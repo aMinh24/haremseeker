@@ -53,21 +53,29 @@ namespace Game.Rougelike.UI
         private void OnDestroy()
         {
             GameStorage.RemoveRefreshEvent(HandleOnResourceChanged);
-            Common.gameConfig.Rougelike.OnResourceChanged -= HandleOnTorchChanged;
-
+            if (Common.gameConfig?.Rougelike != null)
+            {
+                Common.gameConfig.Rougelike.OnResourceChanged -= HandleOnTorchChanged;
+            }
+            if (_runningGetter != null)
+            {
+                StopCoroutine(_runningGetter);
+                _runningGetter = null;
+            }
         }
 
 
         private async Task GetWaitTime()
         {
+            if (ServerController.Instance?.Rpc == null) return;
             var rs = await ServerController.Instance.Rpc.LightFuelTicket(Common.gameConfig.Session);
             Logger.Info("TorchCount -> LightFuelTicket", JsonConvert.SerializeObject(rs));
-            var firstTime = rs.LastOrDefault();
+            var firstTime = rs?.LastOrDefault();
             Logger.Info("TorchCounter -> firstTime", firstTime);
             DateTime? waitUntil = null;
-            if (!string.IsNullOrEmpty(firstTime))
+            if (!string.IsNullOrEmpty(firstTime) && DateTime.TryParse(firstTime, out var parsedTime))
             {
-                waitUntil = DateTime.Parse(firstTime).AddSeconds(5);
+                waitUntil = parsedTime.AddSeconds(5);
             }
 
 

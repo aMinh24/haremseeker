@@ -79,9 +79,10 @@ namespace Game.Rougelike.UI
 
         private void Awake()
         {
-            _mapRenderer.SceneController = this;
-            _debugMenu.gameObject.SetActive(false);
-            _magicDebugInput.GetComponentInChildren<FormController>().OnSubmit = ProcessMagicInput;
+            if (_mapRenderer != null) _mapRenderer.SceneController = this;
+            if (_debugMenu != null) _debugMenu.gameObject.SetActive(false);
+            var form = _magicDebugInput != null ? _magicDebugInput.GetComponentInChildren<FormController>() : null;
+            if (form != null) form.OnSubmit = ProcessMagicInput;
         }
 
         [Button]
@@ -221,16 +222,20 @@ namespace Game.Rougelike.UI
 
         private async void Start()
         {
-            Loader.SetActive(true);
+            if (Loader != null) Loader.SetActive(true);
 
-            await UniTask.WaitUntil(() => !Common.SceneLoader.IsLoadingScene);
+            await UniTask.WaitUntil(() => Common.SceneLoader == null || !Common.SceneLoader.IsLoadingScene);
             Logger.NotificationInfo("Rougelike map scene started!");
             
 
             await RougelikeController.InitDebugMode();
-            _debugMenu.gameObject.SetActive(RougelikeController.IsInDebugMode);
+            if (_debugMenu != null) _debugMenu.gameObject.SetActive(false);
             
-            if (Application.isEditor && Common.gameConfig.Rougelike.PlayerData == null)
+            if (Common.gameConfig?.Rougelike != null && Common.gameConfig.Rougelike.PlayerData == null)
+            {
+                await Common.gameConfig.Rougelike.Init(false);
+            }
+            if (Common.gameConfig?.Rougelike != null && Common.gameConfig.Rougelike.PlayerData == null)
             {
                 await Common.gameConfig.Rougelike.Init(true);
                 await Common.gameConfig.Rougelike.ImportMaps(Common.gameConfig.Rougelike.GetDemoMap(), true);
@@ -239,14 +244,14 @@ namespace Game.Rougelike.UI
             }
 
             MoveToCurrent();
-            _mapRenderer.OnNewMapRequested += HandleOnNewMapRequested;
-            _btnMinimap.interactable = true;
-            _btnReset.interactable = true;
-            Loader.SetActive(false);
+            if (_mapRenderer != null) _mapRenderer.OnNewMapRequested += HandleOnNewMapRequested;
+            if (_btnMinimap != null) _btnMinimap.interactable = true;
+            if (_btnReset != null) _btnReset.interactable = true;
+            if (Loader != null) Loader.SetActive(false);
 
             ConfirmItems();
-            _mapRenderer.ContinueStory();
-            if (Common.gameConfig.Rougelike.QueuePotionReward.Any())
+            if (_mapRenderer != null) _mapRenderer.ContinueStory();
+            if (Common.gameConfig?.Rougelike?.QueuePotionReward != null && Common.gameConfig.Rougelike.QueuePotionReward.Any())
             {
                 Logger.NotificationInfo("Getting queue reward");
                 var potion = Common.gameConfig.Rougelike.QueuePotionReward.First();
@@ -254,13 +259,17 @@ namespace Game.Rougelike.UI
                 
                 ModalController.Instance?.OpenModal(_potionRewardModalTemplate, modal =>
                 {
-                    modal.GetComponent<PotionRewardModal>().Data = potion;
+                    var rewardModal = modal != null ? modal.GetComponent<PotionRewardModal>() : null;
+                    if (rewardModal != null) rewardModal.Data = potion;
 
                 });
             }
             
-            Common.gameConfig.Rougelike.OnRunEnded += HandleOnRunEnded;
-            Common.gameConfig.Rougelike.OnItemConfirm += ConfirmItems;
+            if (Common.gameConfig?.Rougelike != null)
+            {
+                Common.gameConfig.Rougelike.OnRunEnded += HandleOnRunEnded;
+                Common.gameConfig.Rougelike.OnItemConfirm += ConfirmItems;
+            }
 
         }
         
@@ -273,6 +282,7 @@ namespace Game.Rougelike.UI
 
         private IEnumerator IE_ConfirmItems()
         {
+            if (Common.gameConfig?.Rougelike?.PlayerData?.applyingRelics == null) yield break;
             foreach (var itemId in Common.gameConfig.Rougelike.PlayerData.applyingRelics.Keys.ToList())
             {
                 var item = Common.gameConfig.Rougelike.PlayerData.applyingRelics[itemId];
@@ -348,8 +358,11 @@ namespace Game.Rougelike.UI
 
         private void OnDestroy()
         {
-            Common.gameConfig.Rougelike.OnRunEnded -= HandleOnRunEnded;
-            Common.gameConfig.Rougelike.OnItemConfirm -= ConfirmItems;
+            if (Common.gameConfig?.Rougelike != null)
+            {
+                Common.gameConfig.Rougelike.OnRunEnded -= HandleOnRunEnded;
+                Common.gameConfig.Rougelike.OnItemConfirm -= ConfirmItems;
+            }
         }
 
         public async void HandleOnNewMapRequested(MapPos newMapCellPos, MapPos newMapInitEntrancePos)
@@ -381,12 +394,18 @@ namespace Game.Rougelike.UI
 
         private IEnumerator IE_AnimateOverlay(Action onBeforeFadeOut = null, Action onCompleted = null, float fadeOutDelay = 0f)
         {
-            _mapOverlay.raycastTarget = true;
-            // Fade in
-            yield return _mapOverlay.DOFade(1,_fadeInDuration).WaitForCompletion();
-            yield return new WaitUntil(() => _mapRenderer.IsPreloaded);
-            _mapRenderer.MiniMapCellMapData = Common.gameConfig.Rougelike.CurrentMap;
-            yield return new WaitForEndOfFrame();
+            if (_mapOverlay != null)
+            {
+                _mapOverlay.raycastTarget = true;
+                // Fade in
+                yield return _mapOverlay.DOFade(1, _fadeInDuration).WaitForCompletion();
+            }
+            if (_mapRenderer != null)
+            {
+                yield return new WaitUntil(() => _mapRenderer.IsPreloaded);
+                _mapRenderer.MiniMapCellMapData = Common.gameConfig?.Rougelike?.CurrentMap;
+            }
+            yield return null;
 
             Logger.Info("Render complete!");
 
@@ -394,8 +413,11 @@ namespace Game.Rougelike.UI
             yield return new WaitForSeconds(fadeOutDelay);
             
             // Fade out
-            _mapOverlay.DOFade(0,_fadeInDuration);
-            _mapOverlay.raycastTarget = false;
+            if (_mapOverlay != null)
+            {
+                _mapOverlay.DOFade(0, _fadeInDuration);
+                _mapOverlay.raycastTarget = false;
+            }
             
             onCompleted?.Invoke();
             Logger.Info("Map playable!");
@@ -434,9 +456,14 @@ namespace Game.Rougelike.UI
 
         private void HandleOnRunEnded()
         {
-            Instantiate(IsMobile 
-                ? _mobileSummarySubscene
-                : _summarySubscene, new Vector3(0, 0), Quaternion.identity);
+            if (IsMobile && _mobileSummarySubscene != null)
+            {
+                Instantiate(_mobileSummarySubscene, new Vector3(0, 0), Quaternion.identity);
+            }
+            else if (!IsMobile && _summarySubscene != null)
+            {
+                Instantiate(_summarySubscene, new Vector3(0, 0), Quaternion.identity);
+            }
         }
 
         public void Exit()
