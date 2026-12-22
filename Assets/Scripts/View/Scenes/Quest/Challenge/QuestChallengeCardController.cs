@@ -200,9 +200,16 @@ public class QuestChallengeCardController : MonoBehaviour, IPointerEnterHandler,
 
     public void SetQuestProgress(IEnumerable<RpcAchievementValue> Values)
     {
-        var Progress = Values.First();
+        if (progressBarController == null) return;
+        var Progress = Values?.FirstOrDefault();
+        if (Progress == null || Progress.Target <= 0)
+        {
+            progressBarController.SetProgress(0f);
+            progressBarController.labelText = "0/1";
+            return;
+        }
 
-        progressBarController.SetProgress((float)(Progress?.Value ?? 0) / Progress.Target);
+        progressBarController.SetProgress((float)Progress.Value / Progress.Target);
         progressBarController.labelText = $"{Math.Min(Progress.Value, Progress.Target)}/{Progress.Target}";
     }
 
@@ -215,16 +222,19 @@ public class QuestChallengeCardController : MonoBehaviour, IPointerEnterHandler,
             QuestRewardBlockList.Clear();
         }
 
-        if (!quest.Rewards.Any()) return;
+        if (quest == null || string.IsNullOrWhiteSpace(quest.Rewards) || !quest.Rewards.TrimStart().StartsWith("[")) return;
 
-        var rewards = JsonConvert.DeserializeObject<List<Reward>>(quest.Rewards);
+        List<Reward> rewards = null;
+        try { rewards = JsonConvert.DeserializeObject<List<Reward>>(quest.Rewards); } catch { }
+        if (rewards == null || rewards.Count == 0 || Reward == null || RewardListTrans == null) return;
         rewards.ForEach(rw =>
         {
+            if (rw == null) return;
             var rewardObject = Instantiate(Reward, RewardListTrans);
             rewardObject.SetActive(true);
 
             var challengeReward = rewardObject.GetComponent<QuestRewardBlock>();
-            challengeReward.SetData(rw, isCompleted);
+            if (challengeReward != null) challengeReward.SetData(rw, isCompleted);
 
             QuestRewardBlockList.Add(rewardObject);
         });

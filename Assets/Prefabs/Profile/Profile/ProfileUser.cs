@@ -47,11 +47,12 @@ public class ProfileUser : MonoBehaviour
         if (isDestroyed) return;
         var usersRs = await GetPlayerInfo(userId);
         
-        if (usersRs != null)
+        if (usersRs != null && usersRs.Count > 0)
         {
             
             print("User rs : "  + usersRs);
-            PlayerInfo = usersRs.First();
+            PlayerInfo = usersRs[0];
+            if (PlayerInfo == null) return;
             
             try
             {
@@ -74,14 +75,18 @@ public class ProfileUser : MonoBehaviour
                        indexAvatar,indexFrame
                     );
                     
-                    foreach (var inforUnitHistory in listEnemyUnit.ToList())
+                    if (listEnemyUnit != null)
                     {
-                        print("rs id : enemy unit " + inforUnitHistory.resource_id);
-                        var unitPlayerObj = Instantiate(prefabsUnit, tranformUnit.transform);
-                        if (unitPlayerObj == null) return;
-                        UnitPlayer unitPlayer=unitPlayerObj.GetComponent<UnitPlayer>();
-                        unitPlayer.gameObject.SetActive(true);
-                        unitPlayer.SetDataUnit(inforUnitHistory.resource_id, inforUnitHistory.hp_percentage_left);
+                        foreach (var inforUnitHistory in listEnemyUnit.ToList())
+                        {
+                            if (inforUnitHistory == null || prefabsUnit == null || tranformUnit == null) continue;
+                            print("rs id : enemy unit " + inforUnitHistory.resource_id);
+                            var unitPlayerObj = Instantiate(prefabsUnit, tranformUnit.transform);
+                            if (unitPlayerObj == null) return;
+                            UnitPlayer unitPlayer=unitPlayerObj.GetComponent<UnitPlayer>();
+                            unitPlayer.gameObject.SetActive(true);
+                            unitPlayer.SetDataUnit(inforUnitHistory.resource_id, inforUnitHistory.hp_percentage_left);
+                        }
                     }
 
                 }
@@ -98,21 +103,25 @@ public class ProfileUser : MonoBehaviour
                        Debug.LogError(e.Message);
                     }
                     
-                    foreach (var inforUnitHistory in listUnit.ToList())
+                    if (listUnit != null)
                     {
-                        print("rs id unit: " + inforUnitHistory.resource_id);
-                        var unitPlayerObj = Instantiate(prefabsUnit, tranformUnit.transform);
-                        if (unitPlayerObj == null) return;
-                        UnitPlayer unitPlayer=unitPlayerObj.GetComponent<UnitPlayer>();
-                       
-                        unitPlayer.gameObject.SetActive(true);
-                        unitPlayer.SetDataUnit(inforUnitHistory.resource_id, inforUnitHistory.hp_percentage_left);
+                        foreach (var inforUnitHistory in listUnit.ToList())
+                        {
+                            if (inforUnitHistory == null || prefabsUnit == null || tranformUnit == null) continue;
+                            print("rs id unit: " + inforUnitHistory.resource_id);
+                            var unitPlayerObj = Instantiate(prefabsUnit, tranformUnit.transform);
+                            if (unitPlayerObj == null) return;
+                            UnitPlayer unitPlayer=unitPlayerObj.GetComponent<UnitPlayer>();
+                           
+                            unitPlayer.gameObject.SetActive(true);
+                            unitPlayer.SetDataUnit(inforUnitHistory.resource_id, inforUnitHistory.hp_percentage_left);
 
+                        }
                     }
 
                 }
 
-                prefabsUnit.SetActive(false);
+                if (prefabsUnit != null) prefabsUnit.SetActive(false);
             }
             catch(Exception e)
             {

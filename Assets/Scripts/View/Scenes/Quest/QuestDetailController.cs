@@ -56,19 +56,24 @@ public class QuestDetailController : MonoBehaviour
 
     public void Awake()
     {
-        RewardListTrans.TryGetComponent<ContentSizeFitter>(out var contentSizeFitter);
-        contentSizeFitter.verticalFit = ContentSizeFitter.FitMode.MinSize;
-        
-        progressBarController.SetFx(false);
-
-        ClaimBtn.onClick.AddListener(() =>
+        if (RewardListTrans != null && RewardListTrans.TryGetComponent<ContentSizeFitter>(out var contentSizeFitter))
         {
-            _throttle.Run(() =>
+            contentSizeFitter.verticalFit = ContentSizeFitter.FitMode.MinSize;
+        }
+        
+        if (progressBarController != null) progressBarController.SetFx(false);
+
+        if (ClaimBtn != null)
+        {
+            ClaimBtn.onClick.AddListener(() =>
             {
-                SoundManager.Instance.PlaySfx(SfxClips.ClaimReward);
-                OnClaim?.Invoke(_Quest,OnBeforeClaim,OnAfterClaim);
+                _throttle.Run(() =>
+                {
+                    if (SoundManager.Instance != null) SoundManager.Instance.PlaySfx(SfxClips.ClaimReward);
+                    OnClaim?.Invoke(_Quest,OnBeforeClaim,OnAfterClaim);
+                });
             });
-        });
+        }
     }
     
     private void OnBeforeClaim()
@@ -131,9 +136,16 @@ public class QuestDetailController : MonoBehaviour
 
     public void SetQuestProgress(IEnumerable<RpcAchievementValue> Values)
     {
-        var Progress = Values.First();
+        if (progressBarController == null) return;
+        var Progress = Values?.FirstOrDefault();
+        if (Progress == null || Progress.Target <= 0)
+        {
+            progressBarController.SetProgress(0f);
+            progressBarController.labelText = "0/1";
+            return;
+        }
 
-        progressBarController.SetProgress((float)(Progress?.Value ?? 0) / Progress.Target);
+        progressBarController.SetProgress((float)Progress.Value / Progress.Target);
         progressBarController.labelText = $"{Math.Min(Progress.Value, Progress.Target)}/{Progress.Target}";
     }
 
@@ -146,17 +158,19 @@ public class QuestDetailController : MonoBehaviour
             QuestRewardBlockList.Clear();
         }
 
-        if (!quest.Rewards.Any()) return;
+        if (quest == null || string.IsNullOrWhiteSpace(quest.Rewards) || !quest.Rewards.TrimStart().StartsWith("[")) return;
 
-        var rewards = JsonConvert.DeserializeObject<List<Reward>>(quest.Rewards);
+        List<Reward> rewards = null;
+        try { rewards = JsonConvert.DeserializeObject<List<Reward>>(quest.Rewards); } catch { }
+        if (rewards == null || rewards.Count == 0 || Reward == null || RewardListTrans == null) return;
         rewards.ForEach(rw =>
         {
-            
+            if (rw == null) return;
             var rewardObject = Instantiate(Reward, RewardListTrans);
             rewardObject.SetActive(true);
 
             var rewardBlock = rewardObject.GetComponent<QuestRewardBlock>();
-            rewardBlock.SetData(rw, isCompleted, displayName: true, displayAmount: true);
+            if (rewardBlock != null) rewardBlock.SetData(rw, isCompleted, displayName: true, displayAmount: true);
 
             QuestRewardBlockList.Add(rewardObject);
             

@@ -37,8 +37,11 @@ public class QuestController : MonoBehaviour
 
     private void Awake()
     {
-        QuestDetailController.OnQuestDurationExpired = RefreshUIOnExpired;
-        QuestDetailController.OnClaim = ClaimQuest; 
+        if (QuestDetailController != null)
+        {
+            QuestDetailController.OnQuestDurationExpired = RefreshUIOnExpired;
+            QuestDetailController.OnClaim = ClaimQuest;
+        }
         
         if(QuestMetaController != null)
             QuestMetaController.OnClaim = ClaimQuest;
@@ -68,11 +71,12 @@ private async void OnEnable()
         //     return;
         // }
 
+        if (QuestMetaController == null || QuestMetaController.TimeRemainingContainer == null) return;
         if (QuestCategory == QuestCategories.achievements)
         {
             QuestMetaController.TimeRemainingContainer.SetActive(false);
         }
-        else
+        else if (QuestModalController != null)
         {
 
             QuestModalController.SetRemainingTime(
@@ -88,20 +92,23 @@ private async void OnEnable()
     private async Task RefreshUI(bool enableLoader = true, bool reload = false, string questId = null)
     {
         var start = DateTime.Now;
-        if(enableLoader) Loader.SetActive(true);
+        if(enableLoader && Loader != null) Loader.SetActive(true);
 
-        if (questId != null)
+        if (QuestModalController != null)
         {
-            await QuestModalController.RefreshUI(reload,id:questId);
-        }
-        else
-        {
-            await QuestModalController.RefreshUI(reload,category:QuestCategory.ToString());
+            if (questId != null)
+            {
+                await QuestModalController.RefreshUI(reload,id:questId);
+            }
+            else
+            {
+                await QuestModalController.RefreshUI(reload,category:QuestCategory.ToString());
+            }
         }
         
         // await QuestModalController.RefreshUI(reload);
 
-        _QuestDict = Common.gameConfig.GameStorage.QuestDictionary;
+        _QuestDict = Common.gameConfig?.GameStorage?.QuestDictionary;
         // Logger.Info("quest List fetched " + JsonConvert.SerializeObject(_QuestDict));
         if (_QuestDict?.Count > 0)
         {
@@ -110,7 +117,7 @@ private async void OnEnable()
             // Logger.Info("quest List filtered " + JsonConvert.SerializeObject(_QuestDict));
 
         }
-        if(enableLoader) Loader.SetActive(false);
+        if(enableLoader && Loader != null) Loader.SetActive(false);
         
         print("quest reloaded in " + DateTime.Now.Subtract(start).TotalSeconds);
     }
@@ -119,19 +126,22 @@ private async void OnEnable()
     {
         // temp
         var start = DateTime.Now;
-        var filteredQuestDict = QuestDict.Where(quest => quest.Key == QuestCategory.ToString().ToLower()).ToDictionary(i => i.Key, i => i.Value);
-        if (filteredQuestDict.Count > 0)
+        var categoryKey = QuestCategory.ToString().ToLower();
+        if (QuestDict != null && QuestDict.TryGetValue(categoryKey, out var group) && group?.Achievements != null)
         {
-            var questList = filteredQuestDict[QuestCategory.ToString().ToLower()].Achievements.ToList();
+            var questList = group.Achievements.Where(q => q != null).ToList();
 
-            var isPeriodQuest = QuestManager.CheckIsPeriodQuest(QuestCategory.ToString().ToLower());
-            if (isPeriodQuest)
+            var isPeriodQuest = QuestManager.CheckIsPeriodQuest(categoryKey);
+            if (isPeriodQuest && QuestMetaController != null)
             {
                 var metaQuest = questList.Find((quest) =>
                 {
-                    var questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties);
-
-                    return questProperty.IsMeta;
+                    AchievementProperty questProperty = null;
+                    if (!string.IsNullOrEmpty(quest.Properties) && quest.Properties.TrimStart().StartsWith("{"))
+                    {
+                        try { questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties); } catch { }
+                    }
+                    return questProperty?.IsMeta ?? false;
                 });
 
                 if (metaQuest is not null)
@@ -160,7 +170,7 @@ private async void OnEnable()
             RenderQuests(sortedQuests);
             if (_QuestTileList.Count > 0)
             {
-                _QuestTileList.First().Select();
+                _QuestTileList[0].Select();
             }
         }
         

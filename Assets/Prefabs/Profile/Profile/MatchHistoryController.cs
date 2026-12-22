@@ -21,23 +21,25 @@ public class MatchHistoryController : MonoBehaviour
     
     public async void GetMatches()
     {
-        Loader.SetActive(true);
+        if (Loader != null) Loader.SetActive(true);
 
         print("game mode : "+ gameMode);
         var matches = await ServerController.Instance.Rpc.ListMatchHistory(Common.gameConfig.Session,gameMode);
-        var listMatch = matches.ToList();
-        notifyTextMeshProUGUI.gameObject.SetActive(listMatch.Count == 0 );
+        var listMatch = matches?.ToList() ?? new List<RsMatch>();
+        if (notifyTextMeshProUGUI != null) notifyTextMeshProUGUI.gameObject.SetActive(listMatch.Count == 0 );
              
         foreach (var match in listMatch)
         {
-            var rs = JsonConvert.DeserializeObject<MatchHistoryEntity>(match.Metadata);
-           if(rs.units == null || rs.enemy_units == null ) continue;
+            if (match == null || string.IsNullOrWhiteSpace(match.Metadata)) continue;
+            MatchHistoryEntity rs = null;
+            try { rs = JsonConvert.DeserializeObject<MatchHistoryEntity>(match.Metadata); } catch { }
+            if (rs == null || rs.units == null || rs.enemy_units == null) continue;
             print("Match " + JsonConvert.SerializeObject(match));
             var hasSavedJsonData = Common.HasJson($"Records/GameData_{match.MatchId}.json");
             Logger.ConditionalInfo(match.MatchId, isTrue: hasSavedJsonData);
             var matchHistory = Instantiate(MatchHistoryPrefabs, TransformMatchHistory.transform).GetComponent<MatchHistory>();
            
-            if (match.StatusMsg.Equals("WIN"))
+            if (string.Equals(match.StatusMsg, "WIN", StringComparison.OrdinalIgnoreCase))
             {
                 matchHistory.win = true;
             }
@@ -111,7 +113,7 @@ public class MatchHistoryController : MonoBehaviour
                     playbackData = new RSInitPlaybackData()
                     {
                         gameData = data,
-                        player1 = (me != null) ? Challenger.FromRpcUserInfo(me) : new Challenger() {name = me.DisplayName, id = match.UserId},
+                        player1 = (me != null) ? Challenger.FromRpcUserInfo(me) : new Challenger() {name = OfflineAuthProvider.DefaultDisplayName, id = match.UserId},
                         player2 = (opponent != null) ? Challenger.FromRpcUserInfo(opponent) : new Challenger() {name = "Player2", id = match.OpponentId},
                         // player1 = new Challenger() {name = me.UserName, id = match.UserId},
                         // player2 = new Challenger() {name = opponent.UserName, id = match.OpponentId},

@@ -167,7 +167,48 @@ namespace HaremSeeker.Offline
             state.TowerOwnerMetadata = BuildDefaultOwnerTowerMetadata();
             state.TowerEntries = BuildSeededTowerEntries();
 
+            // Seed offline Battle Pass Season 1
+            state.BattlePasses = new List<BattlePass> { CreateDefaultBattlePass() };
+
+            // Ensure R-41 (Battle Pass XP) exists starting at 0
+            AddStarterResource(state, "res-r41", "R-41", "Battle Pass XP", "resource", 0, now);
+
             return state;
+        }
+
+        internal static BattlePass CreateDefaultBattlePass()
+        {
+            var props = new JObject
+            {
+                ["max_level"] = 30,
+                ["buy_level"] = new JArray
+                {
+                    new JObject { ["Id"] = "R-02", ["Quantity"] = 100 }
+                },
+                ["unlock_premium"] = new JArray
+                {
+                    new JObject { ["Id"] = "R-02", ["Quantity"] = 500 }
+                },
+                ["unlock_premium_plus"] = new JArray
+                {
+                    new JObject { ["Id"] = "R-02", ["Quantity"] = 1000 }
+                },
+                ["unlock_premium_plus_reward"] = new JArray
+                {
+                    new JObject { ["Id"] = "level", ["Quantity"] = 10 }
+                }
+            };
+
+            return new BattlePass
+            {
+                Id = "bp-season-1",
+                Name = "Season 1",
+                Description = "Offline Single-Player Battle Pass Season 1",
+                Level = 1,
+                IsPremiumPlus = false,
+                PremiumTime = DateTime.MinValue.ToString("O"),
+                Properties = props.ToString(Formatting.None)
+            };
         }
 
         private static string BuildDefaultOwnerTowerMetadata()
@@ -580,6 +621,60 @@ namespace HaremSeeker.Offline
                 var ownerEntry = state.TowerEntries.Find(e => string.Equals(e.UserId, OfflineAuthProvider.DefaultUserId, StringComparison.OrdinalIgnoreCase));
                 if (ownerEntry != null) ownerEntry.Metadata = preservedOwnerMeta;
             }
+
+            // Normalize local progression collections for older saves
+            state.DailyRewardClaims ??= new List<RpcDailyReward>();
+            state.LastDailyClaimDate ??= string.Empty;
+            state.DailyLoginStreak = ClampNonNegative(state.DailyLoginStreak);
+            state.AchievementProgress = state.AchievementProgress != null
+                ? new Dictionary<string, int>(state.AchievementProgress, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            state.ClaimedAchievements = state.ClaimedAchievements != null
+                ? new Dictionary<string, string>(state.ClaimedAchievements, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            state.ActiveChallenges = state.ActiveChallenges != null
+                ? new HashSet<string>(state.ActiveChallenges, StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            state.ClaimedHeroLevels = state.ClaimedHeroLevels != null
+                ? new Dictionary<string, string>(state.ClaimedHeroLevels, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            state.BattlePasses ??= new List<BattlePass>();
+            if (state.BattlePasses.Count == 0)
+            {
+                state.BattlePasses.Add(CreateDefaultBattlePass());
+            }
+            else
+            {
+                foreach (var bp in state.BattlePasses)
+                {
+                    if (bp == null) continue;
+                    bp.Level = Math.Max(1, bp.Level);
+                    if (string.IsNullOrEmpty(bp.PremiumTime) || !DateTime.TryParse(bp.PremiumTime, out _))
+                    {
+                        bp.PremiumTime = DateTime.MinValue.ToString("O");
+                    }
+                    if (string.IsNullOrEmpty(bp.Properties))
+                    {
+                        bp.Properties = CreateDefaultBattlePass().Properties;
+                    }
+                }
+            }
+            if (!state.Resources.Exists(r => r != null && string.Equals(r.ResourceId, "R-41", StringComparison.OrdinalIgnoreCase)))
+            {
+                AddStarterResource(state, "res-r41", "R-41", "Battle Pass XP", "resource", 0, DateTime.UtcNow.ToString("O"));
+            }
+            state.DailyResourcesCollected = ClampNonNegative(state.DailyResourcesCollected);
+            state.DailyEggsClaimed = ClampNonNegative(state.DailyEggsClaimed);
+            state.TotalEggsClaimed = ClampNonNegative(state.TotalEggsClaimed);
+            state.DailyGoldSpent = ClampNonNegative(state.DailyGoldSpent);
+            state.TotalGoldSpent = ClampNonNegative(state.TotalGoldSpent);
+            state.DailyGearUpgraded = ClampNonNegative(state.DailyGearUpgraded);
+            state.TotalGearUpgraded = ClampNonNegative(state.TotalGearUpgraded);
+            state.TotalRunesAcquired = ClampNonNegative(state.TotalRunesAcquired);
+            state.DailyCoalEarned = ClampNonNegative(state.DailyCoalEarned);
+            state.DailyWaterEarned = ClampNonNegative(state.DailyWaterEarned);
+            state.DailyStoneEarned = ClampNonNegative(state.DailyStoneEarned);
+            state.DailyWoodEarned = ClampNonNegative(state.DailyWoodEarned);
         }
     }
 }

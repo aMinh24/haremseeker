@@ -629,18 +629,16 @@ namespace HaremSeeker.Editor.Tests
 
             var dailyRewards = AwaitWithTimeout(_router.ListDailyReward(_session));
             Assert.IsNotNull(dailyRewards);
-            Assert.IsEmpty(dailyRewards.ToList());
+            Assert.IsNotEmpty(dailyRewards.ToList());
 
             var achievements = AwaitWithTimeout(_router.ListAchievement(_session));
             Assert.IsNotNull(achievements);
-            Assert.IsEmpty(achievements);
+            Assert.IsNotEmpty(achievements);
 
-            Assert.AreEqual(4, _guard.StubbedCount);
+            Assert.AreEqual(2, _guard.StubbedCount);
             Assert.AreEqual(0, _guard.BlockedCount);
             Assert.IsTrue(_guard.StubbedCalls.ContainsKey("GetServerInfo"));
             Assert.IsTrue(_guard.StubbedCalls.ContainsKey("GetParameter:game_config"));
-            Assert.IsTrue(_guard.StubbedCalls.ContainsKey("ListDailyReward"));
-            Assert.IsTrue(_guard.StubbedCalls.ContainsKey("ListAchievement"));
         }
 
         [Test]
@@ -650,7 +648,7 @@ namespace HaremSeeker.Editor.Tests
             Assert.IsFalse(AwaitWithTimeout(_router.ChallengeMatch(_session, "m-1", "opp-1")));
             Assert.IsFalse(AwaitWithTimeout(_router.SendOtp("user@example.com")));
             Assert.IsFalse(AwaitWithTimeout(_router.PlaceBettingMatch(_session, "bet-1", "u-1")));
-            Assert.IsFalse(AwaitWithTimeout(_router.BuyBattlePassLevel(_session, "bp-1", 1)));
+            Assert.IsFalse(AwaitWithTimeout(_router.BuyItemIAP(_session, "google", "iap-1", "tx-1", "{}")));
             Assert.IsFalse(AwaitWithTimeout(_router.ReportAbuse(_session, "spam")));
 
             Assert.AreEqual(6, _guard.BlockedCount);
@@ -659,7 +657,7 @@ namespace HaremSeeker.Editor.Tests
             Assert.IsTrue(_guard.BlockedCalls.ContainsKey("ChallengeMatch"));
             Assert.IsTrue(_guard.BlockedCalls.ContainsKey("SendOtp"));
             Assert.IsTrue(_guard.BlockedCalls.ContainsKey("PlaceBettingMatch"));
-            Assert.IsTrue(_guard.BlockedCalls.ContainsKey("BuyBattlePassLevel"));
+            Assert.IsTrue(_guard.BlockedCalls.ContainsKey("BuyItemIAP"));
             Assert.IsTrue(_guard.BlockedCalls.ContainsKey("ReportAbuse"));
         }
 

@@ -111,39 +111,52 @@ public class QuestModalController : MonoBehaviour
 
     public void SetQuestCategoryTabStatus()
     {
+        var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+        if (questDict == null || TabController?.TabItemControllers == null) return;
         QuestTypes[] questTypes = (QuestTypes[])Enum.GetValues(typeof(QuestTypes));
 
-        for (int i = 0; i < questTypes.Length; i++)
+        for (int i = 0; i < questTypes.Length && i < TabController.TabItemControllers.Count; i++)
         {
-            var questList = Common.gameConfig.GameStorage.QuestDictionary[questTypes[i].ToString()].Achievements.ToList();
+            var tabItem = TabController.TabItemControllers[i];
+            if (tabItem == null) continue;
+            if (!questDict.TryGetValue(questTypes[i].ToString(), out var group) || group?.Achievements == null)
+            {
+                tabItem.SetActiveIconQuest(false);
+                continue;
+            }
+            var questList = group.Achievements.Where(q => q != null).ToList();
             var metaQuest = questList.Where((quest) =>
-           {
-               var questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties);
-
-               return questProperty.IsMeta || questProperty.IsDisabled;
-           }).ToList();
-            if (metaQuest is not null)
+            {
+                AchievementProperty questProperty = null;
+                if (!string.IsNullOrEmpty(quest.Properties) && quest.Properties.TrimStart().StartsWith("{"))
+                {
+                    try { questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties); } catch { }
+                }
+                return (questProperty?.IsMeta ?? false) || (questProperty?.IsDisabled ?? false);
+            }).ToList();
+            if (metaQuest.Count > 0)
             {
                 questList = questList.Where(quest => !metaQuest.Contains(quest)).ToList();
             }
+            var anyNotify = false;
             foreach (var quest in questList)
             {
-                var hasNotify = CheckQuestNotifyStatus(quest);
-                if (hasNotify == true)
+                if (CheckQuestNotifyStatus(quest))
                 {
-                    TabController.TabItemControllers[i].SetActiveIconQuest(hasNotify);
+                    anyNotify = true;
                     break;
                 }
-
-                TabController.TabItemControllers[i].SetActiveIconQuest(false);
             }
+            tabItem.SetActiveIconQuest(anyNotify);
         }
 
     }
     
     public void SetLoaderLayer(GameObject Loader)
     {
+        if (Loader == null) return;
         var canvas = Loader.GetComponent<Canvas>();
+        if (canvas == null) return;
 
         canvas.sortingLayerName = "Modals";
         canvas.overrideSorting = true;
@@ -158,7 +171,7 @@ public class QuestModalController : MonoBehaviour
 
             var claimQuestRes = await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
             
-            print("claimed " + JsonConvert.SerializeObject(claimQuestRes.ToList()));
+            print("claimed " + JsonConvert.SerializeObject(claimQuestRes?.ToList() ?? new List<RpcClaimAchievement>()));
 
             // Display REWARDS
             // var rewardList = claimQuestRes.ToList();
@@ -240,6 +253,7 @@ public class QuestModalController : MonoBehaviour
     
     public void SetRemainingTime(string questName, TextMeshProUGUI RemainingTimeText, Func<Task> OnTimeout = null)
     {
+        if (RemainingTimeText == null) return;
         if (questName.Contains(QuestCategoryType.Daily.ToString().ToLower()))
         {
             var resetDate = DateTime.Today.AddDays(1);
@@ -284,8 +298,11 @@ public class QuestModalController : MonoBehaviour
             var ENABLE_SECOND_TIMESPAN_THRESHOLD = 1f * 60 * 60;
             var displaySecond = timespan < ENABLE_SECOND_TIMESPAN_THRESHOLD ? true : false;
 
-            var remainingTimeText = BuildingController.Instance.GetTotalRemainingTime(Mathf.FloorToInt((float)currentTimeToSec), TimeDisplayFormat.Text, displaySecond);
-            RemainingTimeText.text = remainingTimeText;
+            if (BuildingController.Instance != null && RemainingTimeText != null)
+            {
+                var remainingTimeText = BuildingController.Instance.GetTotalRemainingTime(Mathf.FloorToInt((float)currentTimeToSec), TimeDisplayFormat.Text, displaySecond);
+                RemainingTimeText.text = remainingTimeText;
+            }
 
             yield return new WaitForSeconds(1);
         }

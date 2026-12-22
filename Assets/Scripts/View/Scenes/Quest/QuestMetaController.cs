@@ -51,14 +51,17 @@ public class QuestMetaController : MonoBehaviour
     
     public void Start()
     {
-        ClaimBtn.onClick.AddListener(() =>
+        if (ClaimBtn != null)
         {
-            _throttle.Run(() =>
+            ClaimBtn.onClick.AddListener(() =>
             {
-                SoundManager.Instance.PlaySfx(SfxClips.ClaimReward);
-                OnClaim?.Invoke(Quest,OnAfterClaim, OnBeforeClaim);
+                _throttle.Run(() =>
+                {
+                    if (SoundManager.Instance != null) SoundManager.Instance.PlaySfx(SfxClips.ClaimReward);
+                    OnClaim?.Invoke(Quest,OnAfterClaim, OnBeforeClaim);
+                });
             });
-        });
+        }
     }
     private void OnBeforeClaim()
     {
@@ -67,7 +70,14 @@ public class QuestMetaController : MonoBehaviour
     
     private void OnAfterClaim()
     {
-        ModalController.Instance.ShowReward(title : LanguageKeys.QuestHeaderCompletionRewardsTitle.Text(), shouldCloseAfterOk: true, Rewards:JArray.Parse(Quest.Rewards));
+        if (Quest != null && !string.IsNullOrWhiteSpace(Quest.Rewards) && Quest.Rewards.TrimStart().StartsWith("["))
+        {
+            try
+            {
+                ModalController.Instance?.ShowReward(title : LanguageKeys.QuestHeaderCompletionRewardsTitle.Text(), shouldCloseAfterOk: true, Rewards:JArray.Parse(Quest.Rewards));
+            }
+            catch { }
+        }
         // SetClaimButtonStyle(true);
     }
     
@@ -149,9 +159,10 @@ public class QuestMetaController : MonoBehaviour
     {
         // refresh quest
         var targetQuest = await GetData(questId);
-        
-        var completedQuest = targetQuest.Values.First()?.Value ?? 0;
-        var totalQuest = targetQuest.Values.First()?.Target ?? 0;
+        if (ProgressCount == null) return;
+        var val = targetQuest?.Values?.FirstOrDefault();
+        var completedQuest = val?.Value ?? 0;
+        var totalQuest = val?.Target ?? 0;
         
         ProgressCount.text = $"{completedQuest}/{totalQuest}";
     }

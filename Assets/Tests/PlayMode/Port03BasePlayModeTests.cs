@@ -28,11 +28,6 @@ namespace HaremSeeker.PlayModeTests
 
         private static readonly string[] HiddenOnlineFields =
         {
-            "QuestBtn",
-            "questBtn",
-            "BattlepassBtn",
-            "battlePassBtn",
-            "objBattlePass",
             "PredictionBtn",
             "predictionBtn",
             "FriendBtn",
@@ -44,15 +39,11 @@ namespace HaremSeeker.PlayModeTests
 
         private static readonly string[] BlockedOpenerMethods =
         {
-            "OpenBattlePassModal",
             "OpenFriendListModal",
             "OpenGameLeaderBoardModal",
             "OpenMarketPlayModal",
-            "OpenQuestModal",
             "GoToPrediction",
-            "GoToBattlePass",
             "GoToBettingHouse",
-            "GoToQuest",
             "GoToGeneralLeaderboard",
             "GoToArenaMode",
             "GoAccountSetting"

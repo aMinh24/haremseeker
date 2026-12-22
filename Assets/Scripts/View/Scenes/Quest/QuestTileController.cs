@@ -121,7 +121,13 @@ public class QuestTileController : MonoBehaviour
     
     private void SetQuestProgress( IEnumerable<RpcAchievementValue> Values)
     {
-        var progress = Values.First();
+        if (ProgressCount == null) return;
+        var progress = Values?.FirstOrDefault();
+        if (progress == null)
+        {
+            ProgressCount.text = "0/1";
+            return;
+        }
         ProgressCount.text = $"{Math.Min(progress.Value, progress.Target)}/{progress.Target}";
     }
 
@@ -137,7 +143,7 @@ public class QuestTileController : MonoBehaviour
     }
     private void OnItemsSelected(bool isActive)
     {
-        _button.interactable = !isActive;
+        if (_button != null) _button.interactable = !isActive;
         
         if (QuestTileBackground!= null && activeBg !=null && defaultBg!=null)
         {
@@ -148,10 +154,10 @@ public class QuestTileController : MonoBehaviour
 
     private void SetDisableQuestColor()
     {
-        QuestTileBackground.color = new Color32(255,255,255,153);
+        if (QuestTileBackground != null) QuestTileBackground.color = new Color32(255,255,255,153);
 
-        Check.GetComponent<Image>().color  = new Color32(255,255,255,153);
-        CheckIcon.color  = new Color32(255,255,255,153);
+        if (Check != null && Check.TryGetComponent<Image>(out var checkBg)) checkBg.color = new Color32(255,255,255,153);
+        if (CheckIcon != null) CheckIcon.color = new Color32(255,255,255,153);
         
     }
     #endregion User interaction

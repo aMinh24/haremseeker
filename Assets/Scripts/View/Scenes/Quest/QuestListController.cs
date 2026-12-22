@@ -50,11 +50,9 @@ public class QuestListController : MonoBehaviour
             var isSelected = index == tabIndex;
             _QuestTileList[index].SetActive(isSelected);
 
-            if (isSelected)
+            if (isSelected && QuestDetailController != null)
             {
                 QuestDetailController.QuestTileController = _QuestTileList[index];
-                // QuestDetailController.Quest = _QuestTileList[index].Quest;
-                // QuestDetailController.State = _QuestTileList[index].State;
             }
         }
     }
@@ -67,7 +65,7 @@ public class QuestListController : MonoBehaviour
 
     public void RefreshLayout()
     {
-        _contentFitterRefresh.RefreshContentFitters();
+        if (_contentFitterRefresh != null) _contentFitterRefresh.RefreshContentFitters();
     }
     
 }

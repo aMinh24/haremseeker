@@ -121,6 +121,11 @@ namespace HaremSeeker.Offline
             if (res == null || res.Count < amount) return false;
             res.Count = OfflineStorageRepository.ClampNonNegative(res.Count - amount);
             res.UpdateTime = DateTime.UtcNow.ToString("O");
+            if (string.Equals(resourceId, "R-01", StringComparison.OrdinalIgnoreCase))
+            {
+                state.DailyGoldSpent = OfflineStorageRepository.ClampNonNegative(state.DailyGoldSpent + amount);
+                state.TotalGoldSpent = OfflineStorageRepository.ClampNonNegative(state.TotalGoldSpent + amount);
+            }
             return true;
         }
 

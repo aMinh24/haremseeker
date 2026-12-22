@@ -249,6 +249,8 @@ namespace HaremSeeker.Offline
                 if (roll < upgradeCfg.Rate)
                 {
                     entry.Level = nextLevel;
+                    state.DailyGearUpgraded = OfflineStorageRepository.ClampNonNegative(state.DailyGearUpgraded + 1);
+                    state.TotalGearUpgraded = OfflineStorageRepository.ClampNonNegative(state.TotalGearUpgraded + 1);
                 }
                 entry.UpgradeTime = DateTime.UtcNow.ToString("O");
                 _storage.SaveState(state);
@@ -295,6 +297,7 @@ namespace HaremSeeker.Offline
                     drawn.Add(cardKey);
                 }
 
+                state.TotalRunesAcquired = OfflineStorageRepository.ClampNonNegative(state.TotalRunesAcquired + count);
                 _storage.SaveState(state);
             }
             NotifyDomain("roster", "CardGacha");

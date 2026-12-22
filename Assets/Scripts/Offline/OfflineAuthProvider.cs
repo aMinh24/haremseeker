@@ -136,6 +136,7 @@ namespace HaremSeeker.Offline
             var displayName = !string.IsNullOrEmpty(profile?.DisplayName) ? profile.DisplayName : DefaultDisplayName;
             var avatarUrl = !string.IsNullOrEmpty(profile?.AvatarUrl) ? profile.AvatarUrl : DefaultAvatarUrl;
             var avatarFrame = profile?.AvatarFrame ?? DefaultAvatarFrame;
+            var avatarFrameUrl = !string.IsNullOrEmpty(profile?.AvatarFrameUrl) ? profile.AvatarFrameUrl : avatarFrame.ToString();
             var langTag = !string.IsNullOrEmpty(profile?.LangTag) ? profile.LangTag : "en";
             var level = hero?.Level > 0 ? hero.Level : 1;
             var xp = hero?.Xp ?? 0;
@@ -148,7 +149,7 @@ namespace HaremSeeker.Offline
                     Username = username,
                     DisplayName = displayName,
                     AvatarUrl = avatarUrl,
-                    AvatarFrameUrl = avatarFrame.ToString(),
+                    AvatarFrameUrl = avatarFrameUrl,
                     LangTag = langTag,
                     Metadata = JsonConvert.SerializeObject(new { avatar_frame_url = avatarFrame }),
                     Online = true
@@ -200,9 +201,13 @@ namespace HaremSeeker.Offline
             if (!string.IsNullOrEmpty(username)) state.Profile.Username = username;
             if (!string.IsNullOrEmpty(displayName)) state.Profile.DisplayName = displayName;
             if (!string.IsNullOrEmpty(avatarUrl)) state.Profile.AvatarUrl = avatarUrl;
-            if (!string.IsNullOrEmpty(avatarFrameUrl) && int.TryParse(avatarFrameUrl, out var frameId))
+            if (!string.IsNullOrEmpty(avatarFrameUrl))
             {
-                state.Profile.AvatarFrame = frameId;
+                state.Profile.AvatarFrameUrl = avatarFrameUrl;
+                if (int.TryParse(avatarFrameUrl, out var frameId))
+                {
+                    state.Profile.AvatarFrame = frameId;
+                }
             }
             if (!string.IsNullOrEmpty(langTag)) state.Profile.LangTag = langTag;
 

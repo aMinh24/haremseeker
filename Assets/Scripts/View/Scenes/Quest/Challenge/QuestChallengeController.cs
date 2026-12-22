@@ -60,17 +60,15 @@ public class QuestChallengeController : MonoBehaviour
             await QuestModalController.RefreshUI(reload, category: QuestCategories.challenges.ToString());
         }
 
-        _QuestDict = Common.gameConfig.GameStorage.QuestDictionary;
+        _QuestDict = Common.gameConfig?.GameStorage?.QuestDictionary;
         // Logger.Info("quest List fetched " + JsonConvert.SerializeObject(_QuestDict));
-        if (_QuestDict?.Count > 0)
+        if (_QuestDict != null && _QuestDict.TryGetValue(QuestCategory, out var group) && group?.Achievements != null)
         {
-            var achievementList = _QuestDict[QuestCategory].Achievements.ToList();
+            var achievementList = group.Achievements.Where(a => a != null).ToList();
             RenderQuests(achievementList);
             CheckQuestAvailability();
-            // Logger.Info("quest List filtered " + JsonConvert.SerializeObject(_QuestDict));
-
         }
-        Loader.SetActive(false);
+        if (Loader != null) Loader.SetActive(false);
     }
 
     private void CheckQuestAvailability()
@@ -133,7 +131,11 @@ public class QuestChallengeController : MonoBehaviour
 
     private void RenderDifficultyImage(Image image, RpcAchievement quest , TextMeshProUGUI difficultyText)
     {
-        var questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties);
+        AchievementProperty questProperty = null;
+        if (quest != null && !string.IsNullOrEmpty(quest.Properties) && quest.Properties.TrimStart().StartsWith("{"))
+        {
+            try { questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties); } catch { }
+        }
         List<String> listDifficultyText= new List<String>
         {
             LanguageKeys.LeaderBoardEasyColumn.Text(),
@@ -142,20 +144,23 @@ public class QuestChallengeController : MonoBehaviour
         
         };
         var difficulty = 0;
+        var diffStr = questProperty?.Difficulty ?? string.Empty;
         foreach (QuestChallengeDifficulty diff in Enum.GetValues(typeof(QuestChallengeDifficulty)))
         {
 
-            if (diff.ToString().ToLower() == questProperty.Difficulty)
+            if (string.Equals(diff.ToString(), diffStr, StringComparison.OrdinalIgnoreCase))
             {
               
-                difficulty = (int)Enum.Parse(typeof(QuestChallengeDifficulty), diff.ToString());
+                difficulty = (int)diff;
                
             }
         }
-        print("difficulty " + difficulty);
-        print(" listDifficultyText[difficulty] " +  listDifficultyText[difficulty]);
-        difficultyText.text = listDifficultyText[difficulty];
-        image.sprite = DifficultySprites[difficulty];
+        difficulty = Math.Clamp(difficulty, 0, listDifficultyText.Count - 1);
+        if (difficultyText != null) difficultyText.text = listDifficultyText[difficulty];
+        if (image != null && DifficultySprites != null && difficulty < DifficultySprites.Count)
+        {
+            image.sprite = DifficultySprites[difficulty];
+        }
 
     }
     
@@ -177,9 +182,13 @@ public class QuestChallengeController : MonoBehaviour
 
     public async Task ConfirmRemoveQuest(RpcAchievement quest)
     {
-        var questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties);
+        AchievementProperty questProperty = null;
+        if (quest != null && !string.IsNullOrEmpty(quest.Properties) && quest.Properties.TrimStart().StartsWith("{"))
+        {
+            try { questProperty = JsonConvert.DeserializeObject<AchievementProperty>(quest.Properties); } catch { }
+        }
 
-        var abandonCost = questProperty.AbandonCost.ToList().FirstOrDefault();
+        var abandonCost = questProperty?.AbandonCost?.FirstOrDefault();
 
         try
         {

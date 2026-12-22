@@ -63,16 +63,22 @@ public class ProfileCustomizeSelect : MonoBehaviour
         switch (profileCustomizeType)
         {
             case ProfileCustomizeType.Avatar:
-                foreach (var item in Common.gameConfig.AvailableGameAvatars)
+                if (Common.gameConfig?.AvailableGameAvatars != null)
                 {
-                    assetList.Add(item as T);
+                    foreach (var item in Common.gameConfig.AvailableGameAvatars)
+                    {
+                        assetList.Add(item as T);
+                    }
                 }
 
                 break;
             case ProfileCustomizeType.Frame:
-                foreach (var item in Common.gameConfig.AvailableGameAvatarFrames)
+                if (Common.gameConfig?.AvailableGameAvatarFrames != null)
                 {
-                    assetList.Add(item as T);
+                    foreach (var item in Common.gameConfig.AvailableGameAvatarFrames)
+                    {
+                        assetList.Add(item as T);
+                    }
                 }
                 break;
             default:
@@ -128,11 +134,11 @@ public class ProfileCustomizeSelect : MonoBehaviour
                         avatarId: userAssetInfo.id
                     );
 
-                    Tracker.Instance.TrackActionEvent(EventName.changeAvatar.ToString(), new Dictionary<string, object>()
+                    Tracker.Instance?.TrackActionEvent(EventName.changeAvatar.ToString(), new Dictionary<string, object>()
                     {
                         {"avatarId",userAssetInfo.id}
                     });
-                    Common.gameConfig.Arena.PlayerData.avatarGame = userAssetInfo.id;
+                    if (Common.gameConfig?.Arena?.PlayerData != null) Common.gameConfig.Arena.PlayerData.avatarGame = userAssetInfo.id;
                     break;
                 case ProfileCustomizeType.Frame:
                     await GQLController.Instance.UpdateOwnerData(
@@ -141,11 +147,11 @@ public class ProfileCustomizeSelect : MonoBehaviour
                         avatarFrameId: userAssetInfo.id
                     );
 
-                    Tracker.Instance.TrackActionEvent(EventName.changeAvatarFrame.ToString(), new Dictionary<string, object>()
+                    Tracker.Instance?.TrackActionEvent(EventName.changeAvatarFrame.ToString(), new Dictionary<string, object>()
                     {
                         {"avatarFrameId",userAssetInfo.id}
                     });
-                     Common.gameConfig.Arena.PlayerData.avatarFrame = userAssetInfo.id;
+                    if (Common.gameConfig?.Arena?.PlayerData != null) Common.gameConfig.Arena.PlayerData.avatarFrame = userAssetInfo.id;
                     break;
             }
 
@@ -169,7 +175,8 @@ public class ProfileCustomizeSelect : MonoBehaviour
 
     private void UpdateAssetStatus(int assetId)
     {
-        _profileCSIList.Find(item => item.assetInfo.id == _currentUserAssetId).UpdateState(assetId);
+        var found = _profileCSIList.Find(item => item != null && item.assetInfo != null && item.assetInfo.id == _currentUserAssetId);
+        found?.UpdateState(assetId);
     }
 
     private void UpdateReferenceAsset()

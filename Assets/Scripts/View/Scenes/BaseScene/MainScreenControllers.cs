@@ -165,7 +165,16 @@ public class MainScreenControllers : MonoBehaviour
     [Button]
     public void OpenBattlePassModal()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenBattlePassModal", "BattlePass disabled offline");
+        if (battlePassModal != null)
+        {
+            ModalController.Instance?.OpenModal(battlePassModal);
+            return;
+        }
+        LoadModal(BattlePassModalReference, (modal) =>
+        {
+            battlePassModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
     public void OpenFriendListModal() {
         OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenFriendListModal", "Friends/Chat disabled offline");
@@ -252,7 +261,7 @@ public class MainScreenControllers : MonoBehaviour
     [Button()]
     public void GoToBattlePass()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToBattlePass", "BattlePass disabled offline");
+        OpenBattlePassModal();
     }
     [Button()]
     public void GoToBettingHouse()
@@ -263,18 +272,13 @@ public class MainScreenControllers : MonoBehaviour
     [Button()]
     public void GoToQuest()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToQuest", "Quest disabled offline");
+        OpenQuestModal();
     }
     
     #endregion
     
     private void HideOnlineHudObjects()
     {
-        if (QuestBtn != null) QuestBtn.gameObject.SetActive(false);
-        if (questBtn != null) questBtn.gameObject.SetActive(false);
-        if (BattlepassBtn != null) BattlepassBtn.gameObject.SetActive(false);
-        if (battlePassBtn != null) battlePassBtn.gameObject.SetActive(false);
-        if (objBattlePass != null) objBattlePass.SetActive(false);
         if (PredictionBtn != null) PredictionBtn.gameObject.SetActive(false);
         if (predictionBtn != null) predictionBtn.gameObject.SetActive(false);
         if (FriendBtn != null) FriendBtn.gameObject.SetActive(false);
@@ -556,7 +560,16 @@ public class MainScreenControllers : MonoBehaviour
     
     public void OpenQuestModal()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenQuestModal", "Quest disabled offline");
+        if (questModal != null)
+        {
+            ModalController.Instance?.OpenModal(questModal);
+            return;
+        }
+        LoadModal(QuestModalReference, (modal) =>
+        {
+            questModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
     
 
@@ -931,6 +944,8 @@ public class MainScreenControllers : MonoBehaviour
         LoadModal(GeneralSettingModalReference, (modal) => generalSettingModal = modal);
         LoadModal(InventoryModalReference, (modal) => inventoryModal = modal);
         LoadModal(BrokkModalReference, (modal) => brokkModal = modal);
+        LoadModal(BattlePassModalReference, (modal) => battlePassModal = modal);
+        LoadModal(QuestModalReference, (modal) => questModal = modal);
         LoadModal(ProfileModalReference, (modal) => profileModal = modal);
         LoadModal(LibraryModalReference, (modal) => libraryModal = modal);
         LoadModal(ArtworkConstructionModal, (modal) => artworkConstructionModal = modal);

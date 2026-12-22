@@ -59,13 +59,16 @@ public class ProfileSummaryUserInfo : MonoBehaviour
 
     public void SetUserInfo()
     {
-        playerAvatarLevel.playerAvatar.RenderAvatar(
-            Common.gameConfig.Owner.avatarGame,
-            Common.gameConfig.Owner.avatarFrame);
+        if (playerAvatarLevel?.playerAvatar != null && Common.gameConfig?.Owner != null)
+        {
+            playerAvatarLevel.playerAvatar.RenderAvatar(
+                Common.gameConfig.Owner.avatarGame,
+                Common.gameConfig.Owner.avatarFrame);
+        }
         
-        playerAvatarLevel.level =  Common.gameConfig?.Owner.wallet.level ?? 0;
+        if (playerAvatarLevel != null) playerAvatarLevel.level = Common.gameConfig?.Owner?.wallet?.level ?? 0;
 
-        playerName.text = Common.gameConfig?.Owner.name;
+        if (playerName != null) playerName.text = Common.gameConfig?.Owner?.name ?? OfflineAuthProvider.DefaultDisplayName;
     }
     
     public void SetUserSummary()

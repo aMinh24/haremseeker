@@ -107,15 +107,17 @@ public class QuestEventController : MonoBehaviour
             await QuestModalController.RefreshUI(reload, category: QuestCategory);
         }
         
-        _QuestDict = Common.gameConfig.GameStorage.QuestDictionary;
-        if (_QuestDict?.Count > 0)
+        _QuestDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+        if (_QuestDict != null && _QuestDict.TryGetValue(QuestCategory, out var group) && group?.Achievements != null)
         {
-            var achievementList = _QuestDict[QuestCategory].Achievements.ToList();
-            Quest = achievementList.Last();
-
-            SetState(Quest);
+            var achievementList = group.Achievements.Where(a => a != null).ToList();
+            if (achievementList.Count > 0)
+            {
+                Quest = achievementList[achievementList.Count - 1];
+                SetState(Quest);
+            }
         }
-        Loader.SetActive(false);
+        if (Loader != null) Loader.SetActive(false);
     }
     
     public void SetState(RpcAchievement quest)
@@ -165,9 +167,16 @@ public class QuestEventController : MonoBehaviour
     
     public void SetQuestProgress(IEnumerable<RpcAchievementValue> Values)
     {
-        var Progress = Values.First();
+        if (progressBarController == null) return;
+        var Progress = Values?.FirstOrDefault();
+        if (Progress == null || Progress.Target <= 0)
+        {
+            progressBarController.SetProgress(0f);
+            progressBarController.labelText = "0/1";
+            return;
+        }
         
-        progressBarController.SetProgress((float)(Progress?.Value ?? 0) / Progress.Target);
+        progressBarController.SetProgress((float)Progress.Value / Progress.Target);
         progressBarController.labelText = $"{Math.Min(Progress.Value, Progress.Target)}/{Progress.Target}";
     }
     
@@ -180,18 +189,21 @@ public class QuestEventController : MonoBehaviour
             QuestRewardBlockList.Clear();
         }
 
-        if (!quest.Rewards.Any()) return;
+        if (quest == null || string.IsNullOrWhiteSpace(quest.Rewards) || !quest.Rewards.TrimStart().StartsWith("[")) return;
 
-        var rewards = JsonConvert.DeserializeObject<List<Reward>>(quest.Rewards);
+        List<Reward> rewards = null;
+        try { rewards = JsonConvert.DeserializeObject<List<Reward>>(quest.Rewards); } catch { }
+        if (rewards == null || rewards.Count == 0 || Reward == null || RewardListTrans == null) return;
 
         rewards.ForEach(rw =>
         {
+            if (rw == null) return;
             var rewardObject = Instantiate(Reward, RewardListTrans);
             rewardObject.SetActive(true);
 
             var challengeReward = rewardObject.GetComponent<QuestRewardBlock>();
 
-            challengeReward.SetData(rw, isCompleted);
+            if (challengeReward != null) challengeReward.SetData(rw, isCompleted);
 
             QuestRewardBlockList.Add(rewardObject);
         });

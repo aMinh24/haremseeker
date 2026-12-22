@@ -30,7 +30,7 @@ public class ProfileSummaryController : MonoBehaviour
 
     public RpcAccountStats AccountStats;
     
-    private async Task OnEnable()
+    private async void OnEnable()
     {
         await GetAccountStats();
         SetGameModeSummary();
@@ -42,8 +42,8 @@ public class ProfileSummaryController : MonoBehaviour
         {
             AccountStats = await ServerController.Instance.Rpc.GetAccountStats(Common.gameConfig.Session);
             
-            profileSummaryUserInfo.AccountStats = AccountStats;
-            profileSummaryTopUnits.AccountStats = AccountStats;
+            if (profileSummaryUserInfo != null) profileSummaryUserInfo.AccountStats = AccountStats;
+            if (profileSummaryTopUnits != null) profileSummaryTopUnits.AccountStats = AccountStats;
         }
         catch (Exception e)
         {
@@ -53,11 +53,13 @@ public class ProfileSummaryController : MonoBehaviour
 
     private void SetGameModeSummary()
     {
+        if (AccountStats == null || gameModeListTrans == null) return;
         var count = Enum.GetValues(typeof(GameModeSummaryTitle)).Length;
 
-        for (int i = 0; i < count; i++)
+        for (int i = 0; i < count && i < gameModeListTrans.childCount; i++)
         {
             var profileSummaryItem = gameModeListTrans.GetChild(i).GetComponent<ProfileSummaryItem>();
+            if (profileSummaryItem == null) continue;
 
             var value = 0;
             switch ((GameModeSummaryTitle)i)

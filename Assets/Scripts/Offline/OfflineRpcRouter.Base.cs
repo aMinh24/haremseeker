@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -118,6 +119,10 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 var state = _storage.LoadOrCreateState();
+                if (MaterializeCompletedProductionTasks(state, _randomDouble))
+                {
+                    _storage.SaveState(state);
+                }
                 var result = FilterResources(state.Resources, category, itemSets);
                 return Task.FromResult<IEnumerable<RpcResource>>(result);
             }
@@ -128,6 +133,10 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 var state = _storage.LoadOrCreateState();
+                if (MaterializeCompletedProductionTasks(state, _randomDouble))
+                {
+                    _storage.SaveState(state);
+                }
                 var filterIds = userResourceIds?.Where(x => !string.IsNullOrEmpty(x)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
                 IEnumerable<RpcResource> query = state.Resources.Where(r =>
@@ -305,11 +314,14 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 var state = _storage.LoadOrCreateState();
+                MaterializeCompletedProductionTasks(state, _randomDouble);
                 var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
                 if (building == null) return Task.FromResult(false);
 
                 building.PendingResources ??= new Dictionary<string, int>();
+                building.Resources ??= new Dictionary<string, RpcResourceOnTask>();
                 collectedAny = false;
+                var claimedPositions = new HashSet<int>();
                 if (building.PendingResources.Count > 0)
                 {
                     var keysToCollect = position > 0
@@ -319,7 +331,12 @@ namespace HaremSeeker.Offline
                     foreach (var key in keysToCollect)
                     {
                         var value = Math.Max(0, building.PendingResources[key]);
-                        var baseId = key.Split('.')[0];
+                        var parts = key.Split('.');
+                        var baseId = parts[0];
+                        if (parts.Length > 1 && int.TryParse(parts[parts.Length - 1], out var keyPos))
+                        {
+                            claimedPositions.Add(keyPos);
+                        }
                         if (baseId.StartsWith("U-", StringComparison.OrdinalIgnoreCase))
                         {
                             var unitCount = Math.Max(1, value);
@@ -327,20 +344,48 @@ namespace HaremSeeker.Offline
                             {
                                 AddUnitResource(state, baseId);
                             }
+                            state.DailyEggsClaimed = OfflineStorageRepository.ClampNonNegative(state.DailyEggsClaimed + unitCount);
+                            state.TotalEggsClaimed = OfflineStorageRepository.ClampNonNegative(state.TotalEggsClaimed + unitCount);
                         }
                         else if (value > 0)
                         {
                             AddResource(state, baseId, value);
+                            TrackResourceEarnedForQuests(state, baseId, value);
                         }
                         building.PendingResources.Remove(key);
                         collectedAny = true;
                     }
                 }
 
+                // Cleanly remove finished slot tasks for claimed position(s)
+                if (collectedAny)
+                {
+                    var nowUtc = DateTime.UtcNow;
+                    var taskKeysToRemove = new List<string>();
+                    foreach (var kv in building.Resources)
+                    {
+                        var task = kv.Value;
+                        if (task == null) continue;
+                        var matchesPos = position > 0
+                            ? task.Position == position || kv.Key.EndsWith($".{position}", StringComparison.Ordinal)
+                            : claimedPositions.Contains(task.Position) || (TryParseUtc(task.EndTime, out var endUtc) && endUtc <= nowUtc);
+                        if (matchesPos)
+                        {
+                            taskKeysToRemove.Add(kv.Key);
+                        }
+                    }
+                    foreach (var tk in taskKeysToRemove)
+                    {
+                        building.Resources.Remove(tk);
+                    }
+                    state.DailyResourcesCollected = OfflineStorageRepository.ClampNonNegative(state.DailyResourcesCollected + 1);
+                }
+
                 if (!collectedAny && building.PendingResources.Count == 0 && !string.Equals(building.ResourceId, "BD-08", StringComparison.OrdinalIgnoreCase))
                 {
                     // Collect baseline yield for completed job / idle mine
                     AddResource(state, "R-01", 100);
+                    state.DailyResourcesCollected = OfflineStorageRepository.ClampNonNegative(state.DailyResourcesCollected + 1);
                     collectedAny = true;
                 }
 
@@ -454,6 +499,17 @@ namespace HaremSeeker.Offline
                 building.Resources.Remove(key);
                 if (!string.IsNullOrEmpty(property)) building.Resources.Remove(property);
                 building.Resources.Remove($"pos_{position}");
+                if (position > 0)
+                {
+                    var matchingPosKeys = building.Resources
+                        .Where(kv => kv.Value != null && kv.Value.Position == position)
+                        .Select(kv => kv.Key)
+                        .ToList();
+                    foreach (var mk in matchingPosKeys)
+                    {
+                        building.Resources.Remove(mk);
+                    }
+                }
                 building.UpdateTime = DateTime.UtcNow.ToString("O");
                 _storage.SaveState(state);
                 mutated = true;
@@ -490,10 +546,15 @@ namespace HaremSeeker.Offline
                     if (!string.IsNullOrEmpty(property) && quantity > 0)
                     {
                         building.PendingResources ??= new Dictionary<string, int>();
-                        var pendingKey = IsUnitEggKey(property)
-                            ? $"{RollUnitIdForEgg(property, _randomDouble)}.{position}"
-                            : taskKey;
-                        building.PendingResources[pendingKey] = (building.PendingResources.TryGetValue(pendingKey, out var cur) ? cur : 0) + quantity;
+                        var alreadyPendingUnit = IsUnitEggKey(property) &&
+                            building.PendingResources.Keys.Any(k => k.EndsWith($".{position}", StringComparison.Ordinal) && k.StartsWith("U-", StringComparison.OrdinalIgnoreCase));
+                        if (!alreadyPendingUnit)
+                        {
+                            var pendingKey = IsUnitEggKey(property)
+                                ? $"{RollUnitIdForEgg(property, _randomDouble)}.{position}"
+                                : taskKey;
+                            building.PendingResources[pendingKey] = (building.PendingResources.TryGetValue(pendingKey, out var cur) ? cur : 0) + quantity;
+                        }
                     }
                     building.UpdateTime = now;
                 }
@@ -593,22 +654,153 @@ namespace HaremSeeker.Offline
             }
         }
 
+        private static Dictionary<int, List<string>> _cachedUnitPoolsByElement;
+
+        private static Dictionary<int, List<string>> GetUnitPoolsByElement()
+        {
+            if (_cachedUnitPoolsByElement != null && _cachedUnitPoolsByElement.Count > 0)
+            {
+                return _cachedUnitPoolsByElement;
+            }
+
+            var pools = new Dictionary<int, List<string>>();
+            var raw = OfflineStorageRepository.TryLoadResourceText("Jsons/Units");
+            if (!string.IsNullOrEmpty(raw))
+            {
+                try
+                {
+                    var units = JObject.Parse(raw)["unit"] as JArray;
+                    if (units != null)
+                    {
+                        foreach (var u in units)
+                        {
+                            var id = u["id"]?.ToString();
+                            if (string.IsNullOrEmpty(id) || !id.StartsWith("U-", StringComparison.OrdinalIgnoreCase)) continue;
+                            var elem = u["element"]?.Value<int>() ?? 0;
+                            if (elem < 1 || elem > 4) continue;
+                            if (!pools.TryGetValue(elem, out var list))
+                            {
+                                list = new List<string>();
+                                pools[elem] = list;
+                            }
+                            if (!list.Contains(id, StringComparer.OrdinalIgnoreCase))
+                            {
+                                list.Add(id);
+                            }
+                        }
+                    }
+                }
+                catch { /* Fallback below */ }
+            }
+
+            if (pools.Count == 0)
+            {
+                pools[1] = new List<string> { "U-02", "U-05", "U-06", "U-19" }; // Earth (UNIT-1 / R-36)
+                pools[2] = new List<string> { "U-03", "U-07", "U-14" };         // Water (UNIT-2 / R-37)
+                pools[3] = new List<string> { "U-12", "U-17" };                 // Fire  (UNIT-3 / R-35)
+                pools[4] = new List<string> { "U-01", "U-11", "U-18" };         // Wind  (UNIT-4 / R-38)
+            }
+            else
+            {
+                foreach (var list in pools.Values)
+                {
+                    list.Sort(StringComparer.OrdinalIgnoreCase);
+                }
+                _cachedUnitPoolsByElement = pools;
+            }
+
+            return pools;
+        }
+
         private static string RollUnitIdForEgg(string unitEggId, Func<double> rng)
         {
-            string[] pool;
+            var poolsByElement = GetUnitPoolsByElement();
+            List<string> pool;
             switch ((unitEggId ?? string.Empty).ToUpperInvariant())
             {
-                case "UNIT-1": pool = new[] { "U-02", "U-05", "U-06", "U-19" }; break; // Earth
-                case "UNIT-2": pool = new[] { "U-03", "U-07", "U-14" }; break;         // Water
-                case "UNIT-3": pool = new[] { "U-12", "U-17" }; break;                 // Fire
-                case "UNIT-4": pool = new[] { "U-01", "U-11", "U-18" }; break;         // Wind
+                case "UNIT-1":
+                    poolsByElement.TryGetValue(1, out pool); // Earth / Terra
+                    break;
+                case "UNIT-2":
+                    poolsByElement.TryGetValue(2, out pool); // Water / Aqua
+                    break;
+                case "UNIT-3":
+                    poolsByElement.TryGetValue(3, out pool); // Fire / Ignis
+                    break;
+                case "UNIT-4":
+                    poolsByElement.TryGetValue(4, out pool); // Wind / Aer
+                    break;
                 default:
-                    pool = new[] { "U-01", "U-02", "U-03", "U-05", "U-06", "U-07", "U-11", "U-12", "U-14", "U-17", "U-18", "U-19" };
+                    pool = poolsByElement.Values.SelectMany(p => p).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
                     break;
             }
+
+            if (pool == null || pool.Count == 0)
+            {
+                pool = new List<string> { "U-01", "U-02", "U-03", "U-05", "U-06", "U-07", "U-11", "U-12", "U-14", "U-17", "U-18", "U-19" };
+            }
+
             var roll = rng != null ? Math.Max(0.0, Math.Min(0.999999, rng())) : 0.0;
-            var idx = (int)(roll * pool.Length) % pool.Length;
+            var idx = (int)(roll * pool.Count) % pool.Count;
             return pool[idx];
+        }
+
+        private static bool TryParseUtc(string iso, out DateTime utc)
+        {
+            utc = DateTime.MinValue;
+            if (string.IsNullOrWhiteSpace(iso)) return false;
+            return DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out utc);
+        }
+
+        private static bool MaterializeCompletedProductionTasks(OfflineBackendState state, Func<double> rng)
+        {
+            if (state?.Resources == null) return false;
+            var nowUtc = DateTime.UtcNow;
+            var dirty = false;
+
+            foreach (var building in state.Resources)
+            {
+                if (building == null || !string.Equals(building.Category, "building", StringComparison.OrdinalIgnoreCase)) continue;
+                if (building.Resources == null || building.Resources.Count == 0) continue;
+
+                building.PendingResources ??= new Dictionary<string, int>();
+
+                foreach (var kv in building.Resources)
+                {
+                    var task = kv.Value;
+                    if (task == null || !TryParseUtc(task.EndTime, out var endUtc) || endUtc > nowUtc) continue;
+
+                    var baseProp = kv.Key.Split('.')[0];
+                    if (string.IsNullOrEmpty(baseProp) || baseProp.StartsWith("pos_", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    var hasPendingForSlot = building.PendingResources.Keys.Any(pk =>
+                        pk.EndsWith($".{task.Position}", StringComparison.Ordinal) ||
+                        string.Equals(pk, kv.Key, StringComparison.OrdinalIgnoreCase));
+                    if (hasPendingForSlot) continue;
+
+                    var qty = Math.Max(1, task.Quantity);
+                    var pendingKey = IsUnitEggKey(baseProp)
+                        ? $"{RollUnitIdForEgg(baseProp, rng)}.{task.Position}"
+                        : BuildTaskKey(baseProp, task.Position);
+                    building.PendingResources[pendingKey] = (building.PendingResources.TryGetValue(pendingKey, out var cur) ? cur : 0) + qty;
+                    building.UpdateTime = nowUtc.ToString("O");
+                    dirty = true;
+                }
+            }
+
+            return dirty;
+        }
+
+        private static void TrackResourceEarnedForQuests(OfflineBackendState state, string resourceId, int amount)
+        {
+            if (state == null || amount <= 0) return;
+            switch ((resourceId ?? string.Empty).ToUpperInvariant())
+            {
+                case "R-03": state.DailyWoodEarned = OfflineStorageRepository.ClampNonNegative(state.DailyWoodEarned + amount); break;
+                case "R-04": state.DailyWaterEarned = OfflineStorageRepository.ClampNonNegative(state.DailyWaterEarned + amount); break;
+                case "R-05": state.DailyCoalEarned = OfflineStorageRepository.ClampNonNegative(state.DailyCoalEarned + amount); break;
+                case "R-06": state.DailyStoneEarned = OfflineStorageRepository.ClampNonNegative(state.DailyStoneEarned + amount); break;
+            }
         }
 
         private static void AddUnitResource(OfflineBackendState state, string unitResourceId)

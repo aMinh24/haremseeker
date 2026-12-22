@@ -26,6 +26,7 @@ namespace HaremSeeker.Offline
         public string Email { get; set; } = OfflineAuthProvider.DefaultEmail;
         public string AvatarUrl { get; set; } = OfflineAuthProvider.DefaultAvatarUrl;
         public int AvatarFrame { get; set; } = OfflineAuthProvider.DefaultAvatarFrame;
+        public string AvatarFrameUrl { get; set; } = string.Empty;
         public string LangTag { get; set; } = "en";
     }
 
@@ -63,6 +64,30 @@ namespace HaremSeeker.Offline
         public string ActiveWaveGoodId { get; set; } = "G-01";
         public string ActiveWaveBadId { get; set; } = "B-01";
         public string ActiveWaveDate { get; set; } = string.Empty;
+
+        // Local single-player progression (Daily Rewards, Quests, Achievements, Challenges, Hero Levels, Battle Pass)
+        public List<RpcDailyReward> DailyRewardClaims { get; set; } = new List<RpcDailyReward>();
+        public string LastDailyClaimDate { get; set; } = string.Empty;
+        public int DailyLoginStreak { get; set; } = 0;
+        public Dictionary<string, int> AchievementProgress { get; set; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> ClaimedAchievements { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> ActiveChallenges { get; set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, string> ClaimedHeroLevels { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        public List<BattlePass> BattlePasses { get; set; } = new List<BattlePass>();
+        public string LastDailyQuestResetDate { get; set; } = string.Empty;
+        public string LastWeeklyQuestResetKey { get; set; } = string.Empty;
+        public int DailyResourcesCollected { get; set; } = 0;
+        public int DailyEggsClaimed { get; set; } = 0;
+        public int TotalEggsClaimed { get; set; } = 0;
+        public int DailyGoldSpent { get; set; } = 0;
+        public int TotalGoldSpent { get; set; } = 0;
+        public int DailyGearUpgraded { get; set; } = 0;
+        public int TotalGearUpgraded { get; set; } = 0;
+        public int TotalRunesAcquired { get; set; } = 0;
+        public int DailyCoalEarned { get; set; } = 0;
+        public int DailyWaterEarned { get; set; } = 0;
+        public int DailyStoneEarned { get; set; } = 0;
+        public int DailyWoodEarned { get; set; } = 0;
     }
 
     /// <summary>

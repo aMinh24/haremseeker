@@ -55,11 +55,13 @@ public class ProfileSummaryTopUnits : MonoBehaviour
 
     public void SetUnitsSummary()
     {
-        if (AccountStats.TopUnits.ToList().Count != 0)
+        var topUnits = AccountStats?.TopUnits?.Where(u => u != null).ToList();
+        if (topUnits != null && topUnits.Count > 0)
         {
-            for (int i = 0; i < DisplayUnitCount; i++)
+            var renderCount = Math.Min(DisplayUnitCount, topUnits.Count);
+            for (int i = 0; i < renderCount; i++)
             {
-                if (unitAvatarList.Count < DisplayUnitCount)
+                if (unitAvatarList.Count < renderCount)
                 {
                     var unitAvatar = Instantiate(unitAvatarPrefab,unitAvatarListTrans).GetComponent<PlayerAvatar>();
                    
@@ -69,22 +71,24 @@ public class ProfileSummaryTopUnits : MonoBehaviour
                 }
             
             
-                var topUnit = AccountStats.TopUnits.ToList()[i] ?? null;
+                var topUnit = topUnits[i];
             
                 StartCoroutine(Common.RenderUnitAvatar(topUnit?.ResourceId,unitAvatarList[i].avatar));
             
             }
 
-            SetUnitHighLight(AccountStats.TopUnits.ToList().First() ?? null);
+            SetUnitHighLight(topUnits[0]);
         }
 
     }
 
     public void SetUnitHighLight(RpcTopUnit topUnit)
     {
-        var unitConfig = Common.gameConfig.AccountUnits.Find(unit => unit.unitInfo.id == topUnit?.ResourceId);
-        displayUnitName.text = unitConfig.unitInfo.LocaleDisplayData.name;
-        totalGamePlayed.text = topUnit.TotalMatch.ToString();
+        if (topUnit == null) return;
+        var unitConfig = Common.gameConfig?.AccountUnits?.Find(unit => unit?.unitInfo != null && unit.unitInfo.id == topUnit.ResourceId);
+        if (unitConfig == null) return;
+        if (displayUnitName != null) displayUnitName.text = unitConfig.unitInfo.LocaleDisplayData?.name ?? unitConfig.unitInfo.id;
+        if (totalGamePlayed != null) totalGamePlayed.text = topUnit.TotalMatch.ToString();
         RenderUnit(unitConfig);
         
 
