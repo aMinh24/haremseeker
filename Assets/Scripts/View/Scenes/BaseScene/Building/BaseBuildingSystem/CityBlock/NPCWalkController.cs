@@ -20,8 +20,9 @@ public class NPCWalkController : MonoBehaviour
     private Tween _fadeTween;
     private bool _isFadingIn;
     private bool _isFadingOut;
+    private float _delayTimer;
 
-    private static float TOLERANCE = 0.0001f;
+    private const float TOLERANCE = 0.0001f;
 
     private void Start()
     {
@@ -30,8 +31,9 @@ public class NPCWalkController : MonoBehaviour
             enabled = false;
             return;
         }
-        defaultPos = wayPoints[0].transform.position;
+        defaultPos = wayPoints[0].position;
         transform.position = defaultPos;
+        _delayTimer = delayTime;
         
         anim = transform.GetComponent<SkeletonAnimation>();
         if (anim != null && anim.Skeleton != null)
@@ -65,12 +67,17 @@ public class NPCWalkController : MonoBehaviour
     private void Update()
     {
         if (wayPoints == null || wayPoints.Count == 0) return;
-        StartCoroutine(IE_DelayMove(delayTime));
+        if (_delayTimer > 0f)
+        {
+            _delayTimer -= Time.deltaTime;
+            return;
+        }
+        Move();
     }
 
-    private IEnumerator IE_FirstTransition()
+    private void StartFirstTransition()
     {
-        if (_isFadingIn || anim == null || anim.Skeleton == null) yield break;
+        if (_isFadingIn || anim == null || anim.Skeleton == null) return;
         KillFadeTween();
         _isFadingIn = true;
         _fadeTween = DOTween.To(
@@ -82,13 +89,11 @@ public class NPCWalkController : MonoBehaviour
             .SetTarget(this)
             .OnComplete(() => _isFadingIn = false)
             .OnKill(() => _isFadingIn = false);
-        yield return _fadeTween.WaitForCompletion();
     }
 
-
-    private IEnumerator IE_EndTransition()
+    private void StartEndTransition()
     {
-        if (_isFadingOut || anim == null || anim.Skeleton == null) yield break;
+        if (_isFadingOut || anim == null || anim.Skeleton == null) return;
         KillFadeTween();
         _isFadingOut = true;
         _fadeTween = DOTween.To(
@@ -100,76 +105,53 @@ public class NPCWalkController : MonoBehaviour
             .SetTarget(this)
             .OnComplete(() => _isFadingOut = false)
             .OnKill(() => _isFadingOut = false);
-        yield return _fadeTween.WaitForCompletion();
-    }
-
-    private IEnumerator IE_DelayMove(float delay)
-    {
-        yield return new WaitForSeconds(delay);
-        if (this == null || !isActiveAndEnabled) yield break;
-        Move();
-        yield return null;
     }
 
     private void Move()
     {
         if (wayPoints == null || wayPoints.Count == 0) return;
-        if (wayPointIndex < 1 && anim != null && anim.Skeleton != null && anim.Skeleton.A < 0.99f && !_isFadingIn)
+        var hasSkeleton = anim != null && anim.Skeleton != null;
+        if (wayPointIndex < 1 && hasSkeleton && anim.Skeleton.A < 0.99f && !_isFadingIn)
         {
-            StartCoroutine(IE_FirstTransition());
+            StartFirstTransition();
         }
 
-        if (wayPoints.Count >= 2 && wayPointIndex == wayPoints.Count - 2 && anim != null && anim.Skeleton != null && anim.Skeleton.A > 0.01f && !_isFadingOut)
+        if (wayPoints.Count >= 2 && wayPointIndex == wayPoints.Count - 2 && hasSkeleton && anim.Skeleton.A > 0.01f && !_isFadingOut)
         {
-            StartCoroutine(IE_EndTransition());
+            StartEndTransition();
         }
 
         if (wayPointIndex < wayPoints.Count)
         {
-            if (wayPoints[wayPointIndex] == null)
+            var waypoint = wayPoints[wayPointIndex];
+            if (waypoint == null)
             {
                 wayPointIndex += 1;
                 return;
             }
-            transform.position = Vector2.MoveTowards(
+            var targetPos = waypoint.position;
+            var nextPos = Vector2.MoveTowards(
                 transform.position,
-                wayPoints[wayPointIndex].transform.position,
+                targetPos,
                 moveSpeed * Time.deltaTime);
+            transform.position = new Vector3(nextPos.x, nextPos.y, 0f);
 
-            var waypointPosition = new Vector3(wayPoints[wayPointIndex].transform.position.x,
-                wayPoints[wayPointIndex].transform.position.y, 0f);
-            
-            if (
-                // transform.position == waypointPosition
-                CompareVector3(transform.position,waypointPosition)
-                )
+            if (Mathf.Abs(nextPos.x - targetPos.x) < TOLERANCE &&
+                Mathf.Abs(nextPos.y - targetPos.y) < TOLERANCE)
             {
                 wayPointIndex += 1;
             }
-
         }
         else
         {
             wayPointIndex = 0;
             transform.position = defaultPos;
             KillFadeTween();
-            if (anim != null && anim.Skeleton != null)
+            if (hasSkeleton)
             {
                 anim.Skeleton.A = 0f;
             }
         }
-
-
-    }
-
-    private static bool CompareVector3(Vector3 v1, Vector3 v2)
-    {
-        bool isEqual(double a, double b)
-        {
-            return Math.Abs(a - b) < TOLERANCE;
-        }
-
-        return isEqual(v1.x, v2.x) && isEqual(v1.y, v2.y) && isEqual(v1.z, v2.z);
     }
     
 }

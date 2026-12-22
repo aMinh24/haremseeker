@@ -90,7 +90,7 @@ public class GameSettingsController : MonoBehaviour
         SetFps(gameSettings.fps);
         SetGraphicQuality((int) gameSettings.graphicQuality, gameSettings.fps == -1);
         SetLanguage(gameSettings.langCode, true);
-        DOTween.Init(true, true, LogBehaviour.Verbose).SetCapacity(1250, 50);
+        DOTween.Init(true, true, LogBehaviour.ErrorsOnly).SetCapacity(1250, 50);
         print("GameSettingsController > Start");
     }
 
@@ -110,13 +110,15 @@ public class GameSettingsController : MonoBehaviour
     }*/
 
     public void SetFps(int index) {
-        if (index < 0) {
+        if (gameFps == null || gameFps.Count == 0) return;
+        if (index < 0 || index >= gameFps.Count) {
             gameSettings.fps = gameFps.Count - 1;
-        }else {
+        } else {
             gameSettings.fps = index;
         }
         var fps = gameFps[gameSettings.fps];
         Logger.Info("SetFps", $"{fps}");
+        QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = fps;
     }
     public void SetResolution(int index)
@@ -151,11 +153,13 @@ public class GameSettingsController : MonoBehaviour
         var width = gameResolutions[gameSettings.resolution][0];
         var height = gameResolutions[gameSettings.resolution][1];
         Logger.Info("SetResolution", $"{width} | {height}");
-        if (Screen.width != width)
+#if !UNITY_EDITOR
+        if (Screen.width != width || Screen.height != height)
         {
             Screen.SetResolution(width, height, true);
             SaveToLocal();
         }
+#endif
     }
 
     public void SetGraphicQuality(int index) => SetGraphicQuality(index, false);

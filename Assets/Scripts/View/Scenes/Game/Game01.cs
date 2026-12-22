@@ -176,7 +176,6 @@ namespace Game
             gameId = Common.gameConfig.clientId + "|" + Common.genGameId();
 #if UNITY_EDITOR
             IsTesting = true;
-            if (IsTesting) Application.targetFrameRate = 60;
 #endif
 
         }
@@ -456,8 +455,15 @@ namespace Game
             //     }
             // }
 
-            TryAutoPlaceCards();
-            TryUpdateSpeed();
+            var gameConfig = Common.gameConfig;
+            if (gameConfig != null && gameConfig.AutoTest)
+            {
+                TryAutoPlaceCards();
+            }
+            if (IsSettingSpeed)
+            {
+                TryUpdateSpeed();
+            }
             if (!Input.GetKeyDown(KeyCode.Escape)) return;
             if (Common.gameConfig.getGuideView(1))
             {

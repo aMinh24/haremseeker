@@ -143,7 +143,32 @@ public class MainScreenControllers : MonoBehaviour
         });
     }
     
-    private readonly HashSet<AssetReference> _loadedModalRefs = new HashSet<AssetReference>();
+    private sealed class CachedModalEntry
+    {
+        public AsyncOperationHandle<GameObject> Handle;
+        public GameObject Prefab;
+        public readonly List<(MainScreenControllers Owner, Action<GameObject> Callback)> PendingCallbacks =
+            new List<(MainScreenControllers, Action<GameObject>)>();
+    }
+
+    private static readonly Dictionary<string, CachedModalEntry> _modalCache =
+        new Dictionary<string, CachedModalEntry>();
+    private static bool _quitHookRegistered;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetModalCacheState()
+    {
+        Application.quitting -= PurgeCachedModals;
+        _quitHookRegistered = false;
+        _modalCache.Clear();
+    }
+
+    private static void EnsureQuitHook()
+    {
+        if (_quitHookRegistered) return;
+        _quitHookRegistered = true;
+        Application.quitting += PurgeCachedModals;
+    }
 
     #region ACTION BUTTON IN HUD
     [Button()]
@@ -391,8 +416,8 @@ public class MainScreenControllers : MonoBehaviour
         
         GameStorage.RemoveRefreshEvent(RefreshDataEvent);
         
-        //release data
-        ReleaseModals();
+        // Intentionally keep cached Addressables modal handles across BaseScene switches;
+        // call PurgeCachedModals() explicitly or let Application.quitting release them.
     }
     
 
@@ -951,45 +976,145 @@ public class MainScreenControllers : MonoBehaviour
         LoadModal(ArtworkConstructionModal, (modal) => artworkConstructionModal = modal);
     }
 
-    // Hàm tải từng modal và lưu vào biến
+    // Hàm tải từng modal và cache xuyên suốt các lần chuyển scene
     private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
     {
         if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
-        _loadedModalRefs.Add(modalReference);
-        modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
+        EnsureQuitHook();
+
+        if (modalReference.IsValid() && modalReference.OperationHandle.IsValid())
         {
-            if (handle.Status == AsyncOperationStatus.Succeeded)
+            var existingHandle = modalReference.OperationHandle;
+            if (existingHandle.IsDone && existingHandle.Status == AsyncOperationStatus.Succeeded &&
+                existingHandle.Result is GameObject existingPrefab)
             {
-                onLoaded(handle.Result);
-                Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
+                onLoaded?.Invoke(existingPrefab);
+                return;
+            }
+        }
+
+        var key = modalReference.RuntimeKey.ToString();
+        if (_modalCache.TryGetValue(key, out var entry))
+        {
+            if (entry.Handle.IsValid())
+            {
+                if (entry.Handle.IsDone)
+                {
+                    if (entry.Handle.Status == AsyncOperationStatus.Succeeded && entry.Prefab != null)
+                    {
+                        onLoaded?.Invoke(entry.Prefab);
+                        return;
+                    }
+
+                    Addressables.Release(entry.Handle);
+                    _modalCache.Remove(key);
+                }
+                else
+                {
+                    if (onLoaded != null) entry.PendingCallbacks.Add((this, onLoaded));
+                    return;
+                }
             }
             else
             {
-                Debug.LogWarning($"Failed to load {modalReference.RuntimeKey}.");
+                _modalCache.Remove(key);
             }
-        };
+        }
+
+        var newEntry = new CachedModalEntry();
+        if (onLoaded != null) newEntry.PendingCallbacks.Add((this, onLoaded));
+        _modalCache[key] = newEntry;
+
+        var handle = Addressables.LoadAssetAsync<GameObject>(modalReference.RuntimeKey);
+        newEntry.Handle = handle;
+        handle.Completed += (completedHandle) => OnModalLoadCompleted(key, newEntry, completedHandle);
+    }
+
+    private static void OnModalLoadCompleted(
+        string key,
+        CachedModalEntry entry,
+        AsyncOperationHandle<GameObject> handle)
+    {
+        if (!_modalCache.TryGetValue(key, out var current) || !ReferenceEquals(current, entry))
+        {
+            if (handle.IsValid()) Addressables.Release(handle);
+            return;
+        }
+
+        if (handle.Status == AsyncOperationStatus.Succeeded && handle.Result != null)
+        {
+            entry.Prefab = handle.Result;
+            var callbacks = entry.PendingCallbacks.Count > 0
+                ? new List<(MainScreenControllers Owner, Action<GameObject> Callback)>(entry.PendingCallbacks)
+                : null;
+            entry.PendingCallbacks.Clear();
+
+            if (callbacks != null)
+            {
+                for (var i = 0; i < callbacks.Count; i++)
+                {
+                    var item = callbacks[i];
+                    if (item.Owner != null && item.Callback != null)
+                    {
+                        item.Callback(entry.Prefab);
+                    }
+                }
+            }
+            Debug.Log($"{key} loaded successfully.");
+        }
+        else
+        {
+            entry.PendingCallbacks.Clear();
+            if (handle.IsValid()) Addressables.Release(handle);
+            _modalCache.Remove(key);
+            Debug.LogWarning($"Failed to load {key}.");
+        }
     }
 
     #endregion
 
     #region Release Modals
-    // Hàm giải phóng tất cả modals khi không cần nữa (ví dụ khi scene kết thúc)
+    // Hàm giải phóng tất cả modals đã cache (chỉ gọi khi thoát game hoặc purge chủ động)
+    public static void PurgeCachedModals()
+    {
+        foreach (var entry in _modalCache.Values)
+        {
+            if (entry == null) continue;
+            entry.PendingCallbacks.Clear();
+            entry.Prefab = null;
+            if (entry.Handle.IsValid())
+            {
+                Addressables.Release(entry.Handle);
+            }
+        }
+        _modalCache.Clear();
+    }
+
     private void ReleaseModals()
     {
-        foreach (var modalRef in _loadedModalRefs)
-        {
-            ReleaseModal(modalRef);
-        }
-        _loadedModalRefs.Clear();
+        PurgeCachedModals();
     }
 
     // Hàm giải phóng từng modal
     private void ReleaseModal(AssetReference modalReference)
     {
-        if (modalReference != null && modalReference.RuntimeKeyIsValid())
+        if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
+        var key = modalReference.RuntimeKey.ToString();
+        if (_modalCache.TryGetValue(key, out var entry))
+        {
+            entry.PendingCallbacks.Clear();
+            entry.Prefab = null;
+            if (entry.Handle.IsValid())
+            {
+                Addressables.Release(entry.Handle);
+            }
+            _modalCache.Remove(key);
+            Debug.Log($"{key} released successfully.");
+        }
+        else if (modalReference.IsValid())
         {
             modalReference.ReleaseAsset();
-            Debug.Log($"{modalReference.RuntimeKey} released successfully.");
+            Debug.Log($"{key} released successfully.");
         }
     }
     

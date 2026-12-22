@@ -112,6 +112,11 @@ namespace HaremSeeker.Offline
 
         private readonly object _lock = new object();
         private readonly Dictionary<string, string> _versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private OfflineBackendState _cachedState;
+        private bool _hasCachedState;
+        private bool _cachedStateExists;
+        private long _cachedStateWriteTicks;
+        private long _cachedStateLength;
 
         public string BaseDirectory { get; }
 
@@ -210,6 +215,10 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 WriteAtomic(GetFullPath(fileName), safeJson);
+                if (string.Equals(fileName, BackendStateFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    InvalidateBackendStateCache();
+                }
                 var version = ComputeVersion(safeJson);
                 _versions[$"{collection}/{key}"] = version;
 
@@ -236,6 +245,10 @@ namespace HaremSeeker.Offline
                 {
                     File.Delete(fullPath);
                 }
+                if (string.Equals(fileName, BackendStateFile, StringComparison.OrdinalIgnoreCase))
+                {
+                    InvalidateBackendStateCache();
+                }
                 _versions.Remove($"{collection}/{key}");
             }
         }
@@ -253,7 +266,19 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 var fullPath = GetFullPath(BackendStateFile);
-                if (File.Exists(fullPath))
+                GetFileMeta(fullPath, out var exists, out var writeTicks, out var length);
+
+                if (_hasCachedState &&
+                    _cachedState != null &&
+                    exists &&
+                    _cachedStateExists &&
+                    _cachedStateWriteTicks == writeTicks &&
+                    _cachedStateLength == length)
+                {
+                    return CloneBackendState(_cachedState);
+                }
+
+                if (exists)
                 {
                     var raw = ReadValidJsonOrRecover(fullPath, BackendStateFile);
                     if (!string.IsNullOrEmpty(raw))
@@ -264,7 +289,9 @@ namespace HaremSeeker.Offline
                             if (parsed != null)
                             {
                                 NormalizeState(parsed);
-                                return parsed;
+                                _versions["offline/state"] = ComputeVersion(raw);
+                                UpdateCachedBackendState(parsed, fullPath);
+                                return CloneBackendState(parsed);
                             }
                         }
                         catch (Exception e)
@@ -276,21 +303,27 @@ namespace HaremSeeker.Offline
                 }
 
                 var fresh = CreateDefaultBackendState();
-                WriteAtomic(fullPath, JsonConvert.SerializeObject(fresh, Formatting.Indented));
-                return fresh;
+                NormalizeState(fresh);
+                var freshJson = JsonConvert.SerializeObject(fresh, Formatting.Indented);
+                WriteAtomic(fullPath, freshJson);
+                _versions["offline/state"] = ComputeVersion(freshJson);
+                UpdateCachedBackendState(fresh, fullPath);
+                return CloneBackendState(fresh);
             }
         }
 
         public void SaveState(OfflineBackendState state)
         {
             if (state == null) throw new ArgumentNullException(nameof(state));
-            NormalizeState(state);
 
             lock (_lock)
             {
+                NormalizeState(state);
+                var fullPath = GetFullPath(BackendStateFile);
                 var json = JsonConvert.SerializeObject(state, Formatting.Indented);
-                WriteAtomic(GetFullPath(BackendStateFile), json);
+                WriteAtomic(fullPath, json);
                 _versions["offline/state"] = ComputeVersion(json);
+                UpdateCachedBackendState(CloneBackendState(state), fullPath);
 
                 // Mirror key slices to dedicated TECH-04 state files for readability/debugging
                 if (state.RoguelikeMaps.Count > 0 || state.RoguelikeRuns.Count > 0 || state.ClaimedRoguelikeNodes.Count > 0 || !string.IsNullOrEmpty(state.CurrentRoguelikeId))
@@ -347,6 +380,272 @@ namespace HaremSeeker.Offline
         public static int ClampNonNegative(int value)
         {
             return value < 0 ? 0 : value;
+        }
+
+        private static void GetFileMeta(string fullPath, out bool exists, out long writeTicks, out long length)
+        {
+            var info = new FileInfo(fullPath);
+            exists = info.Exists;
+            if (exists)
+            {
+                writeTicks = info.LastWriteTimeUtc.Ticks;
+                length = info.Length;
+            }
+            else
+            {
+                writeTicks = 0;
+                length = 0;
+            }
+        }
+
+        private void UpdateCachedBackendState(OfflineBackendState stateToCache, string fullPath)
+        {
+            GetFileMeta(fullPath, out var exists, out var writeTicks, out var length);
+            _cachedState = stateToCache;
+            _cachedStateExists = exists;
+            _cachedStateWriteTicks = writeTicks;
+            _cachedStateLength = length;
+            _hasCachedState = exists && stateToCache != null;
+        }
+
+        private void InvalidateBackendStateCache()
+        {
+            _cachedState = null;
+            _hasCachedState = false;
+            _cachedStateExists = false;
+            _cachedStateWriteTicks = 0;
+            _cachedStateLength = 0;
+        }
+
+        private static OfflineBackendState CloneBackendState(OfflineBackendState src)
+        {
+            if (src == null) return null;
+
+            List<RpcResource> clonedResources = null;
+            if (src.Resources != null)
+            {
+                clonedResources = new List<RpcResource>(src.Resources.Count);
+                for (int i = 0; i < src.Resources.Count; i++)
+                {
+                    clonedResources.Add(OfflineRpcRouter.CloneResource(src.Resources[i]));
+                }
+            }
+
+            List<RpcGearLevel> clonedGearLevels = null;
+            if (src.GearLevels != null)
+            {
+                clonedGearLevels = new List<RpcGearLevel>(src.GearLevels.Count);
+                for (int i = 0; i < src.GearLevels.Count; i++)
+                {
+                    var g = src.GearLevels[i];
+                    clonedGearLevels.Add(g == null ? null : new RpcGearLevel
+                    {
+                        Id = g.Id,
+                        GearId = g.GearId,
+                        Level = g.Level,
+                        UpgradeTime = g.UpgradeTime
+                    });
+                }
+            }
+
+            Dictionary<string, List<string>> clonedUnitCards = null;
+            if (src.UnitCards != null)
+            {
+                clonedUnitCards = new Dictionary<string, List<string>>(src.UnitCards.Count, src.UnitCards.Comparer);
+                foreach (var kv in src.UnitCards)
+                {
+                    clonedUnitCards[kv.Key] = kv.Value != null ? new List<string>(kv.Value) : null;
+                }
+            }
+
+            List<RsMatch> clonedMatches = null;
+            if (src.MatchHistory != null)
+            {
+                clonedMatches = new List<RsMatch>(src.MatchHistory.Count);
+                for (int i = 0; i < src.MatchHistory.Count; i++)
+                {
+                    var m = src.MatchHistory[i];
+                    clonedMatches.Add(m == null ? null : new RsMatch
+                    {
+                        UserId = m.UserId,
+                        MatchId = m.MatchId,
+                        OpponentId = m.OpponentId,
+                        StatusCode = m.StatusCode,
+                        StatusMsg = m.StatusMsg,
+                        GameMode = m.GameMode,
+                        Metadata = m.Metadata,
+                        CreateTime = m.CreateTime
+                    });
+                }
+            }
+
+            Dictionary<string, RpcRoguelike> clonedMaps = null;
+            if (src.RoguelikeMaps != null)
+            {
+                clonedMaps = new Dictionary<string, RpcRoguelike>(src.RoguelikeMaps.Count, src.RoguelikeMaps.Comparer);
+                foreach (var kv in src.RoguelikeMaps)
+                {
+                    var map = kv.Value;
+                    clonedMaps[kv.Key] = map == null ? null : new RpcRoguelike
+                    {
+                        Id = map.Id,
+                        MapData = map.MapData,
+                        MetaData = map.MetaData
+                    };
+                }
+            }
+
+            Dictionary<string, OfflineRoguelikeRunState> clonedRuns = null;
+            if (src.RoguelikeRuns != null)
+            {
+                clonedRuns = new Dictionary<string, OfflineRoguelikeRunState>(src.RoguelikeRuns.Count, src.RoguelikeRuns.Comparer);
+                foreach (var kv in src.RoguelikeRuns)
+                {
+                    var run = kv.Value;
+                    clonedRuns[kv.Key] = run == null ? null : new OfflineRoguelikeRunState
+                    {
+                        RunId = run.RunId,
+                        Status = run.Status,
+                        CurrentMapPos = run.CurrentMapPos,
+                        CurrentNodeId = run.CurrentNodeId,
+                        UnitHps = run.UnitHps != null ? new Dictionary<string, float>(run.UnitHps, run.UnitHps.Comparer) : null,
+                        Relics = run.Relics != null ? new List<string>(run.Relics) : null,
+                        Runes = run.Runes != null ? new List<string>(run.Runes) : null,
+                        Potions = run.Potions != null ? new List<string>(run.Potions) : null,
+                        PassedNodeIds = run.PassedNodeIds != null ? new List<string>(run.PassedNodeIds) : null,
+                        ClaimedNodeIds = run.ClaimedNodeIds != null ? new List<string>(run.ClaimedNodeIds) : null,
+                        Obol = run.Obol,
+                        LightFuel = run.LightFuel,
+                        TurnPassed = run.TurnPassed,
+                        BossDefeated = run.BossDefeated,
+                        Ended = run.Ended,
+                        Victory = run.Victory,
+                        EndRewardClaimed = run.EndRewardClaimed,
+                        StartedAt = run.StartedAt,
+                        EndedAt = run.EndedAt,
+                        UpdatedAt = run.UpdatedAt,
+                        MapData = run.MapData,
+                        MetaData = run.MetaData
+                    };
+                }
+            }
+
+            List<RpcTowerClimb> clonedTowerEntries = null;
+            if (src.TowerEntries != null)
+            {
+                clonedTowerEntries = new List<RpcTowerClimb>(src.TowerEntries.Count);
+                for (int i = 0; i < src.TowerEntries.Count; i++)
+                {
+                    var entry = src.TowerEntries[i];
+                    clonedTowerEntries.Add(entry == null ? null : new RpcTowerClimb
+                    {
+                        UserId = entry.UserId,
+                        Rank = entry.Rank,
+                        Metadata = entry.Metadata
+                    });
+                }
+            }
+
+            List<RpcDailyReward> clonedDailyRewards = null;
+            if (src.DailyRewardClaims != null)
+            {
+                clonedDailyRewards = new List<RpcDailyReward>(src.DailyRewardClaims.Count);
+                for (int i = 0; i < src.DailyRewardClaims.Count; i++)
+                {
+                    var reward = src.DailyRewardClaims[i];
+                    clonedDailyRewards.Add(reward == null ? null : new RpcDailyReward
+                    {
+                        Day = reward.Day,
+                        CreateTime = reward.CreateTime
+                    });
+                }
+            }
+
+            List<BattlePass> clonedBattlePasses = null;
+            if (src.BattlePasses != null)
+            {
+                clonedBattlePasses = new List<BattlePass>(src.BattlePasses.Count);
+                for (int i = 0; i < src.BattlePasses.Count; i++)
+                {
+                    var bp = src.BattlePasses[i];
+                    clonedBattlePasses.Add(bp == null ? null : new BattlePass
+                    {
+                        Id = bp.Id,
+                        Name = bp.Name,
+                        Description = bp.Description,
+                        Level = bp.Level,
+                        IsPremiumPlus = bp.IsPremiumPlus,
+                        PremiumTime = bp.PremiumTime,
+                        Properties = bp.Properties
+                    });
+                }
+            }
+
+            return new OfflineBackendState
+            {
+                Profile = src.Profile == null ? null : new OfflineProfileState
+                {
+                    UserId = src.Profile.UserId,
+                    Username = src.Profile.Username,
+                    DisplayName = src.Profile.DisplayName,
+                    Email = src.Profile.Email,
+                    AvatarUrl = src.Profile.AvatarUrl,
+                    AvatarFrame = src.Profile.AvatarFrame,
+                    AvatarFrameUrl = src.Profile.AvatarFrameUrl,
+                    LangTag = src.Profile.LangTag
+                },
+                Hero = src.Hero == null ? null : new RpcHero
+                {
+                    Level = src.Hero.Level,
+                    Xp = src.Hero.Xp,
+                    NextXp = src.Hero.NextXp
+                },
+                Castle = OfflineRpcRouter.CloneCastle(src.Castle),
+                Resources = clonedResources,
+                GearLevels = clonedGearLevels,
+                UnitCards = clonedUnitCards,
+                MatchHistory = clonedMatches,
+                ClaimedMatchRewards = src.ClaimedMatchRewards != null ? new HashSet<string>(src.ClaimedMatchRewards, src.ClaimedMatchRewards.Comparer) : null,
+                ClaimedCampaignRewards = src.ClaimedCampaignRewards != null ? new HashSet<string>(src.ClaimedCampaignRewards, src.ClaimedCampaignRewards.Comparer) : null,
+                ClaimedRoguelikeNodes = src.ClaimedRoguelikeNodes != null ? new HashSet<string>(src.ClaimedRoguelikeNodes, src.ClaimedRoguelikeNodes.Comparer) : null,
+                WaveDefenseTickets = src.WaveDefenseTickets,
+                LightFuelTickets = src.LightFuelTickets,
+                MaxWaveDefense = src.MaxWaveDefense,
+                MaxFuelRoguelike = src.MaxFuelRoguelike,
+                TotalDaysUp = src.TotalDaysUp,
+                NextSequenceId = src.NextSequenceId,
+                LastTicketResetDate = src.LastTicketResetDate,
+                CurrentRoguelikeId = src.CurrentRoguelikeId,
+                RoguelikeMaps = clonedMaps,
+                RoguelikeRuns = clonedRuns,
+                TowerEntries = clonedTowerEntries,
+                TowerOwnerMetadata = src.TowerOwnerMetadata,
+                ActiveWaveGoodId = src.ActiveWaveGoodId,
+                ActiveWaveBadId = src.ActiveWaveBadId,
+                ActiveWaveDate = src.ActiveWaveDate,
+                DailyRewardClaims = clonedDailyRewards,
+                LastDailyClaimDate = src.LastDailyClaimDate,
+                DailyLoginStreak = src.DailyLoginStreak,
+                AchievementProgress = src.AchievementProgress != null ? new Dictionary<string, int>(src.AchievementProgress, src.AchievementProgress.Comparer) : null,
+                ClaimedAchievements = src.ClaimedAchievements != null ? new Dictionary<string, string>(src.ClaimedAchievements, src.ClaimedAchievements.Comparer) : null,
+                ActiveChallenges = src.ActiveChallenges != null ? new HashSet<string>(src.ActiveChallenges, src.ActiveChallenges.Comparer) : null,
+                ClaimedHeroLevels = src.ClaimedHeroLevels != null ? new Dictionary<string, string>(src.ClaimedHeroLevels, src.ClaimedHeroLevels.Comparer) : null,
+                BattlePasses = clonedBattlePasses,
+                LastDailyQuestResetDate = src.LastDailyQuestResetDate,
+                LastWeeklyQuestResetKey = src.LastWeeklyQuestResetKey,
+                DailyResourcesCollected = src.DailyResourcesCollected,
+                DailyEggsClaimed = src.DailyEggsClaimed,
+                TotalEggsClaimed = src.TotalEggsClaimed,
+                DailyGoldSpent = src.DailyGoldSpent,
+                TotalGoldSpent = src.TotalGoldSpent,
+                DailyGearUpgraded = src.DailyGearUpgraded,
+                TotalGearUpgraded = src.TotalGearUpgraded,
+                TotalRunesAcquired = src.TotalRunesAcquired,
+                DailyCoalEarned = src.DailyCoalEarned,
+                DailyWaterEarned = src.DailyWaterEarned,
+                DailyStoneEarned = src.DailyStoneEarned,
+                DailyWoodEarned = src.DailyWoodEarned
+            };
         }
 
         private void EnsureFile(string fileName, Func<string> defaultFactory)

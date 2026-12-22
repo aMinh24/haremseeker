@@ -138,8 +138,10 @@ public class GameConfig
     
     public readonly List<int> AvailableFps = new List<int>() {
              30,
-             40,
-             60
+             60,
+             120,
+             144,
+             -1
     };
     public readonly List<AvatarInfoData> AvailableGameAvatars = new List<AvatarInfoData>();
     public readonly List<AvatarFrameInfoData> AvailableGameAvatarFrames = new List<AvatarFrameInfoData>();

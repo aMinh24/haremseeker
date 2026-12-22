@@ -78,7 +78,12 @@ namespace HaremSeeker.Offline
                 }
             }
 
-            return CloneJson(query.ToList());
+            var result = new List<RpcResource>();
+            foreach (var r in query)
+            {
+                result.Add(CloneResource(r));
+            }
+            return result;
         }
 
         private static int GetResourceCount(OfflineBackendState state, string resourceId)
@@ -144,6 +149,71 @@ namespace HaremSeeker.Offline
                 catch { /* Fallback below */ }
             }
             return unitResourceId;
+        }
+
+        internal static RpcResource CloneResource(RpcResource src)
+        {
+            if (src == null) return null;
+
+            Dictionary<string, RpcResourceOnTask> clonedResources = null;
+            if (src.Resources != null)
+            {
+                clonedResources = new Dictionary<string, RpcResourceOnTask>(src.Resources.Count, src.Resources.Comparer);
+                foreach (var kv in src.Resources)
+                {
+                    var task = kv.Value;
+                    clonedResources[kv.Key] = task == null ? null : new RpcResourceOnTask
+                    {
+                        Stat = task.Stat,
+                        SubStat = task.SubStat,
+                        StartTime = task.StartTime,
+                        EndTime = task.EndTime,
+                        Position = task.Position,
+                        Quantity = task.Quantity,
+                        QuantityUsed = task.QuantityUsed
+                    };
+                }
+            }
+
+            return new RpcResource
+            {
+                Id = src.Id,
+                Name = src.Name,
+                Description = src.Description,
+                Properties = src.Properties,
+                ResourceId = src.ResourceId,
+                Rarity = src.Rarity,
+                Slot = src.Slot,
+                Category = src.Category,
+                ItemSets = src.ItemSets != null ? new List<string>(src.ItemSets) : null,
+                Units = src.Units != null ? new List<string>(src.Units) : null,
+                Resources = clonedResources,
+                PendingResources = src.PendingResources != null
+                    ? new Dictionary<string, int>(src.PendingResources, src.PendingResources.Comparer)
+                    : null,
+                Count = src.Count,
+                SubCount = src.SubCount,
+                Dp = src.Dp,
+                Star = src.Star,
+                Cp = src.Cp,
+                StartTime = src.StartTime,
+                UpdateTime = src.UpdateTime,
+                PendingFailResources = src.PendingFailResources != null
+                    ? new Dictionary<string, int>(src.PendingFailResources, src.PendingFailResources.Comparer)
+                    : null
+            };
+        }
+
+        internal static RpcCastle CloneCastle(RpcCastle src)
+        {
+            if (src == null) return null;
+            return new RpcCastle
+            {
+                Level = src.Level,
+                HeroLevel = src.HeroLevel,
+                Locations = src.Locations != null ? new List<string>(src.Locations) : null,
+                Slots = src.Slots != null ? new List<string>(src.Slots) : null
+            };
         }
 
         private static T CloneJson<T>(T value)

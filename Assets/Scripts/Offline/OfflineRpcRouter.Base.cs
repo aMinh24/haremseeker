@@ -18,7 +18,7 @@ namespace HaremSeeker.Offline
             {
                 var state = _storage.LoadOrCreateState();
                 state.Castle.HeroLevel = state.Hero.Level;
-                return Task.FromResult(CloneJson(state.Castle));
+                return Task.FromResult(CloneCastle(state.Castle));
             }
         }
 
@@ -149,7 +149,12 @@ namespace HaremSeeker.Offline
                     query = state.Resources.Where(r => r != null && filterIds.Contains(r.Id));
                 }
 
-                return Task.FromResult<IEnumerable<RpcResource>>(CloneJson(query.ToList()));
+                var result = new List<RpcResource>();
+                foreach (var r in query)
+                {
+                    result.Add(CloneResource(r));
+                }
+                return Task.FromResult<IEnumerable<RpcResource>>(result);
             }
         }
 
@@ -314,7 +319,7 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 var state = _storage.LoadOrCreateState();
-                MaterializeCompletedProductionTasks(state, _randomDouble);
+                var materialized = MaterializeCompletedProductionTasks(state, _randomDouble);
                 var building = state.Resources.FirstOrDefault(r => r.Id == userResourceId);
                 if (building == null) return Task.FromResult(false);
 
@@ -389,8 +394,14 @@ namespace HaremSeeker.Offline
                     collectedAny = true;
                 }
 
-                building.UpdateTime = DateTime.UtcNow.ToString("O");
-                _storage.SaveState(state);
+                if (collectedAny || materialized)
+                {
+                    if (collectedAny)
+                    {
+                        building.UpdateTime = DateTime.UtcNow.ToString("O");
+                    }
+                    _storage.SaveState(state);
+                }
             }
             if (collectedAny) NotifyDomain("base", "CollectResources");
             return Task.FromResult(collectedAny);

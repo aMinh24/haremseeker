@@ -5,46 +5,52 @@ public class CameraResolution : MonoBehaviour
 {
 	public Camera backgroundCam;
 	
-	private int _screenSizeX = 1920;
-	private int _screenSizeY = 1080;
+	private Camera _selectedCamera;
+	private int _lastScreenWidth = -1;
+	private int _lastScreenHeight = -1;
 
 	private void RescaleCamera()
 	{
+		if (Screen.width <= 0 || Screen.height <= 0) return;
+		if (Screen.width == _lastScreenWidth && Screen.height == _lastScreenHeight) return;
 
-		if (Screen.width == _screenSizeX && Screen.height == _screenSizeY) return;
+		if (_selectedCamera == null)
+		{
+			_selectedCamera = GetComponent<Camera>();
+			if (_selectedCamera == null) return;
+		}
 
 		const float targetAspect = 16.0f / 9.0f;
 		var windowAspect = (float)Screen.width / (float)Screen.height;
 		var scaleHeight = windowAspect / targetAspect;
-		var selectedCamera = GetComponent<Camera>();
 
 		if (scaleHeight < 1.0f)
 		{
-			var rect = selectedCamera.rect;
+			var rect = _selectedCamera.rect;
 
 			rect.width = 1.0f;
 			rect.height = scaleHeight;
 			rect.x = 0;
 			rect.y = (1.0f - scaleHeight) / 2.0f;
 
-			selectedCamera.rect = rect;
+			_selectedCamera.rect = rect;
 		}
 		else // add pillarbox
 		{
 			var scaleWidth = 1.0f / scaleHeight;
 
-			var rect = selectedCamera.rect;
+			var rect = _selectedCamera.rect;
 
 			rect.width = scaleWidth;
 			rect.height = 1.0f;
 			rect.x = (1.0f - scaleWidth) / 2.0f;
 			rect.y = 0;
 
-			selectedCamera.rect = rect;
+			_selectedCamera.rect = rect;
 		}
 
-		_screenSizeX = Screen.width;
-		_screenSizeY = Screen.height;
+		_lastScreenWidth = Screen.width;
+		_lastScreenHeight = Screen.height;
 	}
 
 
@@ -60,16 +66,14 @@ public class CameraResolution : MonoBehaviour
 			main.rect = nr;
 			GL.Clear(true, true, Color.black);
 
-			Camera.main.rect = wp;
+			main.rect = wp;
 		}
-
-		print("OnPreCull");
-
 	}
 
 	// Use this for initialization
 	private void Start()
 	{
+		_selectedCamera = GetComponent<Camera>();
 		RescaleCamera();
 		
 		if (backgroundCam == null) return;
@@ -82,6 +86,9 @@ public class CameraResolution : MonoBehaviour
 	// Update is called once per frame
 	private void Update()
 	{
-		RescaleCamera();
+		if (Screen.width != _lastScreenWidth || Screen.height != _lastScreenHeight)
+		{
+			RescaleCamera();
+		}
 	}
 }
