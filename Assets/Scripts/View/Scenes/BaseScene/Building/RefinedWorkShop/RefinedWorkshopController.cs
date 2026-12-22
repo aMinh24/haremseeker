@@ -109,7 +109,19 @@ public class RefinedWorkshopController : MonoBehaviour
     
     public void GetDataBuilding()
     {
-        var buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
+        var raw = BuildingData?.Properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return;
+        BuildingProperty buildingProps = null;
+        try
+        {
+            buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"RefinedWorkshopController: failed to parse BuildingProperty: {e.Message}");
+            return;
+        }
+        if (buildingProps?.productRecipe == null) return;
 
         var recipeList = new List<BuildingProduct>();
 

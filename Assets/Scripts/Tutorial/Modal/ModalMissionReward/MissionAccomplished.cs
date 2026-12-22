@@ -19,23 +19,33 @@ public class MissionAccomplished : MonoBehaviour
       try
       {
          _currentMission = GetMissonById(id);
+         if (_currentMission == null) return;
   
-         _textTitleMission.text = _currentMission.Name;
+         if (_textTitleMission != null) _textTitleMission.text = _currentMission.Name;
          //render task
-         foreach (var ItemTask in _currentMission.Tasks)
+         if (_currentMission.Tasks != null && _prefabTask != null && parentTask != null)
          {
-            GameObject objTask = Instantiate(_prefabTask,parentTask);
-            objTask.SetActive(true);
-            objTask.GetComponentInChildren<TMP_Text>().text = ItemTask.Name;
+            foreach (var ItemTask in _currentMission.Tasks)
+            {
+               if (ItemTask == null) continue;
+               GameObject objTask = Instantiate(_prefabTask, parentTask);
+               objTask.SetActive(true);
+               var label = objTask.GetComponentInChildren<TMP_Text>();
+               if (label != null) label.text = ItemTask.Name;
+            }
          }
          //render reward
-         foreach (var ItemReward in _currentMission.Rewards)
+         if (_currentMission.Rewards != null && _prefabReward != null && parentReward != null)
          {
-            GameObject objTask = Instantiate(_prefabReward,parentReward);
-            objTask.SetActive(true);
-            objTask.GetComponentInChildren<TMP_Text>().text = ItemReward;
+            foreach (var ItemReward in _currentMission.Rewards)
+            {
+               GameObject objTask = Instantiate(_prefabReward, parentReward);
+               objTask.SetActive(true);
+               var label = objTask.GetComponentInChildren<TMP_Text>();
+               if (label != null) label.text = ItemReward;
+            }
          }
-         _refreshContentAccomplished.RefreshContentFitters();
+         if (_refreshContentAccomplished != null) _refreshContentAccomplished.RefreshContentFitters();
       }
       catch (Exception e)
       {
@@ -55,8 +65,8 @@ public class MissionAccomplished : MonoBehaviour
       BaseTutorialMissionContentData allMission = GetAllMission();
       try
       {
-         var mission = allMission.Mission.FirstOrDefault(m => m.Id == id);
-         return mission.CurrentLang;
+         var mission = allMission?.Mission?.FirstOrDefault(m => m != null && m.Id == id);
+         return mission?.CurrentLang;
       }
       catch (Exception e)
       {

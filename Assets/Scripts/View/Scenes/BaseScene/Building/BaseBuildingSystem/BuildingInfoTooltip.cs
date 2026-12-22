@@ -75,8 +75,20 @@ public class BuildingInfoTooltip : MonoBehaviour
                 bettingLayout.SetActive(false);
                 
                 var level = await buildingSlotController.GetLevel();
-                var property =
-                    JsonConvert.DeserializeObject<BuildingProperty>(buildingSlotController.buildingData.Properties);
+                var raw = buildingSlotController?.buildingData?.Properties?.Trim();
+                BuildingProperty property = null;
+                if (!string.IsNullOrEmpty(raw) && raw.StartsWith("{"))
+                {
+                    try
+                    {
+                        property = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.LogWarning($"BuildingInfoTooltip: failed to parse BuildingProperty: {e.Message}");
+                    }
+                }
+                if (property == null) break;
                 var elementIndex = property.element;
                 
                 Rarity.text = buildingSlotController.buildingData.Rarity.ToString();

@@ -67,73 +67,110 @@ public class ModalMissionReward : MonoBehaviour
    /// </summary>
    /// <param name="TypeModal"></param>
    /// <param name="data"></param>
-   public async void SetData(TypeMissionReward TypeModal,string  idMission)
+   public void SetData(TypeMissionReward TypeModal, string idMission)
    {
-
       NV = idMission;
-      
+      _currentIndexReward = 0;
+      _maxRewardCount = 0;
+      _Rewards = new List<Reward>();
+
       try
       {
-          var rewardAchivement = Common.gameConfig.GameStorage.QuestDictionary[QuestCategories.tutorial.ToString()].Achievements.ToList().Find(Achievement=>Achievement.Id==idMission);
-          SetDataToFeatureRewards();
-         
+         RpcAchievement rewardAchivement = null;
+         var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
+         if (questDict != null &&
+             questDict.TryGetValue(QuestCategories.tutorial.ToString(), out var tutorialCat) &&
+             tutorialCat?.Achievements != null)
+         {
+            rewardAchivement = tutorialCat.Achievements.FirstOrDefault(a => a != null && a.Id == idMission);
+         }
+
+         SetDataToFeatureRewards();
+
          switch (TypeModal)
          {
             case TypeMissionReward.Accomplished:
                //sound fx complete mission
-               SoundManager.Instance.PlaySfx(SfxClips.CompleteMission);
-               
+               SoundManager.Instance?.PlaySfx(SfxClips.CompleteMission);
+
                ActiveObject(false);
-               _objAccomplished.gameObject.SetActive(true);
-               _objAccomplished.SetData(NV);
-               _titleModal.text =LanguageKeys.TutorialMissonAccomplished.Text();
-            
-               if (SceneManager.GetActiveScene().name == "BaseScene")
+               if (_objAccomplished != null)
                {
-                  btnSubmit.onClick.AddListener(() =>
-                  {
-                     AnimateFade(false,(() =>
-                     {
-                        SoundManager.Instance.FadeInBgVolume(0.4f); //open again soundBr when close modal
-                        OnComplete?.Invoke();
-                        ModalController.Instance.CloseModal(this.gameObject);
-                     })); //fade out modal
-                  }); 
+                  _objAccomplished.gameObject.SetActive(true);
+                  _objAccomplished.SetData(NV);
                }
-               else
+               if (_titleModal != null)
                {
-                  btnSubmit.onClick.AddListener(() =>
+                  _titleModal.text = LanguageKeys.TutorialMissonAccomplished.Text();
+               }
+
+               if (btnSubmit != null)
+               {
+                  btnSubmit.onClick.RemoveAllListeners();
+                  if (SceneManager.GetActiveScene().name == "BaseScene")
                   {
-                     Common.LoadScene(GameScenes.BaseScene, new RSLoadSceneData()
+                     btnSubmit.onClick.AddListener(() =>
                      {
-                        initSceneData = new ()
+                        AnimateFade(false, () =>
                         {
-                           action = SceneActions.ClaimTutorialRewards
-                        }
+                           SoundManager.Instance?.FadeInBgVolume(0.4f); //open again soundBr when close modal
+                           OnComplete?.Invoke();
+                           ModalController.Instance?.CloseModal(this.gameObject);
+                        }); //fade out modal
                      });
-                  }); 
-                  
-                  btnSubmit.gameObject.GetComponentInChildren<TMP_Text>().text = LanguageKeys.CommonBackBtn.Text();
+                  }
+                  else
+                  {
+                     btnSubmit.onClick.AddListener(() =>
+                     {
+                        Common.LoadScene(GameScenes.BaseScene, new RSLoadSceneData()
+                        {
+                           initSceneData = new ()
+                           {
+                              action = SceneActions.ClaimTutorialRewards
+                           }
+                        });
+                     });
+
+                     var btnLabel = btnSubmit.gameObject.GetComponentInChildren<TMP_Text>();
+                     if (btnLabel != null) btnLabel.text = LanguageKeys.CommonBackBtn.Text();
+                  }
                }
-             
                break;
             case TypeMissionReward.Resources:
-               if (NV == "NV7")
+               _Rewards = TryDeserializeRewards(rewardAchivement?.Rewards);
+               if (_Rewards.Count == 0)
                {
-                //  AnimateFade();
+                  Logger.Warning("ModalMissionReward", $"Missing tutorial achievement or rewards for '{idMission}'. Showing safe fallback.");
                   ActiveObject(false);
-                  _titleModal.text =LanguageKeys.TutorialMissonReward.Text();
+                  if (_titleModal != null)
+                  {
+                     _titleModal.text = LanguageKeys.TutorialMissonReward.Text();
+                  }
+                  if (_objAccomplished != null)
+                  {
+                     _objAccomplished.gameObject.SetActive(true);
+                     _objAccomplished.SetData(NV);
+                  }
+                  SetCloseButtonFallback(true);
+                  return;
+               }
+
+               if (NV == "NV7" && _objResources_Chest != null)
+               {
+                  ActiveObject(false);
+                  if (_titleModal != null)
+                  {
+                     _titleModal.text = LanguageKeys.TutorialMissonReward.Text();
+                  }
                   _objResources_Chest.gameObject.SetActive(true);
-                  _Rewards = JsonConvert.DeserializeObject<List<Reward>>(rewardAchivement.Rewards);
                   _objResources_Chest.rewards = _Rewards;
-                  // _objResources_Chest.RenderReward(_Rewards);
-                  
-                 
+
                   //event
                   _objResources_Chest.OnComplete += () =>
                   {
                      OnComplete?.Invoke();
-                     ModalController.Instance.CloseModal(this.gameObject);
+                     ModalController.Instance?.CloseModal(this.gameObject);
                   };
                   _objResources_Chest.OnFadeIn += () =>
                   {
@@ -148,194 +185,262 @@ public class ModalMissionReward : MonoBehaviour
                      StartCoroutine(SequendAnimateFadeInOut());
                   };
                   _objResources_Chest.openChest();
-                 // await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, NV);
                }
-               
                else
                {
-                // await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, NV);
-                 SoundManager.Instance.PlaySfx(SfxClips.ClaimRewardTutorial);
+                  SoundManager.Instance?.PlaySfx(SfxClips.ClaimRewardTutorial);
                   ActiveObject(false);
-                  _titleModal.text = LanguageKeys.TutorialMissonReward.Text();
-                  if (!rewardAchivement.Rewards.Any()) return;
-                  _Rewards = JsonConvert.DeserializeObject<List<Reward>>(rewardAchivement.Rewards);
-                  _maxRewardCount = _Rewards.Count();
-
-                  RenderDataByReward(_Rewards[_currentIndexReward],NV);
-                  
-           
+                  if (_titleModal != null)
+                  {
+                     _titleModal.text = LanguageKeys.TutorialMissonReward.Text();
+                  }
+                  _maxRewardCount = _Rewards.Count;
+                  RenderDataByReward(_Rewards[_currentIndexReward], NV);
                }
                break;
             default:
                Debug.LogError("SOME THING WRONG IN SET DATA");
+               SetCloseButtonFallback(true);
                break;
          }
       }
       catch (Exception e)
       {
-         //in casebug => set event close modal in button reward
-         btnSubmit.onClick.RemoveAllListeners();
-         btnSubmit.onClick.AddListener(() =>
-         {
-            ModalController.Instance.CloseModal(this.gameObject);
-         });
+         SetCloseButtonFallback(true);
          UnityEngine.Debug.LogException(e);
       }
    }
 
-   private async void OnDestroy()
+   private List<Reward> TryDeserializeRewards(string rawRewards)
    {
-      onAfterCloseModal?.Invoke(_Rewards);
-      btnSubmit.onClick.RemoveAllListeners();
+      if (string.IsNullOrWhiteSpace(rawRewards)) return new List<Reward>();
+      var trimmed = rawRewards.Trim();
+      if (!trimmed.StartsWith("[")) return new List<Reward>();
 
-      OnAfterDisplayReward?.Invoke(NV,_Rewards);
+      try
+      {
+         return JsonConvert.DeserializeObject<List<Reward>>(trimmed) ?? new List<Reward>();
+      }
+      catch (Exception e)
+      {
+         Logger.Warning("ModalMissionReward", $"Failed to parse tutorial rewards JSON for '{NV}': {e.Message}");
+         return new List<Reward>();
+      }
    }
-   
-   private void RenderDataByReward(Reward reward,string idNV="" )
+
+   private void SetCloseButtonFallback(bool invokeOnComplete = true)
+   {
+      if (btnSubmit == null)
+      {
+         if (invokeOnComplete) OnComplete?.Invoke();
+         return;
+      }
+
+      btnSubmit.onClick.RemoveAllListeners();
+      btnSubmit.onClick.AddListener(() =>
+      {
+         AnimateFade(false, () =>
+         {
+            SoundManager.Instance?.FadeInBgVolume(0.4f);
+            if (invokeOnComplete) OnComplete?.Invoke();
+            ModalController.Instance?.CloseModal(this.gameObject);
+         });
+      });
+   }
+
+   private void OnDestroy()
+   {
+      onAfterCloseModal?.Invoke(_Rewards ?? new List<Reward>());
+      if (btnSubmit != null) btnSubmit.onClick.RemoveAllListeners();
+
+      try
+      {
+         OnAfterDisplayReward?.Invoke(NV, _Rewards ?? new List<Reward>());
+      }
+      catch (Exception e)
+      {
+         UnityEngine.Debug.LogException(e);
+      }
+   }
+
+   private void RenderDataByReward(Reward reward, string idNV = "")
    {
       try
       {
-         SoundManager.Instance.PlaySfx(SfxClips.ClaimRewardTutorial);
+         if (reward == null || string.IsNullOrEmpty(reward.Id))
+         {
+            Logger.Warning("ModalMissionReward", $"Encountered empty reward entry for '{NV}'.");
+            SetCloseButtonFallback(true);
+            return;
+         }
 
-         if (idNV=="NV10")
+         SoundManager.Instance?.PlaySfx(SfxClips.ClaimRewardTutorial);
+
+         if (idNV == "NV10" && _objChest != null)
          {
             //active template chest
             _objChest.SetActive(true);
             //set action button confirm -> RenderDataByReward(_Rewards[_currentIndexReward]);
-            btnSubmit.onClick.RemoveAllListeners();
-            btnSubmit.onClick.AddListener(() =>
+            if (btnSubmit != null)
             {
-               _objChest.SetActive(false);
-                  StartCoroutine(SequendAnimateFadeInOut(afterFadeIn:() => //render new reward
+               btnSubmit.onClick.RemoveAllListeners();
+               btnSubmit.onClick.AddListener(() =>
+               {
+                  if (_objChest != null) _objChest.SetActive(false);
+                  if (_Rewards == null || _currentIndexReward >= _Rewards.Count)
                   {
-                     RenderDataByReward(_Rewards[_currentIndexReward]);
+                     AnimateFade(false, () =>
+                     {
+                        OnComplete?.Invoke();
+                        ModalController.Instance?.CloseModal(this.gameObject);
+                     });
+                     return;
+                  }
+                  StartCoroutine(SequendAnimateFadeInOut(afterFadeIn: () => //render new reward
+                  {
+                     if (_Rewards != null && _currentIndexReward < _Rewards.Count)
+                     {
+                        RenderDataByReward(_Rewards[_currentIndexReward]);
+                     }
+                     else
+                     {
+                        OnComplete?.Invoke();
+                        ModalController.Instance?.CloseModal(this.gameObject);
+                     }
                   }));
-                  
-            });
+               });
+            }
             return;
          }
-         
-         
-         
+
          string typeID = SeparateCharacters(reward.Id);
          string numberPart = ExtractNumbers(reward.Id);
-         Debug.Log("mission reward id :"+typeID+"/"+numberPart);
-         
-        // if (typeID == "CURS") return; //rsc use to server
-        
+         Debug.Log("mission reward id :" + typeID + "/" + numberPart);
+
          switch (typeID)
          {
-            case "BD" : //building
+            case "BD": //building
                Debug.Log("mission reward case Building");
                ActiveObject(false);
-               _objResources_Building.gameObject.SetActive(true);
-               _objResources_Building.SetDataBuilding(reward.Id,SetSortingLayerSpine()+1);
+               if (_objResources_Building != null)
+               {
+                  _objResources_Building.gameObject.SetActive(true);
+                  _objResources_Building.SetDataBuilding(reward.Id, SetSortingLayerSpine() + 1);
+               }
                break;
-            case "MSLT" : //building slot
+            case "MSLT": //building slot
                Debug.Log("mission reward SLOT");
                ActiveObject(false);
-               _objResources_Item.gameObject.SetActive(true);
-               _objResources_Item.SetDataBuildingSLot( "+1 "+LanguageKeys.AddBuildingSlot.Text());
+               if (_objResources_Item != null)
+               {
+                  _objResources_Item.gameObject.SetActive(true);
+                  _objResources_Item.SetDataBuildingSLot("+1 " + LanguageKeys.AddBuildingSlot.Text());
+               }
                break;
-            case "R" : //resource (iron . .. )
+            case "R": //resource (iron . .. )
                Debug.Log("mission reward resources");
                ActiveObject(false);
-               _objResources_Item.gameObject.SetActive(true);
-               _objResources_Item.SetDataItem(reward.Id,reward.Quantity,false);
+               if (_objResources_Item != null)
+               {
+                  _objResources_Item.gameObject.SetActive(true);
+                  _objResources_Item.SetDataItem(reward.Id, reward.Quantity, false);
+               }
                break;
-            case "GFTE" : //UnLock Feature
+            case "GFTE": //UnLock Feature
                Debug.Log("mission reward UnLock Feature");
                ActiveObject(false);
-               _objResources_Item.gameObject.SetActive(true);
-                var  FeatureUnLock =_DetailFeatureRewards.Find(reward => reward.id == numberPart);
-               _objResources_Item.SetDataItem(FeatureUnLock,1);
+               var FeatureUnLock = _DetailFeatureRewards?.FirstOrDefault(r => r != null && r.id == numberPart);
+               if (FeatureUnLock != null && _objResources_Item != null)
+               {
+                  _objResources_Item.gameObject.SetActive(true);
+                  _objResources_Item.SetDataItem(FeatureUnLock, 1);
+               }
+               else
+               {
+                  Logger.Warning("ModalMissionReward", $"Missing feature reward detail for '{reward.Id}'.");
+               }
                break;
             default:
-               /*Debug.Log("CLOSE MODAL MISSION REWARD");
-               OnComplete?.Invoke();
-               ModalController.Instance.CloseModal(this.gameObject);
-               return;*/
-               Debug.LogError("SOME THING WRONG >:"+reward.Id);
+               Logger.Warning("ModalMissionReward", $"Unhandled tutorial reward id: {reward.Id}");
                break;
          }
 
          _currentIndexReward++;
-         
-         //Button event next reward || currentIndex>max -> close modal
-         btnSubmit.onClick.RemoveAllListeners();
-         btnSubmit.onClick.AddListener(() =>
-         {
-            SoundManager.Instance.PlaySfx(SfxClips.ClaimResource);
-            if (_currentIndexReward >= _maxRewardCount) //nếu là phần quà cuối cùng
-            {
-               AnimateFade(false,(() => //fade out -> close modal
-               {
-                  Debug.Log("CLOSE MODAL MISSION REWARD");
-                  OnComplete?.Invoke();
-                  ModalController.Instance.CloseModal(this.gameObject);
-               })); //fade out modal
-            }
-            else
-            {
-               StartCoroutine(SequendAnimateFadeInOut(afterFadeIn:() => //render new reward
-               {
-                  RenderDataByReward(_Rewards[_currentIndexReward]);
-               }));
 
-            }
-         }); 
+         //Button event next reward || currentIndex>max -> close modal
+         if (btnSubmit != null)
+         {
+            btnSubmit.onClick.RemoveAllListeners();
+            btnSubmit.onClick.AddListener(() =>
+            {
+               SoundManager.Instance?.PlaySfx(SfxClips.ClaimResource);
+               if (_Rewards == null || _currentIndexReward >= _maxRewardCount || _currentIndexReward >= _Rewards.Count)
+               {
+                  AnimateFade(false, () => //fade out -> close modal
+                  {
+                     Debug.Log("CLOSE MODAL MISSION REWARD");
+                     OnComplete?.Invoke();
+                     ModalController.Instance?.CloseModal(this.gameObject);
+                  }); //fade out modal
+               }
+               else
+               {
+                  StartCoroutine(SequendAnimateFadeInOut(afterFadeIn: () => //render new reward
+                  {
+                     if (_Rewards != null && _currentIndexReward < _Rewards.Count)
+                     {
+                        RenderDataByReward(_Rewards[_currentIndexReward]);
+                     }
+                     else
+                     {
+                        OnComplete?.Invoke();
+                        ModalController.Instance?.CloseModal(this.gameObject);
+                     }
+                  }));
+               }
+            });
+         }
       }
       catch (Exception e)
       {
-         //in casebug => set event close modal in button reward
-         btnSubmit.onClick.RemoveAllListeners();
-         btnSubmit.onClick.AddListener(() =>
-         {
-            OnComplete?.Invoke();
-            ModalController.Instance.CloseModal(this.gameObject);
-         });
+         SetCloseButtonFallback(true);
          UnityEngine.Debug.LogException(e);
       }
    }
-   public  string SeparateCharacters(string input)
+   public string SeparateCharacters(string input)
    {
-      // Regular expression to match alphabetic characters before numbers
+      if (string.IsNullOrEmpty(input)) return string.Empty;
       Regex regex = new Regex(@"^[A-Za-z]+");
       System.Text.RegularExpressions.Match match = regex.Match(input);
-
       return match.Value;
    }
-   public  string ExtractNumbers(string input)
+   public string ExtractNumbers(string input)
    {
-      // Regular expression to match numeric characters
+      if (string.IsNullOrEmpty(input)) return string.Empty;
       Regex regex = new Regex(@"\d+");
       System.Text.RegularExpressions.Match match = regex.Match(input);
-
       return match.Value;
    }
-   
-   
-   
+
    private void ActiveObject(bool temp)
    {
-      _objAccomplished.gameObject.SetActive(temp);
-      _objResources_Building.gameObject.SetActive(temp);
-      _objResources_Item.gameObject.SetActive(temp);
-      _objResources_Chest.gameObject.SetActive(temp);
+      if (_objAccomplished != null) _objAccomplished.gameObject.SetActive(temp);
+      if (_objResources_Building != null) _objResources_Building.gameObject.SetActive(temp);
+      if (_objResources_Item != null) _objResources_Item.gameObject.SetActive(temp);
+      if (_objResources_Chest != null) _objResources_Chest.gameObject.SetActive(temp);
    }
 
    private void Exit()
    {
-      
-      ModalController.Instance.CloseModal();
+      ModalController.Instance?.CloseModal();
    }
 
-   private int  SetSortingLayerSpine()
+   private int SetSortingLayerSpine()
    {
       try
       {
          Canvas canvas = GetComponent<Canvas>();
-         return canvas.sortingOrder;
+         return canvas != null ? canvas.sortingOrder : 1;
       }
       catch (Exception e)
       {
@@ -343,14 +448,18 @@ public class ModalMissionReward : MonoBehaviour
          return 1;
       }
    }
-   
+
    private void SetDataToFeatureRewards()
    {
       try
       {
-         foreach (var data in Common.BaseTutorialMissionContentData.Features.CurrentLang)
+         var features = Common.BaseTutorialMissionContentData?.Features?.CurrentLang;
+         if (features == null || _DetailFeatureRewards == null) return;
+
+         foreach (var data in features)
          {
-            var featureReward = _DetailFeatureRewards.FirstOrDefault(i => int.Parse(i.id) == data.id);
+            if (data == null) continue;
+            var featureReward = _DetailFeatureRewards.FirstOrDefault(i => i != null && int.TryParse(i.id, out var fid) && fid == data.id);
             if (featureReward != null) featureReward.contentData = data.content;
          }
       }
@@ -362,26 +471,30 @@ public class ModalMissionReward : MonoBehaviour
 
    #region Animate
 
-   public void AnimateFade(bool fadeIn=true,Action afterFadeOut=null,Action afterFadeIn=null)
+   public void AnimateFade(bool fadeIn = true, Action afterFadeOut = null, Action afterFadeIn = null)
    {
-      //creat sequence animation
-      Sequence sequence = DOTween.Sequence();
       RectTransform rectTran = this.GetComponent<RectTransform>();
       CanvasGroup canvasGr = this.GetComponent<CanvasGroup>();
+      if (rectTran == null || canvasGr == null)
+      {
+         if (fadeIn) afterFadeIn?.Invoke();
+         else afterFadeOut?.Invoke();
+         return;
+      }
+
+      //creat sequence animation
+      Sequence sequence = DOTween.Sequence();
       if (fadeIn) //xuat hien tu duoi len
       {
          canvasGr.alpha = 0f;
          rectTran.anchoredPosition = new Vector2(0, -120);
-         
-         afterFadeIn?.Invoke();
-         
-         sequence.Append(rectTran.DOAnchorPosY(0 , 0.4f).SetEase(Ease.OutExpo));
 
+         afterFadeIn?.Invoke();
+
+         sequence.Append(rectTran.DOAnchorPosY(0, 0.4f).SetEase(Ease.OutExpo));
          sequence.Join(canvasGr.DOFade(1f, 0.4f).SetEase(Ease.OutExpo));
-         
-       //  rectTran.DOScale()
-            
-         FXResource.Play();
+
+         if (FXResource != null) FXResource.Play();
       }
       else //bien mat tu giua len
       {
@@ -390,11 +503,9 @@ public class ModalMissionReward : MonoBehaviour
 
          sequence.Join(rectTran.DOAnchorPosY(100, 0.3f).SetEase(Ease.InExpo)).OnComplete(() =>
          {
-            FXResource.Stop();
+            if (FXResource != null) FXResource.Stop();
             afterFadeOut?.Invoke();
-             
-         });;;
-         
+         });
       }
       // Start the sequence
       sequence.Play();

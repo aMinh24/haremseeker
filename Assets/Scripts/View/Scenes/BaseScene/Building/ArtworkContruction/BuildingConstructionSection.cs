@@ -161,7 +161,19 @@ public class BuildingConstructionSection : MonoBehaviour
     {
         var productKey = "";
         var recipeDict = new Dictionary<string, ProductRecipe>();
-        var buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
+        var raw = BuildingData?.Properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return null;
+        BuildingProperty buildingProps = null;
+        try
+        {
+            buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"BuildingConstructionSection: failed to parse BuildingProperty: {e.Message}");
+            return null;
+        }
+        if (buildingProps?.gachaRecipes == null) return null;
 
         if (CurrentItemInInventory == null)
         {

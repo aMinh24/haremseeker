@@ -363,7 +363,7 @@ public class BuildingSlotController : MonoBehaviour
 
             if (buildingData?.ResourceId == "BD-15" && !string.IsNullOrEmpty(buildingData.Properties))
             {
-                var properties = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
+                var properties = TryDeserializeBuildingProperty(buildingData.Properties);
                 if (properties?.productRecipe != null && properties.productRecipe.Count > 0)
                 {
                     CheckAvailableResourceStatus(properties.productRecipe.FirstOrDefault().Key);
@@ -473,7 +473,7 @@ public class BuildingSlotController : MonoBehaviour
 
         if (buildingData?.ResourceId == "BD-15" && !string.IsNullOrEmpty(buildingData.Properties))
         {
-            var properties = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
+            var properties = TryDeserializeBuildingProperty(buildingData.Properties);
             if (properties?.productRecipe != null && properties.productRecipe.Count > 0)
             {
                 CheckAvailableResourceStatus(properties.productRecipe.FirstOrDefault().Key);
@@ -691,15 +691,30 @@ public class BuildingSlotController : MonoBehaviour
     {
         if (!IsClaimable()) return;
 
-        var canClaim = _buildingData?.PendingResources != null && _buildingData.PendingResources.FirstOrDefault().Value > 0;
+        var canClaim = _buildingData?.PendingResources != null && _buildingData.PendingResources.Count > 0 && _buildingData.PendingResources.FirstOrDefault().Value > 0;
 
         if (canClaim)
             RenderClaimResourceButton(_buildingData?.PendingResources);
     }
 
+    private static BuildingProperty TryDeserializeBuildingProperty(string properties)
+    {
+        var raw = properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return null;
+        try
+        {
+            return JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"BuildingSlotController: failed to parse BuildingProperty: {e.Message}");
+            return null;
+        }
+    }
+
     public void RenderClaimResourceButton(Dictionary<string, int> resourceDict)
     {
-        var property = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
+        var property = TryDeserializeBuildingProperty(buildingData?.Properties);
 
         if (_claimButton == null && _baseSAList.Count > 0)
         {
@@ -774,11 +789,12 @@ public class BuildingSlotController : MonoBehaviour
 
     public void CheckPendingProductionStatus()
     {
+        var pendingCount = buildingData?.PendingResources?.Count ?? 0;
         CreateBuildingTooltipButton(
             BuildingTooltip.BuildingTooltipType.ProductionCompletedNotify,
-            buildingData.ResourceId,
-            isActive: (buildingData.PendingResources.Count > 0),
-            text: buildingData.PendingResources.Count.ToString()
+            buildingData?.ResourceId,
+            isActive: (pendingCount > 0),
+            text: pendingCount.ToString()
         );
     }
 
@@ -868,8 +884,9 @@ public class BuildingSlotController : MonoBehaviour
 
     public async Task<int> GetLevel()
     {
-        var property = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
-        var productResourceKey = property.productRecipe.ElementAt(0).Key;
+        var property = TryDeserializeBuildingProperty(buildingData?.Properties);
+        if (property?.productRecipe == null || property.productRecipe.Count == 0) return 0;
+        var productResourceKey = property.productRecipe.FirstOrDefault().Key;
 
         var stat = await Common.GetProductEstimateStat(
             buildingData.Id,

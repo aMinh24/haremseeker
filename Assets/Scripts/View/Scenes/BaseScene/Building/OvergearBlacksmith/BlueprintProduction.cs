@@ -86,8 +86,19 @@ public class BlueprintProduction : MonoBehaviour
             {
                 if (item.IndexOf(gearVal.Id) != -1)
                 {
-                    var property = JsonConvert.DeserializeObject<GearProperty>(gearVal.Properties);
-                    // var gearType = property.slot.ToLower();
+                    // var gearType = property?.slot?.ToLower();
+                    var rawProp = gearVal.Properties?.Trim();
+                    if (!string.IsNullOrEmpty(rawProp) && rawProp.StartsWith("{"))
+                    {
+                        try
+                        {
+                            JsonConvert.DeserializeObject<GearProperty>(rawProp);
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogWarning($"BlueprintProduction: failed to parse GearProperty: {e.Message}");
+                        }
+                    }
                     print("gearVal.Id " + JsonConvert.SerializeObject(gearVal.Id));
                     // print("BlueprintConfig.ResourceId " + JsonConvert.SerializeObject(BlueprintConfig.ResourceId));
                     // var gearRId = Common.GetValueOrDefault(BlueprintConfig.ResourceId, gearType);

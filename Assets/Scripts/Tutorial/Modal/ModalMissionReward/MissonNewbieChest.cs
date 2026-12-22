@@ -63,11 +63,15 @@ public class MissonNewbieChest : MonoBehaviour
         }
         catch (Exception e)
         {
-            
-            _btnActionChes.onClick.AddListener(() =>
+            if (_btnActionChes != null)
             {
-                ModalController.Instance.CloseModal();
-            });
+                _btnActionChes.onClick.RemoveAllListeners();
+                _btnActionChes.onClick.AddListener(() =>
+                {
+                    OnComplete?.Invoke();
+                    ModalController.Instance?.CloseModal();
+                });
+            }
             Debug.LogException(e);
         }
     }
@@ -75,38 +79,44 @@ public class MissonNewbieChest : MonoBehaviour
     private IEnumerator OnSelectCoroutine()
     {
             SetDataToFeatureRewards();
-            SoundManager.Instance.PlaySfx(SfxClips.ClaimResource);
+            SoundManager.Instance?.PlaySfx(SfxClips.ClaimResource);
 
             switch (stepChest)
             {
                 case 0:
-                    
-                    
-                    /*OnSequendFadeOutIn?.Invoke();
-                    yield return new WaitForSeconds(duration);*/
                     RenderReward(rewards);
-                    _objChest.SetActive(false);
-                    textChest.gameObject.SetActive(false);
-                    GroupItem.gameObject.transform.localScale = new Vector3(1, 1, 1);
-                    _btnActionChes.gameObject.GetComponentInChildren<TMP_Text>().text = LanguageKeys.CommonClaimRewardBtn.Text();
-                   
-
+                    if (_objChest != null) _objChest.SetActive(false);
+                    if (textChest != null) textChest.gameObject.SetActive(false);
+                    if (GroupItem != null) GroupItem.gameObject.transform.localScale = new Vector3(1, 1, 1);
+                    var btnLabel0 = _btnActionChes != null ? _btnActionChes.gameObject.GetComponentInChildren<TMP_Text>() : null;
+                    if (btnLabel0 != null) btnLabel0.text = LanguageKeys.CommonClaimRewardBtn.Text();
                     break;
                 case 1:
-                    
+                    if (_features == null || _features.Count <= 0)
+                    {
+                        OnFadeOut?.Invoke();
+                        OnComplete?.Invoke();
+                        yield break;
+                    }
                     OnSequendFadeOutIn?.Invoke();
                     yield return new WaitForSeconds(duration);
-                    _btnActionChes.gameObject.GetComponentInChildren<TMP_Text>().text = LanguageKeys.CommonUnLock.Text();
+                    var btnLabel1 = _btnActionChes != null ? _btnActionChes.gameObject.GetComponentInChildren<TMP_Text>() : null;
+                    if (btnLabel1 != null) btnLabel1.text = LanguageKeys.CommonUnLock.Text();
                     RenderFeature(_features[0]);
-                  
                     break;
                 case 2:
+                    if (_features == null || _features.Count <= 1)
+                    {
+                        OnFadeOut?.Invoke();
+                        OnComplete?.Invoke();
+                        yield break;
+                    }
                     OnSequendFadeOutIn?.Invoke();
                     yield return new WaitForSeconds(duration);
-                    textNameFeature.gameObject.SetActive(true);
-                    _btnActionChes.gameObject.GetComponentInChildren<TMP_Text>().text = LanguageKeys.CommonUnLock.Text();
+                    if (textNameFeature != null) textNameFeature.gameObject.SetActive(true);
+                    var btnLabel2 = _btnActionChes != null ? _btnActionChes.gameObject.GetComponentInChildren<TMP_Text>() : null;
+                    if (btnLabel2 != null) btnLabel2.text = LanguageKeys.CommonUnLock.Text();
                     RenderFeature(_features[1]);
-                   
                     break;
                 default:
                     OnFadeOut?.Invoke();
@@ -116,10 +126,6 @@ public class MissonNewbieChest : MonoBehaviour
             }
 
             stepChest++;
-
-        
-       
-       
     }
     public void RenderFeature(DetailFeatureReward detailF)
     {
@@ -166,9 +172,12 @@ public class MissonNewbieChest : MonoBehaviour
     {
         try
         {
-            foreach (var data in Common.BaseTutorialMissionContentData.Features.CurrentLang)
+            var features = Common.BaseTutorialMissionContentData?.Features?.CurrentLang;
+            if (features == null || _features == null) return;
+            foreach (var data in features)
             {
-                var featureReward = _features.FirstOrDefault(i => int.Parse(i.id) == data.id);
+                if (data == null) continue;
+                var featureReward = _features.FirstOrDefault(i => i != null && int.TryParse(i.id, out var fid) && fid == data.id);
                 if (featureReward != null) featureReward.contentData = data.content;
             }
         }
@@ -179,6 +188,7 @@ public class MissonNewbieChest : MonoBehaviour
     }
     private void RenderReward(List<Reward> rewards)
     {
+        if (rewards == null || _prefabItem == null) return;
         StartCoroutine(IeRenderReward(rewards));
     }
 

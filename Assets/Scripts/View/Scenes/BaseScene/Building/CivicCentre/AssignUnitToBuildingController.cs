@@ -208,10 +208,22 @@ public class AssignUnitToBuildingController : MonoBehaviour
         
         try
         {
-            var property = JsonConvert.DeserializeObject<BuildingProperty>(buildingCardData.Properties);
+            var raw = buildingCardData?.Properties?.Trim();
+            BuildingProperty property = null;
+            if (!string.IsNullOrEmpty(raw) && raw.StartsWith("{"))
+            {
+                try
+                {
+                    property = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"AssignUnitToBuildingController: failed to parse BuildingProperty: {ex.Message}");
+                }
+            }
             string productKey = null;
-            if (property.productRecipe?.Count > 0) {
-                productKey =property.productRecipe.First().Key;
+            if (property?.productRecipe?.Count > 0) {
+                productKey = property.productRecipe.FirstOrDefault().Key;
             }
             print($"AddUnitToBuilding {buildingCardData.Id} {buildingCardData.Slot} {productKey} {unitInfo.id}");
             var rs = await ServerController.Instance.Rpc.AddUnitToMap(

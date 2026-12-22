@@ -58,52 +58,61 @@ public class MissionItem : MonoBehaviour
 
     private IEnumerator IeSetDataItemFeature(DetailFeatureReward FeatureUnLock,float scale=1)
     {
-        skeletonAnimationSlot.gameObject.SetActive(false);
-        _objBuildingSlot.SetActive(false);
-        Icon.gameObject.SetActive(true);
-        Icon.sprite = FeatureUnLock.icon;
-        Icon.gameObject.transform.localScale = new Vector3(scale, scale, scale);
-        TextNameRsc.text = FeatureUnLock.GetNameByLang();
-        textNameFeature.gameObject.SetActive(true);
-        switch (int.Parse(FeatureUnLock.id))
+        if (FeatureUnLock == null) yield break;
+        if (skeletonAnimationSlot != null) skeletonAnimationSlot.gameObject.SetActive(false);
+        if (_objBuildingSlot != null) _objBuildingSlot.SetActive(false);
+        if (Icon != null)
         {
-            
-            case 2://arena
-                textNameFeature.text = LanguageKeys.ArenaTitle.Text();
-                break;
-            case 3://tower
-                textNameFeature.text = LanguageKeys.TowerTitle.Text();
-                break;
-            case 4://expedition
-                textNameFeature.text = LanguageKeys.ExpeditionTitle.Text();
-                break;
-            case 5://wave
-                textNameFeature.text = LanguageKeys.WaveDefenseTitleOnly.Text();
-                break;
-            
-            default:
-                textNameFeature.gameObject.SetActive(false);
-                break;
+            Icon.gameObject.SetActive(true);
+            Icon.sprite = FeatureUnLock.icon;
+            Icon.gameObject.transform.localScale = new Vector3(scale, scale, scale);
+        }
+        if (TextNameRsc != null) TextNameRsc.text = FeatureUnLock.GetNameByLang();
+        if (textNameFeature != null) textNameFeature.gameObject.SetActive(true);
+        if (int.TryParse(FeatureUnLock.id, out var featureId))
+        {
+            switch (featureId)
+            {
+                case 2://arena
+                    if (textNameFeature != null) textNameFeature.text = LanguageKeys.ArenaTitle.Text();
+                    break;
+                case 3://tower
+                    if (textNameFeature != null) textNameFeature.text = LanguageKeys.TowerTitle.Text();
+                    break;
+                case 4://expedition
+                    if (textNameFeature != null) textNameFeature.text = LanguageKeys.ExpeditionTitle.Text();
+                    break;
+                case 5://wave
+                    if (textNameFeature != null) textNameFeature.text = LanguageKeys.WaveDefenseTitleOnly.Text();
+                    break;
+                default:
+                    if (textNameFeature != null) textNameFeature.gameObject.SetActive(false);
+                    break;
+            }
+        }
+        else if (textNameFeature != null)
+        {
+            textNameFeature.gameObject.SetActive(false);
         }
         
-        if (FeatureUnLock.contentData != "")
+        if (!string.IsNullOrEmpty(FeatureUnLock.contentData))
         {
-            TextContent.gameObject.SetActive(true);
-            TextNameRsc.gameObject.SetActive(false);
-            TextContent.text = FeatureUnLock.contentData;
-         
+            if (TextContent != null)
+            {
+                TextContent.gameObject.SetActive(true);
+                TextContent.text = FeatureUnLock.contentData;
+            }
+            if (TextNameRsc != null) TextNameRsc.gameObject.SetActive(false);
         }
 
-        
-
-        skeletonAnimationLock.gameObject.SetActive(true);
-        SoundManager.Instance.PlaySfx(SfxClips.UnLockChain);
-        skeletonAnimationLock.AnimationState.SetAnimation(0, "idle", true);
-        yield return new WaitForSeconds(0.7f);
-        //sound fx unLock chain
-        
-        
-        skeletonAnimationLock.AnimationState.SetAnimation(0, "break", false);
+        if (skeletonAnimationLock != null)
+        {
+            skeletonAnimationLock.gameObject.SetActive(true);
+            SoundManager.Instance?.PlaySfx(SfxClips.UnLockChain);
+            skeletonAnimationLock.AnimationState.SetAnimation(0, "idle", true);
+            yield return new WaitForSeconds(0.7f);
+            skeletonAnimationLock.AnimationState.SetAnimation(0, "break", false);
+        }
     }
 
     public void SetDataBuildingSLot(string nameBuilding )

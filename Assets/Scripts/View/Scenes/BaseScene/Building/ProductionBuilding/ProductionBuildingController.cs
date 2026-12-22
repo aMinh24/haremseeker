@@ -523,10 +523,19 @@ public class ProductionBuildingController : MonoBehaviour
 
     private void SetBuildingProperty()
     {
-        if (string.IsNullOrEmpty(BuildingData?.Properties)) return;
-        _property = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
+        var raw = BuildingData?.Properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return;
+        try
+        {
+            _property = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"ProductionBuildingController: failed to parse BuildingProperty: {e.Message}");
+            return;
+        }
         if (_property?.productRecipe == null || _property.productRecipe.Count == 0) return;
-        _productKey = _property.productRecipe.First().Key ?? "";
+        _productKey = _property.productRecipe.FirstOrDefault().Key ?? "";
 
         _productRecipeList = _property.ProductRecipeToList();
         _productionMethod = _productRecipeList.Count > 0 ? Common.GetValueOrDefault(_productRecipeList[0].input, "default") : null;

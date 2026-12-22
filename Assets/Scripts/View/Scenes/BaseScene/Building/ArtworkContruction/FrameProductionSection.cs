@@ -144,8 +144,20 @@ public class FrameProductionSection : MonoBehaviour
 
     private void RenderProductRecipes()
     {
-        var buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
         recipeList = new List<BuildingProduct>();
+        var raw = BuildingData?.Properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return;
+        BuildingProperty buildingProps = null;
+        try
+        {
+            buildingProps = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"FrameProductionSection: failed to parse BuildingProperty: {e.Message}");
+            return;
+        }
+        if (buildingProps?.productRecipe == null) return;
         foreach (var key in buildingProps.productRecipe.Keys)
         {
             var product = BuildingProduct.FromProductRecipe(key, buildingProps.productRecipe[key]);
@@ -556,30 +568,39 @@ public class FrameProductionSection : MonoBehaviour
             try
             {
 
-                //reload resource to make sure data collect correctly
-                await BaseBuildingController.ReloadBuildingById(BuildingData.Id);
+                if (BuildingData == null || CurrentProduct?.ProductProgress == null)
+                {
+                    ProductLoader.SetActive(false);
+                    return;
+                }
 
+                var buildingId = BuildingData.Id;
+                var buildingSlot = BuildingData.Slot;
+                var slotPosition = CurrentProduct.ProductProgress.slotPosition;
+                var taskResourceId = CurrentProduct.ProductProgress.taskResourceId;
+
+                //reload resource to make sure data collect correctly
+                await BaseBuildingController.ReloadBuildingById(buildingId);
 
                 var productName = CurrentProduct.GetProductName();
 
-                await Task.WhenAll(
-                   ServerController.Instance.Rpc.CollectResources(
+                // Sequential RPCs to avoid racing on the same building slot
+                await ServerController.Instance.Rpc.CollectResources(
                     Common.gameConfig.Session,
-                    BuildingData.Id,
-                    CurrentProduct.ProductProgress.slotPosition
-                ),
-                 ServerController.Instance.Rpc.StopProduceToMap(
-                    Common.gameConfig.Session,
-                    BuildingData.Id,
-                    BuildingData.Slot,
-                    CurrentProduct.ProductProgress.taskResourceId,
-                    1,
-                    CurrentProduct.ProductProgress.slotPosition
-                )
+                    buildingId,
+                    slotPosition
                 );
-                
+                await ServerController.Instance.Rpc.StopProduceToMap(
+                    Common.gameConfig.Session,
+                    buildingId,
+                    buildingSlot,
+                    taskResourceId,
+                    1,
+                    slotPosition
+                );
+
                 // await BaseBuildingController.Reload();
-                await BaseBuildingController.ReloadBuildingByIdAndResources(BuildingData.Id);
+                await BaseBuildingController.ReloadBuildingByIdAndResources(buildingId);
 
                 // ModalController.Instance.ShowAlert("Congratulation", $"You got an <color=#D5AC6C>{productName}</color>.", okText: "OK", backdropType: ModalBackdropType.DarkOverlay, shouldAnimate: false);
 

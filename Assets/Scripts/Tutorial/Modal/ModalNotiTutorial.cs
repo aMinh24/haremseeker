@@ -60,11 +60,12 @@ public class ModalNotiTutorial : MonoBehaviour
     {
         try
         {
+            if (CurrentTask?.Guides == null) return;
             List<BaseTutorialMissionGuide> contents = CurrentTask.Guides.ToList();
-            textNameMission.text = CurrentTask.Name;
+            if (textNameMission != null) textNameMission.text = CurrentTask.Name;
 
             BaseTutorialMissionGuide firstContent = contents.FirstOrDefault();
-            int firstContentImagesCount = firstContent?.Images.ToList().Count ?? 0;
+            int firstContentImagesCount = firstContent?.Images?.ToList().Count ?? 0;
 
             // Case: only one content with multiple images
             if (contents.Count == 1 && firstContentImagesCount > 1)

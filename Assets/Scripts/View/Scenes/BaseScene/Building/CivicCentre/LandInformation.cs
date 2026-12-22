@@ -46,6 +46,21 @@ public class LandInformation : MonoBehaviour
     
     private const string MAIN_HALL_ID = "BD-14";
 
+    private static BuildingProperty TryDeserializeBuildingProperty(string properties)
+    {
+        var raw = properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return null;
+        try
+        {
+            return JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"LandInformation: failed to parse BuildingProperty: {e.Message}");
+            return null;
+        }
+    }
+
     private void Start()
     {
         RefreshUI();
@@ -69,8 +84,9 @@ public class LandInformation : MonoBehaviour
             Destroy(obj);
         } 
         
-        var mainHallBuilding = Common.gameConfig.GameStorage.BuildingsOnMap.Values.ToList()
-            .Find(bd => bd.ResourceId == MAIN_HALL_ID);
+        var buildingsOnMap = Common.gameConfig?.GameStorage?.BuildingsOnMap;
+        var mainHallBuilding = buildingsOnMap?.Values.ToList()
+            .Find(bd => bd != null && bd.ResourceId == MAIN_HALL_ID);
         
         RenderStorageInfo();
        // GenResourceInfo("Inventory", Common.gameConfig.GameStorage.Resources.Values.ToList(), true);
@@ -91,7 +107,8 @@ public class LandInformation : MonoBehaviour
     {
         var tableBodyTrans = RenderTable(ColumnTable, LanguageKeys.CivicStorageCategory.Text(), LeftPanel);
 
-        var resources = Common.gameConfig.GameStorage.Resources;
+        var resources = Common.gameConfig?.GameStorage?.Resources;
+        if (resources == null) return;
 
         foreach (var resourceId in DisplayResourceMgr.DisplayResourceList)
         {
@@ -163,7 +180,8 @@ public class LandInformation : MonoBehaviour
 
         var tableBodyTrans = RenderTable(SingleRowTable,  LanguageKeys.CivicResourceBuildingCategory.Text(), LeftPanel);
 
-        var buildings = Common.gameConfig.GameStorage.BuildingsOnMap.Values;
+        var buildings = Common.gameConfig?.GameStorage?.BuildingsOnMap?.Values;
+        if (buildings == null) return;
         foreach (var building in buildings)
         {
             // Not rendering invalid building
@@ -181,8 +199,9 @@ public class LandInformation : MonoBehaviour
                 continue;
             }
 
-            if (string.IsNullOrEmpty(building.Properties)) continue;
-            var property = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
+            var raw = building.Properties?.Trim();
+            if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) continue;
+            var property = TryDeserializeBuildingProperty(raw);
             if (property?.productRecipe == null || property.productRecipe.Count == 0) continue;
 
             var productRecipe = property.productRecipe.ElementAt(0).Value;
@@ -247,18 +266,18 @@ public class LandInformation : MonoBehaviour
                 LocalizationManager.GetLocalizedString(LanguageKeys.Hero);
                 if (fieldName == LocalizationManager.GetLocalizedString(LanguageKeys.Hero))
                 {
-                    var totalUnit = Common.gameConfig.AccountUnits;
-                    value = totalUnit.Count >= 0 ? totalUnit.Count.ToString() : "?";
+                    var totalUnit = Common.gameConfig?.AccountUnits;
+                    value = totalUnit != null && totalUnit.Count >= 0 ? totalUnit.Count.ToString() : "?";
                 }
                 else if (fieldName == LocalizationManager.GetLocalizedString(LanguageKeys.CivicCentreBuildingTitle))
                 {
-                    var totalBuilding = Common.gameConfig.GameStorage.Buildings;
-                    value = totalBuilding.Count >= 0 ? totalBuilding.Count.ToString() : "?";
+                    var totalBuilding = Common.gameConfig?.GameStorage?.Buildings;
+                    value = totalBuilding != null && totalBuilding.Count >= 0 ? totalBuilding.Count.ToString() : "?";
                 }
                 else if (fieldName == LocalizationManager.GetLocalizedString(LanguageKeys.Rune))
                 {
-                    var totalCard = Common.gameConfig.GameStorage.CardRunes;
-                    value = totalCard.Count >= 0 ? totalCard.Count.ToString() : "?";
+                    var totalCard = Common.gameConfig?.GameStorage?.CardRunes;
+                    value = totalCard != null && totalCard.Count >= 0 ? totalCard.Count.ToString() : "?";
                 }
 
                 // RenderColumnTableRow(building, tableBodyTrans, field.Icon);
@@ -273,7 +292,7 @@ public class LandInformation : MonoBehaviour
         
         else if (SingleRowTableList.IndexOf(building.ResourceId) != -1)
         {
-            if (building.Resources.Count <= 0) return;
+            if (building.Resources == null || building.Resources.Count <= 0) return;
             
             tableBodyTrans = RenderTable(
                 SingleRowTable, 
@@ -305,7 +324,7 @@ public class LandInformation : MonoBehaviour
                             rsTask.Key.Contains(eggType) 
                         )
                     {
-                        if (!productionRowRendered)
+                        if (!productionRowRendered && infoFields.Count > 0)
                         {
                             RenderTableRow(
                                 infoFields[0].Name.GetLocalizedString(),
@@ -322,7 +341,7 @@ public class LandInformation : MonoBehaviour
                             rsTask.Key.Contains(unitType)
                         )
                     {
-                        if (!hatchingRowRendered)
+                        if (!hatchingRowRendered && infoFields.Count > 1)
                         {
                             RenderTableRow(
                                 infoFields[1].Name.GetLocalizedString(),
@@ -372,7 +391,7 @@ public class LandInformation : MonoBehaviour
                     var rsIndex = 0;
                     
                     if (
-                           !headerRowRendered
+                           !headerRowRendered && infoFields.Count > 0
                         )
                     {
                         
@@ -434,16 +453,16 @@ public class LandInformation : MonoBehaviour
 
     private void RenderCivicCentreProductionRateInfo(RpcResource building)
     {
-        if (building == null || string.IsNullOrEmpty(building.Properties)) return;
-        var tableBodyTrans = RenderTable(SingleRowTable, LanguageKeys.CivicCivicCentreCategory.Text(), LeftPanel);
-        
-        var resources = Common.gameConfig.GameStorage.Resources.Values.ToList();
-        
-        var property = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
+        if (building == null) return;
+        var property = TryDeserializeBuildingProperty(building.Properties);
         if (property?.productRecipe == null || property.productRecipe.Count == 0) return;
 
         var productRecipe = property.productRecipe.ElementAt(0).Value;
         if (productRecipe?.output == null || productRecipe.output.Count == 0) return;
+
+        var tableBodyTrans = RenderTable(SingleRowTable, LanguageKeys.CivicCivicCentreCategory.Text(), LeftPanel);
+
+        var resources = Common.gameConfig?.GameStorage?.Resources?.Values?.ToList() ?? new List<RpcResource>();
 
         var outputProductId = productRecipe.output[0];
 
@@ -457,11 +476,13 @@ public class LandInformation : MonoBehaviour
 
         var labelText = $"{currentYield} / {productRecipe.maxCapacity.ToString()}";
 
+        if (building.Resources == null) return;
         foreach (var resourceTask in building.Resources)
         {
+            if (resourceTask.Value == null) continue;
             var productionRate = Math.Max(resourceTask.Value.Stat, resourceTask.Value.SubStat);
             var resourceID = resources.Find(rs => rs.ResourceId == resourceTask.Key)?.ResourceId;
-            
+
             RenderTableRow(
                 Common.GetResourceName(resourceID),
                 tableBodyTrans,
@@ -470,19 +491,21 @@ public class LandInformation : MonoBehaviour
                 progressRatio: progress,
                 progressLabelText: labelText
             );
-            
+
         }
-        
+
     }
     private float GetProducingBuildingRatio(RpcResourceOnTask resourceTask)
     {
-        var startTime = DateTime.Parse(resourceTask.StartTime);
-        var endTime = DateTime.Parse(resourceTask.EndTime);
+        if (resourceTask == null
+            || !DateTime.TryParse(resourceTask.StartTime, out var startTime)
+            || !DateTime.TryParse(resourceTask.EndTime, out var endTime))
+        {
+            return 0f;
+        }
 
         var totalTime = endTime.Subtract(startTime);
-                
         var remainingTime = endTime.Subtract(Common.gameConfig.ServerTime);
-            
         var timeRemainingInSec = Mathf.FloorToInt((float)remainingTime.TotalSeconds);
 
         if (
@@ -493,15 +516,19 @@ public class LandInformation : MonoBehaviour
             return 1f;
         }
 
-        return  1 - (timeRemainingInSec / (float)totalTime.TotalSeconds); 
+        if (totalTime.TotalSeconds <= 0) return 1f;
+        return 1 - (timeRemainingInSec / (float)totalTime.TotalSeconds);
     }
-    
+
     private string GetTimeRemainingText(RpcResourceOnTask resourceTask)
     {
-        var endTime = DateTime.Parse(resourceTask.EndTime);
+        if (resourceTask == null || !DateTime.TryParse(resourceTask.EndTime, out var endTime))
+        {
+            return string.Empty;
+        }
 
         var remainingTime = endTime.Subtract(Common.gameConfig.ServerTime);
-            
+
         var timeRemainingInSec = Mathf.FloorToInt((float)remainingTime.TotalSeconds);
 
         return BuildingController.Instance.GetTotalRemainingTime(timeRemainingInSec,TimeDisplayFormat.Text);

@@ -178,7 +178,20 @@ public class RewardHeroItem : MonoBehaviour,ICell
         // levelHeroGroup.SetActive(!CheckCanClaim());
         
         levelHero.text = Reward.Id;
-        var rewards = JsonConvert.DeserializeObject<List<Reward>>(Reward.Rewards);
+        List<Reward> rewards = null;
+        var rawRewards = Reward.Rewards?.Trim();
+        if (!string.IsNullOrEmpty(rawRewards) && rawRewards.StartsWith("["))
+        {
+            try
+            {
+                rewards = JsonConvert.DeserializeObject<List<Reward>>(rawRewards);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"RewardHeroItem: failed to parse Rewards: {e.Message}");
+            }
+        }
+        if (rewards == null) rewards = new List<Reward>();
         
         for (int i = 0; i < rewards.Count; i++)
         {
@@ -225,7 +238,19 @@ public class RewardHeroItem : MonoBehaviour,ICell
         }
         DescriptionObjectList.Clear();
 
-        var descriptionList = JsonConvert.DeserializeObject<string[]>(Reward.Description);
+        string[] descriptionList = null;
+        var rawDesc = Reward.Description?.Trim();
+        if (!string.IsNullOrEmpty(rawDesc) && rawDesc.StartsWith("["))
+        {
+            try
+            {
+                descriptionList = JsonConvert.DeserializeObject<string[]>(rawDesc);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"RewardHeroItem: failed to parse Description: {e.Message}");
+            }
+        }
         
         if (descriptionList?.Length > 0)
         {

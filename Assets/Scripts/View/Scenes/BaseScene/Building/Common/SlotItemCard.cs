@@ -132,9 +132,21 @@ public class SlotItemCard : MonoBehaviour
 
     public void ElementActive(RpcResource building, UnitInfo unit)
     {
-        var buildingProperty = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
+        var raw = building?.Properties?.Trim();
+        BuildingProperty buildingProperty = null;
+        if (!string.IsNullOrEmpty(raw) && raw.StartsWith("{"))
+        {
+            try
+            {
+                buildingProperty = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"SlotItemCard: failed to parse BuildingProperty: {e.Message}");
+            }
+        }
 
-        if ((ElementType)buildingProperty.element == unit.element)
+        if (buildingProperty != null && (ElementType)buildingProperty.element == unit.element)
         {
             setState(CardState.SelectedSameElement);
         }

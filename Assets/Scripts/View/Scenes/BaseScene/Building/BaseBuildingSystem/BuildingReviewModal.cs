@@ -108,8 +108,21 @@ public class BuildingReviewModal : MonoBehaviour
         RenderBuildingSPine(buildingData.ResourceId);
 
         // Resource yield
-        var property = JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
-        var productResourceKey = property.productRecipe.ElementAt(0).Key;
+        var raw = buildingData?.Properties?.Trim();
+        BuildingProperty property = null;
+        if (!string.IsNullOrEmpty(raw) && raw.StartsWith("{"))
+        {
+            try
+            {
+                property = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"BuildingReviewModal: failed to parse BuildingProperty: {e.Message}");
+            }
+        }
+        if (property?.productRecipe == null || property.productRecipe.Count == 0) return;
+        var productResourceKey = property.productRecipe.FirstOrDefault().Key;
 
         // Production rate
         await GetProductStats(productResourceKey);

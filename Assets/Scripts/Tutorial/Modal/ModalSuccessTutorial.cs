@@ -51,11 +51,11 @@ public class ModalSuccessTutorial : MonoBehaviour
     /// New Mission
     /// </summary>
     /// <param name="nameMission"></param>
-    public void SetData( BaseTutorialMissionContent missionContent)
-    { 
-       
+    public void SetData(BaseTutorialMissionContent missionContent)
+    {
+        if (missionContent?.CurrentLang == null) return;
         //sound fx complete task
-        SoundManager.Instance.PlaySfx(SfxClips.NewMission);
+        SoundManager.Instance?.PlaySfx(SfxClips.NewMission);
         _currentMissionId = missionContent.Id;
         
         StartCoroutine(SetDataIE(missionContent.CurrentLang.Name));
@@ -123,16 +123,21 @@ public class ModalSuccessTutorial : MonoBehaviour
     }
     public IEnumerator DestroyTimer(float value, Action onTimeOut = null)
     {
-        
         yield return new WaitForSeconds(value);
-        this.GetComponent<CanvasGroup>().DOFade(0, 0.8f)
+        var canvasGroup = this.GetComponent<CanvasGroup>();
+        if (canvasGroup == null)
+        {
+            onTimeOut?.Invoke();
+            ModalController.Instance?.CloseModal(gameObject);
+            yield break;
+        }
+        canvasGroup.DOFade(0, 0.8f)
             .SetEase(Ease.InQuart)
             .OnComplete(() =>
             {
                 onTimeOut?.Invoke();
-                ModalController.Instance.CloseModal(gameObject);
+                ModalController.Instance?.CloseModal(gameObject);
             });
-      
     }
 
     #region Animate

@@ -63,20 +63,22 @@ public class HachingEggController : MonoBehaviour
         }
     }
     private RpcResource BuildingData =>
-        Common.gameConfig.GameStorage.BuildingsOnMap.FirstOrDefault(x => x.Key == producingSection.BuildingInstanceId).Value;
+        producingSection != null && Common.gameConfig?.GameStorage?.BuildingsOnMap != null
+            ? Common.gameConfig.GameStorage.BuildingsOnMap.FirstOrDefault(x => x.Key == producingSection.BuildingInstanceId).Value
+            : null;
     
     public static bool IsEgg(string resourceId) {
-        return (new List<string> {"R-29", "R-35", "R-38", "R-36", "R-37"}).Contains(resourceId);
+        return !string.IsNullOrEmpty(resourceId) && (new List<string> {"R-29", "R-35", "R-38", "R-36", "R-37"}).Contains(resourceId);
     }
     public static bool IsUnitEgg(string resourceId) {
-        return (new List<string> {"UNIT-0", "UNIT-1", "UNIT-2", "UNIT-3", "UNIT-4"}).Contains(resourceId);
+        return !string.IsNullOrEmpty(resourceId) && (new List<string> {"UNIT-0", "UNIT-1", "UNIT-2", "UNIT-3", "UNIT-4"}).Contains(resourceId);
     }
      public static string GetResourceIdFromProcessKey(string key) {
-        // Debug.Log(key.Split(".").ElementAtOrDefault(0) + " khoa");
+        if (string.IsNullOrEmpty(key)) return null;
         return key.Split(".").ElementAtOrDefault(0);
     }
     public static bool IsUnit(string resourceId) {
-        return resourceId.StartsWith("U-");
+        return !string.IsNullOrEmpty(resourceId) && resourceId.StartsWith("U-");
     }
     public static ElementType GetElementTypeByEggId(string id) {
         switch (id) {

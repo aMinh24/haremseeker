@@ -99,23 +99,35 @@ public class TalismanProduction : MonoBehaviour
     {
         print("BuildingData " +  BuildingData);
 
-        _property = JsonConvert.DeserializeObject<BuildingProperty>(BuildingData.Properties);
-        print("_property " +  _property);
-        _productKey = _property.productRecipe.First().Key ?? "";
-        
+        var raw = BuildingData?.Properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return;
+        try
+        {
+            _property = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"TalismanProduction: failed to parse BuildingProperty: {e.Message}");
+            return;
+        }
+        print("_property " + _property);
+        if (_property?.productRecipe == null || _property.productRecipe.Count == 0) return;
+        _productKey = _property.productRecipe.FirstOrDefault().Key ?? "";
+
         _productRecipeList = _property.ProductRecipeToList();
-        _productionMethod = Common.GetValueOrDefault(_productRecipeList[0].input,"default");
-        
-        
+        _productionMethod = _productRecipeList.Count > 0 ? Common.GetValueOrDefault(_productRecipeList[0].input, "default") : null;
+
         var estimateTask = await GetProductEstimateStat(
             BuildingData.Id,
             _productKey,
             BuildingData.Units
         );
 
-        var endTime = DateTime.Parse(estimateTask.EndTime);
-        var startTime = DateTime.Parse(estimateTask.StartTime);
-        
+        if (estimateTask == null || !DateTime.TryParse(estimateTask.EndTime, out var endTime) || !DateTime.TryParse(estimateTask.StartTime, out var startTime))
+        {
+            return;
+        }
+
         _productionRate = (int)endTime.Subtract(startTime).TotalSeconds;
       
     }

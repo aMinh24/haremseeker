@@ -35,27 +35,60 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
     public int currentIndex = 1;
     private void Awake()
     {
-        _recyclableScrollRect.DataSource = this;
-        _recyclableScrollRect.SelfInitialize = false;
-        
-       var canvasLoader =  Loader.GetComponent<Canvas>();
-       canvasLoader.sortingLayerName = "Modals";
-       canvasLoader.overrideSorting = true;
-       canvasLoader.sortingOrder = 10;
-       
-       _itemRTF = rewardListTrans.GetComponent<RectTransform>();
-       Loader.SetActive(true);
+        if (_recyclableScrollRect != null)
+        {
+            _recyclableScrollRect.DataSource = this;
+            _recyclableScrollRect.SelfInitialize = false;
+        }
+
+        if (Loader != null)
+        {
+            var canvasLoader = Loader.GetComponent<Canvas>();
+            if (canvasLoader != null)
+            {
+                canvasLoader.sortingLayerName = "Modals";
+                canvasLoader.overrideSorting = true;
+                canvasLoader.sortingOrder = 10;
+            }
+            Loader.SetActive(true);
+        }
+
+        if (rewardListTrans != null)
+        {
+            _itemRTF = rewardListTrans.GetComponent<RectTransform>();
+        }
     }
     private async void Start()
     {
-        await GetRewardList();
-        _dataLength = RewardList.Values.First().Achievements.Count();
-        await GetHero();
-        SetDataCurrentLevel();  
-        _recyclableScrollRect.horizontalScrollbar = null;
-        _recyclableScrollRect.Initialize(this);
-        int currentLvl = Common.gameConfig.Owner.wallet.level;
-        if(currentLvl>5)_recyclableScrollRect.JumpToCell(currentLvl-2);
+        try
+        {
+            await GetRewardList();
+            _dataLength = (RewardList == null || RewardList.Count == 0)
+                ? 0
+                : RewardList.Values.FirstOrDefault()?.Achievements?.Count() ?? 0;
+
+            await GetHero();
+            SetDataCurrentLevel();
+
+            if (_recyclableScrollRect != null)
+            {
+                _recyclableScrollRect.horizontalScrollbar = null;
+                _recyclableScrollRect.Initialize(this);
+                int currentLvl = Common.gameConfig?.Owner?.wallet?.level ?? 0;
+                if (currentLvl > 5 && _dataLength > 0)
+                {
+                    _recyclableScrollRect.JumpToCell(Mathf.Clamp(currentLvl - 2, 0, _dataLength - 1));
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Logger.Exception(e);
+        }
+        finally
+        {
+            if (Loader != null) Loader.SetActive(false);
+        }
     }
 
     public int index = 0;
@@ -68,16 +101,27 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
     {
         rpcHero = await FetchHero();
     }
-    
+
     public void SetDataCurrentLevel()
     {
-        groupLevelHero.SetActive(true);
-        levelHero.text = rpcHero.Level.ToString();
-        int value = Common.gameConfig.Owner.wallet.xp;
-        progressBarController.SetProgress((float) value  / rpcHero.NextXp);
-        progressBarController.labelText = $"{Math.Min(value, rpcHero.NextXp)}/{rpcHero.NextXp}";
-        print($"Cur: Level : {Common.gameConfig.Owner.wallet.level} "); 
-        print($"Cur: exp : {Common.gameConfig.Owner.wallet.xp} next-xp: {rpcHero.NextXp} ");     
+        if (groupLevelHero != null) groupLevelHero.SetActive(true);
+
+        var wallet = Common.gameConfig?.Owner?.wallet;
+        var level = rpcHero != null ? rpcHero.Level : (wallet?.level ?? 0);
+        if (levelHero != null) levelHero.text = level.ToString();
+
+        var value = wallet?.xp ?? 0;
+        var nextXp = rpcHero?.NextXp ?? 0;
+        if (progressBarController != null)
+        {
+            var ratio = nextXp > 0 ? Mathf.Clamp01((float)value / nextXp) : 0f;
+            progressBarController.SetProgress(ratio);
+            progressBarController.labelText = nextXp > 0
+                ? $"{Math.Min(value, nextXp)}/{nextXp}"
+                : $"{value}/0";
+        }
+        print($"Cur: Level : {wallet?.level ?? 0} ");
+        print($"Cur: exp : {value} next-xp: {nextXp} ");
     }
     
     private async Task<Dictionary<string, RpcAchievements>> FetchListHeroLevel()
@@ -175,7 +219,7 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
             //     resource.CheckIconActive();
             // }
         }
-        Loader.SetActive(false);
+        if (Loader != null) Loader.SetActive(false);
     }
     #endregion
     

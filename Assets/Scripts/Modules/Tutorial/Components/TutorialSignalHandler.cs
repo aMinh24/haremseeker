@@ -70,7 +70,7 @@ namespace dnntung.Tutorial
             {
                 yield return new WaitForSeconds(0.5f);
             }
-            if (ShouldReNotify)  Common.gameConfig.Tutorial.BroadcastLatestSignal();
+            if (ShouldReNotify) Common.gameConfig?.Tutorial?.BroadcastLatestSignal();
 
             
             Logger.Info("@dnntung: TutorialSignalHandler Loaded");
@@ -79,6 +79,7 @@ namespace dnntung.Tutorial
 
         public void TryInitNewMission()
         {
+            if (Common.gameConfig?.Tutorial?.Data == null) return;
             if (string.IsNullOrEmpty(Common.gameConfig.Tutorial.Data.CurrentMissionId))
             {
                 Common.gameConfig.Tutorial.GetNextMission(true, true);
@@ -87,6 +88,7 @@ namespace dnntung.Tutorial
 
         private void OnEnable()
         {
+            if (Common.gameConfig?.Tutorial == null) return;
             Common.gameConfig.Tutorial.OnNewSignal += HandleOnNewSignal;
             if (IsLoaded)
             {
@@ -97,76 +99,86 @@ namespace dnntung.Tutorial
 
         private void OnDisable()
         {
+            if (Common.gameConfig?.Tutorial == null) return;
             Common.gameConfig.Tutorial.OnNewSignal -= HandleOnNewSignal;
         }
 
         private  void HandleOnNewSignal(TutorialSignalData signalData)
         {
+            if (signalData == null)
+            {
+                Common.gameConfig?.Tutorial?.Next();
+                return;
+            }
             Logger.Info("@dnntung: HandleOnNewSignal: " + JsonConvert.SerializeObject(signalData));
 
             switch (signalData.Signal)
             {
                 case TutorialSignal.AchievementCompleted:
                 {
-                    //BACKGROUND VOLUME FADE
-                    SoundManager.Instance.SetBgVolumeFade(0,0.5f);
-                    
-                    ModalController.Instance.OpenModal(_rewardPopup, modal =>
+                    var achievementId = signalData.Data?.AchievementId;
+                    if (!string.IsNullOrEmpty(achievementId) && ModalController.Instance != null && _rewardPopup != null)
                     {
-                        var controller = modal.GetComponent<ModalMissionReward>();
-                        controller.SetData(ModalMissionReward.TypeMissionReward.Accomplished, signalData.Data.AchievementId);
+                        //BACKGROUND VOLUME FADE
+                        SoundManager.Instance?.SetBgVolumeFade(0,0.5f);
                         
-                        // controller.OnComplete += () =>
-                        // {
-                        //     Common.gameConfig.Tutorial.ScheduleBroadcast(new()
-                        //     {
-                        //         Signal = TutorialSignal.AchievementClaimable,
-                        //         Data= new()
-                        //         {
-                        //             AchievementId = Common.gameConfig.Tutorial.Data.CurrentMissionId
-                        //         }
-                        //     });
-                        // };
-                        
-                        Canvas _canvas; //in case modal layer gacha rune > layer modal rewardMission 
-                        if (modal.TryGetComponent<Canvas>(out _canvas))
+                        ModalController.Instance.OpenModal(_rewardPopup, modal =>
                         {
-                            _canvas.sortingLayerName = "RewardSubscenes";
-                            _canvas.sortingOrder = 5;
-                        }
-                    });
+                            var controller = modal != null ? modal.GetComponent<ModalMissionReward>() : null;
+                            if (controller != null)
+                            {
+                                controller.SetData(ModalMissionReward.TypeMissionReward.Accomplished, achievementId);
+                            }
+                            
+                            Canvas _canvas; //in case modal layer gacha rune > layer modal rewardMission 
+                            if (modal != null && modal.TryGetComponent<Canvas>(out _canvas))
+                            {
+                                _canvas.sortingLayerName = "RewardSubscenes";
+                                _canvas.sortingOrder = 5;
+                            }
+                        });
+                    }
                     
-                    Common.gameConfig.Tutorial.Next();
+                    Common.gameConfig?.Tutorial?.Next();
                     break;
                 }
                 case TutorialSignal.TaskCompleted:
                 {
-                    var mission = Common.BaseTutorialMissionContentData.Mission.FirstOrDefault(m => m.Id == signalData.Data.MissionId);
+                    var missionId = signalData.Data?.MissionId;
+                    var mission = Common.BaseTutorialMissionContentData?.Mission?.FirstOrDefault(m => m != null && m.Id == missionId);
                     if (mission == null)
                     {
-                        Logger.Error("@dnntung: Mission not found");
+                        Logger.Warning("TutorialSignalHandler", $"Mission '{missionId}' not found for TaskCompleted.");
+                        Common.gameConfig?.Tutorial?.Next();
+                        return;
+                    }
+
+                    if (ModalController.Instance == null || _smallAlertPopup == null)
+                    {
+                        Common.gameConfig?.Tutorial?.Next();
                         return;
                     }
                     
-                   // SoundManager.Instance.SetBgVolumeFade(0,0.4f); //open again soundBr when close modal
-                    
-                    ModalController.Instance.OpenModal(_smallAlertPopup, modal  =>
+                    ModalController.Instance.OpenModal(_smallAlertPopup, modal =>
                     {
-                     
-                        
-                        var task = mission.CurrentLang.Tasks.ElementAtOrDefault(signalData.Data.TaskIndex);
+                        var task = mission.CurrentLang?.Tasks?.ElementAtOrDefault(signalData.Data.TaskIndex);
                         if (task == null)
                         {
-                            Logger.Error("@dnntung: Task not found");
+                            Logger.Warning("TutorialSignalHandler", $"Task {signalData.Data.TaskIndex} not found for mission '{missionId}'.");
+                            Common.gameConfig?.Tutorial?.Next();
                             return;
                         }
                         
-                        ModalSuccessTutorial modalNoti = modal.GetComponent<ModalSuccessTutorial>();
-                        modalNoti.SetData(mission.CurrentLang.Name, task.Name );
+                        ModalSuccessTutorial modalNoti = modal != null ? modal.GetComponent<ModalSuccessTutorial>() : null;
+                        if (modalNoti == null)
+                        {
+                            Common.gameConfig?.Tutorial?.Next();
+                            return;
+                        }
+                        modalNoti.SetData(mission.CurrentLang.Name, task.Name);
                         StartCoroutine(modalNoti.DestroyTimer(2.5f, () =>
                         {
-                           // SoundManager.Instance.FadeInBgVolume(0.5f);
-                            Common.gameConfig.Tutorial.Next();
+                            Common.gameConfig?.Tutorial?.Next();
                         }));
                     },
                         showPopupAnimation:false,
@@ -175,77 +187,91 @@ namespace dnntung.Tutorial
                 }
                 case TutorialSignal.MissionUpdated:
                 {
-                    Common.gameConfig.Tutorial.Next();
+                    Common.gameConfig?.Tutorial?.Next();
                     break;
                 }
                 case TutorialSignal.AchievementClaimable:
                 {
-                    SoundManager.Instance.SetBgVolumeFade(0,0.4f); //open again soundBr when close modal
-                    ModalController.Instance.OpenModal(_rewardPopup, async modal =>
+                    var achievementId = signalData.Data?.AchievementId;
+                    if (!string.IsNullOrEmpty(achievementId) && ModalController.Instance != null && _rewardPopup != null)
                     {
-                        var controller = modal.GetComponent<ModalMissionReward>();
-                      
-                        controller.OnComplete += () =>
+                        SoundManager.Instance?.SetBgVolumeFade(0,0.4f); //open again soundBr when close modal
+                        ModalController.Instance.OpenModal(_rewardPopup, async modal =>
                         {
-                            SoundManager.Instance.FadeInBgVolume(0.5f); //open again soundBr when close modal
+                            var controller = modal != null ? modal.GetComponent<ModalMissionReward>() : null;
+                            if (controller == null) return;
+                          
+                            controller.OnComplete += () =>
+                            {
+                                SoundManager.Instance?.FadeInBgVolume(0.5f); //open again soundBr when close modal
+                                
+                                Common.gameConfig?.Tutorial?.GetNextMission(true);
+                                Common.gameConfig?.Tutorial?.TryEnd();
+                            };
                             
-                            Common.gameConfig.Tutorial.GetNextMission(true);
-                            Common.gameConfig.Tutorial.TryEnd();
-                        };
-                        
-                        controller.OnAfterDisplayReward = ReloadResourceByMission;
-                        
-                        Canvas _canvas; //in case modal layer gacha rune > layer modal rewardMission 
-                        if (modal.TryGetComponent<Canvas>(out _canvas))
-                        {
-                            _canvas.sortingLayerName = "RewardSubscenes";
-                            _canvas.sortingOrder = 5;
-                        }
-                        // Do something
-                        Logger.Info("HoaiNam", "HandleNewSignal.ClaimAchievement");
-                        try
-                        {
-                            await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, signalData.Data.AchievementId);
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.LogError($"Error claiming achievement: {ex.Message}");
-                            // Optional: Add additional error handling logic here, such as retrying or showing a user message
-                        }
+                            controller.OnAfterDisplayReward = ReloadResourceByMission;
+                            
+                            Canvas _canvas; //in case modal layer gacha rune > layer modal rewardMission 
+                            if (modal.TryGetComponent<Canvas>(out _canvas))
+                            {
+                                _canvas.sortingLayerName = "RewardSubscenes";
+                                _canvas.sortingOrder = 5;
+                            }
+                            // Do something
+                            Logger.Info("HoaiNam", "HandleNewSignal.ClaimAchievement");
+                            try
+                            {
+                                if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+                                {
+                                    await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, achievementId);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Debug.LogError($"Error claiming achievement: {ex.Message}");
+                            }
 
-                        controller.SetData(ModalMissionReward.TypeMissionReward.Resources, signalData.Data.AchievementId);
-                        
-                        //controller.AnimateFade();
-                    });
-                    Common.gameConfig.Tutorial.Next();
+                            controller.SetData(ModalMissionReward.TypeMissionReward.Resources, achievementId);
+                        });
+                    }
+                    Common.gameConfig?.Tutorial?.Next();
                     break;
                 }
                 case TutorialSignal.TuturialCompleted:
                 {
-                  //  ModalController.Instance.ShowAlert("Yayyyy!!!", "You have completed the tutorial!");
-                  SoundManager.Instance.SetBgVolumeFade(0,0.4f); //open again soundBr when close modal
-                  ModalController.Instance.OpenModal(_smallAlertPopup, modal =>
-                  {
-                      ModalSuccessTutorial modalNoti = modal.GetComponent<ModalSuccessTutorial>();
-                      modalNoti.ModalEndTutorial();
-                      StartCoroutine(modalNoti.DestroyTimer(3f, () =>
-                      {
-                          SoundManager.Instance.FadeInBgVolume(0.5f); //open again soundBr when close modal
-                      }));
-                  });                   
-                  Common.gameConfig.Tutorial.Next();
-                    
+                    if (ModalController.Instance != null && _smallAlertPopup != null)
+                    {
+                        SoundManager.Instance?.SetBgVolumeFade(0,0.4f); //open again soundBr when close modal
+                        ModalController.Instance.OpenModal(_smallAlertPopup, modal =>
+                        {
+                            ModalSuccessTutorial modalNoti = modal != null ? modal.GetComponent<ModalSuccessTutorial>() : null;
+                            if (modalNoti == null) return;
+                            modalNoti.ModalEndTutorial();
+                            StartCoroutine(modalNoti.DestroyTimer(3f, () =>
+                            {
+                                SoundManager.Instance?.FadeInBgVolume(0.5f); //open again soundBr when close modal
+                            }));
+                        });
+                    }
+                    Common.gameConfig?.Tutorial?.Next();
                     break;
                 }
                 case TutorialSignal.TutorialStarted:
                 {
-                    battleGuide.OnActionChange += OnAfterTutorialStarted;
-                    battleGuide.NextAction(50);
+                    if (battleGuide != null)
+                    {
+                        battleGuide.OnActionChange += OnAfterTutorialStarted;
+                        battleGuide.NextAction(50);
+                    }
+                    else
+                    {
+                        Common.gameConfig?.Tutorial?.Next();
+                    }
                     break;
                 }
             }
             
-            _data = Common.gameConfig.Tutorial.Data;
+            _data = Common.gameConfig?.Tutorial?.Data;
         }
 
 
@@ -253,8 +279,8 @@ namespace dnntung.Tutorial
         {
             if (index == 51)
             {
-                Common.gameConfig.Tutorial.Next();
-                battleGuide.OnActionChange -= OnAfterTutorialStarted;
+                Common.gameConfig?.Tutorial?.Next();
+                if (battleGuide != null) battleGuide.OnActionChange -= OnAfterTutorialStarted;
             }
         }
         
@@ -300,15 +326,18 @@ namespace dnntung.Tutorial
                 };
 
             
-            var rewardListIds = rewardList.Select(i => i.Id).ToList();
-                            
-            rewardListIds.ForEach(rewardId =>
+            if (rewardList != null)
             {
-                if(rewardId.Contains("GFTE-"))
-                    Common.gameConfig.AddGameFeatureToList(rewardId);
-            });
+                foreach (var reward in rewardList)
+                {
+                    if (reward?.Id != null && reward.Id.Contains("GFTE-"))
+                    {
+                        Common.gameConfig?.AddGameFeatureToList(reward.Id);
+                    }
+                }
+            }
 
-            if(reloadResourceByMissionId.TryGetValue(missionId, out var value))
+            if (!string.IsNullOrEmpty(missionId) && reloadResourceByMissionId.TryGetValue(missionId, out var value))
                 await GameStorage.ReloadResourceByCategories(value);
       
         }

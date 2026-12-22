@@ -30,10 +30,11 @@ namespace dnntung.Tutorial
         {
             get
             {
-                return Tasks.All(i => i);
+                return Tasks != null && Tasks.All(i => i);
             }
             set
             {
+                if (Tasks == null) return;
                 Logger.Info("TutorialProgressData", $"Force set Quest {Id} to {value}");
                 for (var i = 0; i < Tasks.Count; i++)
                 {
@@ -44,6 +45,7 @@ namespace dnntung.Tutorial
 
         public int GetUnFinishedTaskIndex()
         {
+            if (Tasks == null) return -1;
             var index = 0;
             var taskIndex = -1;
 

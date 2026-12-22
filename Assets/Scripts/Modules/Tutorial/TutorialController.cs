@@ -23,15 +23,23 @@ namespace dnntung.Tutorial
             // Get mission from game storage
             await Load();
             await SyncWithAchievement();
-            Common.gameConfig.Achievement.OnNotificationReceived += HandleOnNewAchievement;
+            if (Common.gameConfig?.Achievement != null)
+            {
+                Common.gameConfig.Achievement.OnNotificationReceived += HandleOnNewAchievement;
+            }
             return true;
         }
         
         public async Task SyncWithAchievement()
         {
+            if (_data?.Progress == null)
+            {
+                await Save(true);
+            }
+
             var claimableMissionId = "";
             var unfinishedMissionId = "";
-            var questDict = Common.gameConfig.GameStorage.QuestDictionary;
+            var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
             if (questDict == null || !questDict.TryGetValue(QuestCategories.tutorial.ToString(), out var rpcAchievements) || rpcAchievements?.Achievements == null)
             {
                 Logger.Warning("TutorialController", "QuestDictionary missing 'tutorial' key in offline mode; skipping SyncWithAchievement.");
@@ -40,17 +48,16 @@ namespace dnntung.Tutorial
             }
             foreach (var i in rpcAchievements.Achievements)
             {
-                
-                
-                var canClaim = QuestManager.CheckCanClaim(i);
-                var isClaimed = QuestManager.CheckIsClaimed(i);
+                if (i == null || string.IsNullOrEmpty(i.Id)) continue;
+
+                var canClaim = SafeCheckCanClaim(i);
+                var isClaimed = SafeCheckIsClaimed(i);
                 Logger.Info($"@dnntung: Checking achievement {i.Id}: " + JsonConvert.SerializeObject(i));
                 Logger.ConditionalInfo("@dnntung: Checking achievement -> canClaim", isTrue: canClaim);
                 Logger.ConditionalInfo("@dnntung: Checking achievement -> isClaimed", isTrue: isClaimed);
-                var missionIndex = _data.Progress.FindIndex(i2 => i2.Id == i.Id);
+                var missionIndex = _data.Progress.FindIndex(i2 => i2 != null && i2.Id == i.Id);
                 if (missionIndex < 0) continue;
 
-                
                 if (canClaim)
                 {
                     Logger.Info("@dnntung: Can claim achievement " + i.Id);
@@ -59,7 +66,7 @@ namespace dnntung.Tutorial
                     if (isClaimed)
                     {
                         Logger.Info("@dnntung: Is claimed achievement " + i.Id);
-                        _data.Progress[missionIndex].ClaimedAt = QuestManager.GetClaimTime(i);  
+                        _data.Progress[missionIndex].ClaimedAt = SafeGetClaimTime(i);
                         continue;
                     }
 
@@ -73,10 +80,8 @@ namespace dnntung.Tutorial
                 {
                     Logger.Info("@dnntung: Cannot claim achievement " + i.Id);
                     if (string.IsNullOrEmpty(unfinishedMissionId)) unfinishedMissionId = i.Id;
-                    if (_data.Progress[missionIndex].IsCompleted)
-                    {
-                        _data.Progress[missionIndex].IsCompleted = false;
-                    }
+                    // In offline mode, preserve locally completed tasks saved via Tutorial.Do()
+                    // so reloading before backend achievement values advance doesn't wipe progress.
                 }
             }
 
@@ -110,9 +115,16 @@ namespace dnntung.Tutorial
         private bool _updateNewVersion = false;
         public async Task Load()
         {
+            if (GQLController.Instance == null || Common.gameConfig?.Owner == null)
+            {
+                Logger.Warning("TutorialController", "GQLController or Owner missing; initializing local tutorial data.");
+                ToJson(true);
+                return;
+            }
+
             var storageJsonData = await GQLController.Instance.LoadStorage("private", GlobalConstants.STORAGE_KEY, Common.gameConfig.Owner.id);
 			
-            if (storageJsonData == null)
+            if (storageJsonData == null || storageJsonData.data == null)
             {
                 Logger.Info("No tutorial data found. Creating new one");
                 await Save(true);
@@ -122,19 +134,19 @@ namespace dnntung.Tutorial
             try
             {
                 var storageData = JsonConvert.DeserializeObject<TutorialStorageData>(storageJsonData.data.ToString());
-                if (storageData.Version != GlobalConstants.VERSION)
+                if (storageData == null || storageData.Version != GlobalConstants.VERSION)
                 {
                     _updateNewVersion = true;
                     await Save(true);
                     return;
                 }
 
+                storageData.Progress ??= GetProgressFromJson();
                 _data = storageData;
             }
             catch (Exception e)
             {
-                Logger.Error("Error loading tutorial data");
-                Logger.Exception(e);
+                Logger.Warning("TutorialController", $"Error loading tutorial data; resetting cleanly: {e.Message}");
                 await Save(true);
                 return;
             }
@@ -144,16 +156,16 @@ namespace dnntung.Tutorial
         {
 
             var dataString = ToJson(overwrite);
+            if (GQLController.Instance == null) return;
             
             try
             {
-                await GQLController.Instance.SaveStorage("private", GlobalConstants.STORAGE_KEY,dataString ,
+                await GQLController.Instance.SaveStorage("private", GlobalConstants.STORAGE_KEY, dataString,
                     false);
             }
             catch (Exception e)
             {
-                Logger.Error("Error saving tutorial data");
-                Logger.Exception(e);
+                Logger.Warning("TutorialController", $"Error saving tutorial data: {e.Message}");
             }
         }
 
@@ -173,12 +185,17 @@ namespace dnntung.Tutorial
         public List<TutorialProgressData> GetProgressFromJson()
         {
             var rs = new List<TutorialProgressData>();
-            Common.BaseTutorialMissionContentData.Mission.ForEach(i =>
+            var missions = Common.BaseTutorialMissionContentData?.Mission;
+            if (missions == null) return rs;
+
+            missions.ForEach(i =>
             {
+                if (i == null || string.IsNullOrEmpty(i.Id)) return;
+                var taskSource = i.Vi?.Tasks ?? i.En?.Tasks;
                 rs.Add(new ()
                 {
                     Id = i.Id,
-                    Tasks = i.Vi.Tasks.Select(t => false).ToList()
+                    Tasks = taskSource?.Select(t => false).ToList() ?? new List<bool>()
                 });
             });
             return rs;
@@ -186,20 +203,20 @@ namespace dnntung.Tutorial
         
         public void ScheduleBroadcast(TutorialSignalData data, bool forceEnqueueOnly = false)
         {
+            if (data == null) return;
+
             // Prevent queuing duplicated
             if (_queue.Any(i =>
-                {
-                    return i.Data != null && i.Data.MissionId == data.Data.MissionId
-                           && i.Data.TaskIndex == data.Data.TaskIndex
-                           && i.Signal == data.Signal;
-                }))
+                i != null &&
+                i.Signal == data.Signal &&
+                i.Data?.MissionId == data.Data?.MissionId &&
+                i.Data?.TaskIndex == data.Data?.TaskIndex &&
+                i.Data?.AchievementId == data.Data?.AchievementId))
             {
                 return;
             }
             
-            // Logger.Info("HoaiNam","@dnntung: Queuing signal "+ JsonConvert.SerializeObject(data));
             _queue.Enqueue(data);
-            // Logger.ConditionalInfo("HoaiNam","@dnntung: IsBroadcasting", isTrue: IsBroadcasting);
             if (!IsBroadcasting && !forceEnqueueOnly)
             {
                 BroadcastSignal();
@@ -208,13 +225,13 @@ namespace dnntung.Tutorial
 
         public void TryEnd(bool shouldSave = true)
         {
-            if (_data.CompletedAt != null) return;
-            if (_data.Progress.All(i => i.IsCompleted))
+            if (_data?.Progress == null || _data.CompletedAt != null) return;
+            if (_data.Progress.Count > 0 && _data.Progress.All(i => i != null && i.IsCompleted))
             {
                 Logger.NotificationInfo("@dnntung: All missions completed");
                 
                 _data.CompletedAt = DateTime.Now;
-                if(shouldSave) Save();
+                if (shouldSave) Save();
                 
                 ScheduleBroadcast(new TutorialSignalData()
                 {
@@ -225,10 +242,10 @@ namespace dnntung.Tutorial
 
         public void TryClaimReward(string missionId, bool shouldSave = true)
         {
-            var missionIndex = _data.Progress.FindIndex(i => i.Id == missionId);
+            if (_data?.Progress == null || string.IsNullOrEmpty(missionId)) return;
+            var missionIndex = _data.Progress.FindIndex(i => i != null && i.Id == missionId);
             if (missionIndex < 0) return;
             if (!_data.Progress[missionIndex].IsCompleted) return;
-            // if (_data.Progress[missionIndex].ClaimedAt != null) return;
             _data.Progress[missionIndex].ClaimedAt = DateTime.Now;
             
             if (shouldSave) Save();
@@ -244,6 +261,7 @@ namespace dnntung.Tutorial
 
         private void TryStart(bool shouldSave = true)
         {
+            if (_data == null) return;
             // If is first mission
             if (_data.StartedAt == null)
             {
@@ -259,15 +277,19 @@ namespace dnntung.Tutorial
 
         public void GetNextMission(bool shouldBroadcast = false, bool shouldReset = false, bool shouldSave = true)
         {
-            var currentMissionIndex = _data.Progress.FindIndex(i => i.Id == _data.CurrentMissionId);
-            if (currentMissionIndex > -1 && currentMissionIndex < _data.Progress.Count - 1)
+            if (_data?.Progress == null) return;
+            var missions = Common.BaseTutorialMissionContentData?.Mission;
+            if (missions == null || missions.Count == 0) return;
+
+            var currentMissionIndex = _data.Progress.FindIndex(i => i != null && i.Id == _data.CurrentMissionId);
+            if (currentMissionIndex > -1 && currentMissionIndex + 1 < _data.Progress.Count && currentMissionIndex + 1 < missions.Count)
             {
-                _data.CurrentMissionId = Common.BaseTutorialMissionContentData.Mission[currentMissionIndex + 1].Id;
+                _data.CurrentMissionId = missions[currentMissionIndex + 1].Id;
             }
             else if (shouldReset)
             {
                 // Get first mission
-                _data.CurrentMissionId = Common.BaseTutorialMissionContentData.Mission[0].Id;            
+                _data.CurrentMissionId = missions[0].Id;
             }
             else
             {
@@ -288,10 +310,10 @@ namespace dnntung.Tutorial
 
         private void HandleOnNewAchievement(AchievementAcquiredData data)
         {
+            if (data == null || string.IsNullOrEmpty(data.AchievementId) || !data.AchievementId.StartsWith("NV")) return;
+            if (_data?.Progress == null) return;
 
-            if (!data.AchievementId.StartsWith("NV")) return;
-
-            var missionIndex = _data.Progress.FindIndex(i => i.Id == data.AchievementId);
+            var missionIndex = _data.Progress.FindIndex(i => i != null && i.Id == data.AchievementId);
             if (missionIndex < 0)
             {
                 return;
@@ -299,20 +321,23 @@ namespace dnntung.Tutorial
             
             Logger.Info("@dnntung: Handling new achievement " + JsonConvert.SerializeObject(data));
             
-            for (var i = 0; i < _data.Progress[missionIndex].Tasks.Count; i++)
+            var tasks = _data.Progress[missionIndex].Tasks;
+            if (tasks != null)
             {
-                var isCompleted = _data.Progress[missionIndex].Tasks[i];
-                if (isCompleted) continue;
-                _data.Progress[missionIndex].Tasks[i] = true;
-                ScheduleBroadcast(new()
+                for (var i = 0; i < tasks.Count; i++)
                 {
-                    Signal = TutorialSignal.TaskCompleted,
-                    Data = new()
+                    if (tasks[i]) continue;
+                    tasks[i] = true;
+                    ScheduleBroadcast(new()
                     {
-                        MissionId = data.AchievementId,
-                        TaskIndex = i
-                    }
-                });
+                        Signal = TutorialSignal.TaskCompleted,
+                        Data = new()
+                        {
+                            MissionId = data.AchievementId,
+                            TaskIndex = i
+                        }
+                    });
+                }
             }
             
             ScheduleBroadcast(new TutorialSignalData()
@@ -323,7 +348,6 @@ namespace dnntung.Tutorial
                     AchievementId = data.AchievementId
                 }
             });
-            
         }
 
         private void BroadcastSignal()
@@ -342,7 +366,7 @@ namespace dnntung.Tutorial
         {
             if (!_queue.Any() && shouldGetCurrentMission)
             {
-                if (string.IsNullOrEmpty(_data.CurrentMissionId))
+                if (string.IsNullOrEmpty(_data?.CurrentMissionId))
                 {
                     GetNextMission(true);
                 }
@@ -370,6 +394,7 @@ namespace dnntung.Tutorial
             // Logger.NotificationInfo("@dnntung: Next signal. Current queue length: " + _queue.Count);
             if (!_queue.Any())
             {
+                IsBroadcasting = false;
                 return;
             }
             _queue.Dequeue();
@@ -379,7 +404,10 @@ namespace dnntung.Tutorial
 
         public void CleanUp()
         {
-            Common.gameConfig.Achievement.OnNotificationReceived -= HandleOnNewAchievement;
+            if (Common.gameConfig?.Achievement != null)
+            {
+                Common.gameConfig.Achievement.OnNotificationReceived -= HandleOnNewAchievement;
+            }
 
             _data = null;
         }
@@ -395,30 +423,51 @@ namespace dnntung.Tutorial
         /// </param>
         public void Do(string actionCode, bool force = false)
         {
-            var missionId = actionCode.Split('_')[0];
-            
+            if (string.IsNullOrWhiteSpace(actionCode)) return;
+            if (_data?.Progress == null)
+            {
+                Logger.Warning("TutorialController", $"Ignoring tutorial action '{actionCode}': tutorial data not initialized.");
+                return;
+            }
+
+            var parts = actionCode.Split('_');
+            if (parts.Length < 2 || !int.TryParse(parts[1], out var oneBasedTaskIndex))
+            {
+                Logger.Warning("TutorialController", $"Ignoring malformed tutorial action code: '{actionCode}'.");
+                return;
+            }
+
+            var missionId = parts[0];
             Logger.NotificationInfo("@dnntung: Doing action " + actionCode);
             
-            if (missionId != _data.CurrentMissionId && !force )
+            if (missionId != _data.CurrentMissionId && !force)
             {
-                Logger.Error($"Not the current mission. Current mission is {_data.CurrentMissionId}, action mission is {missionId}");
+                Logger.Warning("TutorialController", $"Skipping out-of-order tutorial action '{actionCode}'. Current mission is '{_data.CurrentMissionId}', action mission is '{missionId}'.");
                 return;
             }
             
-            var taskIndex = int.Parse(actionCode.Split('_')[1]) - 1;
-            
-            var missionIndex = _data.Progress.FindIndex(i => i.Id == missionId);
+            var taskIndex = oneBasedTaskIndex - 1;
+            var missionIndex = _data.Progress.FindIndex(i => i != null && i.Id == missionId);
             if (missionIndex < 0 || missionIndex >= _data.Progress.Count)
             {
-                Logger.Error("Mission not found");
+                Logger.Warning("TutorialController", $"Tutorial mission '{missionId}' not found for action '{actionCode}'.");
                 return;
             }
-            if (_data.Progress[missionIndex].Tasks[taskIndex])
+
+            var missionProgress = _data.Progress[missionIndex];
+            if (missionProgress.Tasks == null || taskIndex < 0 || taskIndex >= missionProgress.Tasks.Count)
             {
-                Logger.Error("Task already completed");
+                Logger.Warning("TutorialController", $"Tutorial task index {taskIndex} out of range for mission '{missionId}' (action '{actionCode}').");
                 return;
             }
-            _data.Progress[missionIndex].Tasks[taskIndex] = true;
+
+            if (missionProgress.Tasks[taskIndex])
+            {
+                Logger.Warning("TutorialController", $"Tutorial task already completed for action '{actionCode}'.");
+                return;
+            }
+
+            missionProgress.Tasks[taskIndex] = true;
             
             Save();
             ScheduleBroadcast(new TutorialSignalData()
@@ -430,32 +479,38 @@ namespace dnntung.Tutorial
                     TaskIndex = taskIndex
                 }
             });
-            
-            // Do something here
-            // DEBUG ONLY
-#if UNITY_EDITOR
-            // if (_data.Progress[missionIndex].IsCompleted)
-            // {
-            //     HandleOnNewAchievement(new AchievementAcquiredData()
-            //     {
-            //         AchievementId = missionId
-            //     });
-            // }
-#endif
+
+            // In offline mode there is no push notification from Nakama when all tasks finish,
+            // so emit AchievementCompleted directly once the mission's tasks are all done.
+            if (missionProgress.IsCompleted)
+            {
+                HandleOnNewAchievement(new AchievementAcquiredData()
+                {
+                    AchievementId = missionId
+                });
+            }
         }
         public async Task TryClaimOnLoadGame()
         {
-            var questDict = Common.gameConfig.GameStorage.QuestDictionary;
+            if (_data?.Progress == null) return;
+            var questDict = Common.gameConfig?.GameStorage?.QuestDictionary;
             if (questDict == null || !questDict.TryGetValue(QuestCategories.tutorial.ToString(), out var tutorialGroup) || tutorialGroup?.Achievements == null)
             {
                 Logger.Warning("TutorialController", "QuestDictionary missing 'tutorial' key in offline mode; skipping TryClaimOnLoadGame.");
                 return;
             }
-            var tutoriaList = tutorialGroup.Achievements.ToList();
-            for (int i = 0; i < Common.BaseTutorialMissionContentData.Mission.Count && i < tutoriaList.Count; i++)
+            var missions = Common.BaseTutorialMissionContentData?.Mission;
+            if (missions == null) return;
+
+            var tutorialList = tutorialGroup.Achievements.Where(a => a != null && !string.IsNullOrEmpty(a.Id)).ToList();
+            foreach (var mission in missions)
             {
-                string missionId = "NV" + (i + 1);  // Tạo missionId từ NV1 đến NV10
-                await TryClaimMission(missionId,tutoriaList[i]);  // Gọi hàm TryClaimOnLoadGame cho mỗi mission
+                if (mission == null || string.IsNullOrEmpty(mission.Id)) continue;
+                var achievement = tutorialList.FirstOrDefault(a => a.Id == mission.Id);
+                if (achievement != null)
+                {
+                    await TryClaimMission(mission.Id, achievement);
+                }
             }
             //after claim -> reload resource in game
             await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>()
@@ -471,16 +526,51 @@ namespace dnntung.Tutorial
         /// rào lại trường hợp khi user vào lại game -> kiểm tra xem đã NV nào đã xong and chưa nhận -> claim reward
         /// </summary>
         /// <param name="missionId"></param>
-        private async Task TryClaimMission(string missionId,RpcAchievement tutorialAchive)
+        private async Task TryClaimMission(string missionId, RpcAchievement tutorialAchive)
         {
-            var missionIndex = _data.Progress.FindIndex(i => i.Id == missionId);
+            if (_data?.Progress == null || tutorialAchive == null || string.IsNullOrEmpty(missionId)) return;
+            if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
+
+            var missionIndex = _data.Progress.FindIndex(i => i != null && i.Id == missionId);
             if (missionIndex < 0) return;
-            if (QuestManager.CheckIsClaimed(tutorialAchive)) return;
-            if (_data.Progress[missionIndex].IsCompleted && QuestManager.CheckCanClaim(tutorialAchive))
+            if (SafeCheckIsClaimed(tutorialAchive)) return;
+            if (_data.Progress[missionIndex].IsCompleted && SafeCheckCanClaim(tutorialAchive))
             {
                 await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, missionId);
             }
-            
+        }
+
+        private static bool SafeCheckCanClaim(RpcAchievement achievement)
+        {
+            if (achievement == null || achievement.Values == null) return false;
+            try
+            {
+                return QuestManager.CheckCanClaim(achievement);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static bool SafeCheckIsClaimed(RpcAchievement achievement)
+        {
+            if (achievement == null || string.IsNullOrWhiteSpace(achievement.ClaimTime)) return false;
+            if (!DateTime.TryParse(achievement.ClaimTime, out _)) return false;
+            try
+            {
+                return QuestManager.CheckIsClaimed(achievement);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private static DateTime? SafeGetClaimTime(RpcAchievement achievement)
+        {
+            if (achievement == null || string.IsNullOrWhiteSpace(achievement.ClaimTime)) return null;
+            return DateTime.TryParse(achievement.ClaimTime, out var parsed) ? parsed : (DateTime?)null;
         }
 
         #region namdh - temp fix
@@ -492,20 +582,22 @@ namespace dnntung.Tutorial
         /// </summary>
         private void FixTutorialStorageProgress_29_10_2024()
         {
-            if (_data is null) return;
+            if (_data?.Progress == null) return;
             var currentMissionId = _data.CurrentMissionId;
+            if (string.IsNullOrEmpty(currentMissionId)) return;
 
             for (var index = _data.Progress.Count - 1; index > 0; index--)
             {
                 var mission = _data.Progress[index];
+                if (mission?.Id == null || mission.Id.Length <= 2) continue;
                 try
                 {
                     // get claim time from previous mission for every mission after mission 3
                     // because every mission after NV3 moved up 1 index in V3
                     if (int.TryParse(mission.Id[2..], out int idNumber) && idNumber >= 4)
                     {
-                        var prevMission = _data .Progress[index - 1];
-                        mission.ClaimedAt = prevMission.ClaimedAt;
+                        var prevMission = _data.Progress[index - 1];
+                        if (prevMission != null) mission.ClaimedAt = prevMission.ClaimedAt;
                     }
                 }
                 catch (Exception e)
@@ -515,7 +607,7 @@ namespace dnntung.Tutorial
                 
             }
 
-            if (!currentMissionId.StartsWith("NV")) return;
+            if (!currentMissionId.StartsWith("NV") || currentMissionId.Length <= 2) return;
             if (!int.TryParse(currentMissionId[2..], out var missionIndex)) return;
             bool skipCurrentMission = false;
             // If in V2, Id is >= NV4 then Mission index has already increase 1 index in V3
@@ -527,8 +619,8 @@ namespace dnntung.Tutorial
             // If all task has finished
             else if (missionIndex == 3)
             {
-                var currentTasks = (Common.gameConfig.Tutorial.Data.Progress.Find(m => m.Id == "NV3")).Tasks;
-                var finishedTaskCount = currentTasks.Count(t => t);
+                var currentTasks = Common.gameConfig?.Tutorial?.Data?.Progress?.Find(m => m != null && m.Id == "NV3")?.Tasks;
+                var finishedTaskCount = currentTasks?.Count(t => t) ?? 0;
                 // If haven't done any task in mission NV3 => Stay in mission NV3
                 // Else switch to mission NV4
                 if (finishedTaskCount > 0)
@@ -539,9 +631,8 @@ namespace dnntung.Tutorial
 
             if (skipCurrentMission)
             {
-                // _data.CurrentMissionId = $"NV{++missionIndex}";
-                var currentMission = _data.Progress.Find(x => x.Id == currentMissionId);
-                currentMission.IsCompleted = true;
+                var currentMission = _data.Progress.Find(x => x != null && x.Id == currentMissionId);
+                if (currentMission != null) currentMission.IsCompleted = true;
                 GetNextMission();
             }
         }

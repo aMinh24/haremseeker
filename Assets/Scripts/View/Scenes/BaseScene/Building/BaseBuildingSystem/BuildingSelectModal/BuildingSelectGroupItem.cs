@@ -54,21 +54,23 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
     {
         Button.onClick.AddListener(async () =>
         {
+            if (buildingSelectModal == null || buildingData == null) return;
             var selectedSlot = buildingSelectModal.selectedSlot;
-            
+
             buildingSelectModal.buildingItemList =
                 buildingSelectModal.buildingItemList.FindAll((building) =>
-                    (building.buildingData.ResourceId != buildingData.ResourceId));
-            
+                    building?.buildingData != null && building.buildingData.ResourceId != buildingData.ResourceId);
+
             await AddBuildingToSlot(selectedSlot, buildingData);
         });
     }
-    
+
     private void Start()
     {
-      
+        if (_buildingData == null) return;
+
         nameTMP.text = Common.GetBuildingName(_buildingData.ResourceId);
-        
+
         if (
             starList.Count == 0 &&
             _buildingData.Rarity > 0
@@ -80,13 +82,16 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
                 starList.Add(star);
             }
         }
-        
-        
-        descTMP.text = Common.GetBuildingDesc(_buildingData.ResourceId).ToFormattedItemDescription(new Dictionary<string, string>());
-        
+
+
+        descTMP.text = (Common.GetBuildingDesc(_buildingData.ResourceId) ?? string.Empty).ToFormattedItemDescription(new Dictionary<string, string>());
+
         StartCoroutine(Common.RenderBuildingIcon(_buildingData.ResourceId, buildingImg));
-        
-        buildingSelectModal.buildingItemList.Add(gameObject.GetComponent<BuildingSelectGroupItem>());
+
+        if (buildingSelectModal?.buildingItemList != null)
+        {
+            buildingSelectModal.buildingItemList.Add(gameObject.GetComponent<BuildingSelectGroupItem>());
+        }
     }
 
     private void SetQuantity(int itemQuantity)
@@ -97,35 +102,45 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
 
     public async Task AddBuildingToSlot(BuildingSlotController selectedBuildingSlot, RpcResource buildingData)
     {
-        if (selectedBuildingSlot == null) return;
-        buildingSelectModal.SetLoaderState(true);
+        if (selectedBuildingSlot == null || buildingData == null) return;
+        buildingSelectModal?.SetLoaderState(true);
 
-        var property = string.IsNullOrEmpty(buildingData?.Properties)
-            ? null
-            : JsonConvert.DeserializeObject<BuildingProperty>(buildingData.Properties);
+        BuildingProperty property = null;
+        var rawProperties = buildingData.Properties?.Trim();
+        if (!string.IsNullOrEmpty(rawProperties) && rawProperties.StartsWith("{"))
+        {
+            try
+            {
+                property = JsonConvert.DeserializeObject<BuildingProperty>(rawProperties);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"BuildingSelectGroupItem: failed to parse BuildingProperty: {e.Message}");
+            }
+        }
         string productKey = null;
         if (property?.productRecipe?.Count > 0)
         {
-            productKey = property.productRecipe.First().Key;
+            productKey = property.productRecipe.FirstOrDefault().Key;
         }
 
         try
         {
             selectedBuildingSlot.baseBuildingController.addFakeBuilding(selectedBuildingSlot, buildingData);
-            buildingSelectModal.SetLoaderState(false);
+            buildingSelectModal?.SetLoaderState(false);
             ModalController.Instance.CloseModal(this.gameObject);
-            
+
             var rs = await ServerController.Instance.Rpc.AddResourceToMap(
                 Common.gameConfig.Session,
                 buildingData.Id,
                 selectedBuildingSlot.slotId,
                 productKey);
-            
+
             if (rs)
             {
                 // Tutorial
                 SetTutorialAction();
-                
+
                 await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>()
                 {
                     ResourceCategories.Building,
@@ -136,7 +151,7 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
             else
             {
                 selectedBuildingSlot.baseBuildingController.removeFakeBuilding(selectedBuildingSlot, buildingData);
-                
+
                 ModalController.Instance.ShowAlert(
                     "Error",
                     "Please try again"
@@ -145,19 +160,21 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
         }
         catch (Exception e)
         {
+            buildingSelectModal?.SetLoaderState(false);
             Logger.Info("Exception", "Add building to slot ERROR " + e);
             ModalController.Instance.ShowAlert(
                 "Error",
                 "Please try again"
             );
         }
-        
+
 
         return;
     }
-    
+
     private void SetTutorialAction()
     {
+        if (buildingData == null) return;
         switch (buildingData.ResourceId)
         {
             case "BD-15":

@@ -87,96 +87,89 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
 
     private IEnumerator Start()
     {
-        while (true)
+        while (_handler != null && !_handler.IsLoaded)
         {
-            if (_handler.IsLoaded) break;
             yield return new WaitForSeconds(0.2f);
         }
         
         Logger.Info("@dnntung: Tutorial Handler is loaded");
+        var tutorial = Common.gameConfig?.Tutorial;
+        if (tutorial?.Data == null) yield break;
       
-        _currentMission= GetMissonById(Common.gameConfig.Tutorial.Data.CurrentMissionId);
-        if (Common.gameConfig.Tutorial.Data.CompletedAt != null) _currentMission = null;
+        _currentMission = GetMissonById(tutorial.Data.CurrentMissionId);
+        if (tutorial.Data.CompletedAt != null) _currentMission = null;
         if (_currentMission != null)
         {
             Logger.Info("@dnntung: Current mission: " + JsonConvert.SerializeObject(_currentMission));
-            _containerTf.gameObject.SetActive(Common.gameConfig.Tutorial.Data.CompletedAt == null);
+            if (_containerTf != null) _containerTf.gameObject.SetActive(tutorial.Data.CompletedAt == null);
             RenderUI(onComplete: () =>
             {
-                Common.gameConfig.Tutorial.BroadcastLatestSignal();
+                Common.gameConfig?.Tutorial?.BroadcastLatestSignal();
             });
             
-            // todo
-            var progress = Common.gameConfig.Tutorial.Data.Progress.FirstOrDefault(progress =>
-                progress.Id == Common.gameConfig.Tutorial.Data.CurrentMissionId);
+            var progress = tutorial.Data.Progress?.FirstOrDefault(p =>
+                p != null && p.Id == tutorial.Data.CurrentMissionId);
             
-            ClaimBtn.gameObject.SetActive(progress?.IsCompleted ?? false);
+            if (ClaimBtn != null) ClaimBtn.gameObject.SetActive(progress?.IsCompleted ?? false);
         }
-        Common.gameConfig.Tutorial.OnNewSignal += HandleSignal;
+        tutorial.OnNewSignal += HandleSignal;
 
-        if (string.IsNullOrEmpty(Common.gameConfig.Tutorial.Data.CurrentMissionId))
+        if (string.IsNullOrEmpty(tutorial.Data.CurrentMissionId) && _handler != null)
         {
-            Logger.Info("@dnntung: IsBroadcasting =" + Common.gameConfig.Tutorial.IsBroadcasting);
+            Logger.Info("@dnntung: IsBroadcasting =" + tutorial.IsBroadcasting);
             _handler.TryInitNewMission();
         }
     }
     
     private void OnDestroy()
     {
-        Common.gameConfig.Tutorial.OnNewSignal -= HandleSignal;
+        if (Common.gameConfig?.Tutorial != null)
+        {
+            Common.gameConfig.Tutorial.OnNewSignal -= HandleSignal;
+        }
     }
 
     #region Flow
 
     private async void HandleSignal(TutorialSignalData signalData)
     {
+        var tutorial = Common.gameConfig?.Tutorial;
+        if (signalData == null || tutorial?.Data == null) return;
 
         switch (signalData.Signal)
         {
-          
             case TutorialSignal.TaskCompleted:
             {
-
                 StartCoroutine(Common.delayCoroutine(3f, () =>
                 {
-                    //NEED INPUT:
-                    //--ID current mission--
-                    //--Index in task complete ( list<int> ? )
-                    // string id = "NV1";
-                    // List<StatusTask> statusTask = new List<StatusTask>() { StatusTask.UnComplete, StatusTask.complete }; //
-                    string id = signalData.Data.MissionId;
-                    var mission = Common.gameConfig.Tutorial.Data.Progress.FirstOrDefault(i => i.Id == id);
-
-                    if (mission == null) return;
+                    string id = signalData.Data?.MissionId;
+                    var missionProgress = Common.gameConfig?.Tutorial?.Data?.Progress?.FirstOrDefault(i => i != null && i.Id == id);
+                    if (missionProgress?.Tasks == null) return;
                 
-                    var statusTask = mission.Tasks.Select(i => i ? StatusTask.complete : StatusTask.UnComplete).ToList();
+                    var statusTask = missionProgress.Tasks.Select(i => i ? StatusTask.complete : StatusTask.UnComplete).ToList();
                     RenderTask(statusTask);
                 }));
-                
                 break;
             }
             case TutorialSignal.TuturialCompleted:
             {
-                _containerTf.gameObject.SetActive(Common.gameConfig.Tutorial.Data.CompletedAt == null);
+                if (_containerTf != null) _containerTf.gameObject.SetActive(tutorial.Data.CompletedAt == null);
                 break;
             }
             case TutorialSignal.MissionUpdated:
             {
-                
                 await ToggleSlidingAnim(false);
                 
-                //NEED INPUT: --ID new mission--
-                // var id ="NV1";
-                string id = signalData.Data.MissionId;
-                //get current mission by id
-                _currentMission= GetMissonById(id);
-                if (_currentMission != null)
+                string id = signalData.Data?.MissionId;
+                _currentMission = GetMissonById(id);
+                if (_currentMission != null && ModalController.Instance != null && ModalSuccesTutorial != null)
                 {
-                    SoundManager.Instance.SetBgVolumeFade(0,0.5f);//OFF soundBr when open modal
+                    SoundManager.Instance?.SetBgVolumeFade(0,0.5f);//OFF soundBr when open modal
                     // open modal NEW MISSION
-                    ModalController.Instance.OpenModal(ModalSuccesTutorial, modal  =>
+                    ModalController.Instance.OpenModal(ModalSuccesTutorial, modal =>
                         {
-                            ModalSuccessTutorial modalNoti = modal.GetComponent<ModalSuccessTutorial>();
+                            ModalSuccessTutorial modalNoti = modal != null ? modal.GetComponent<ModalSuccessTutorial>() : null;
+                            if (modalNoti == null) return;
                             modalNoti.SetData(_currentMission);
                             
                             modalNoti.OnModalOpen = ValidateNotify;
@@ -184,12 +177,13 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
                             
                             StartCoroutine(modalNoti.DestroyTimer(3f, () =>
                             {
-                                SoundManager.Instance.FadeInBgVolume(0.5f);//OPEN soundBr when CLOSE modal
+                                SoundManager.Instance?.FadeInBgVolume(0.5f);//OPEN soundBr when CLOSE modal
                                 
-                                _containerTf.gameObject.SetActive(!string.IsNullOrEmpty(Common.gameConfig.Tutorial.Data.CurrentMissionId));
+                                if (_containerTf != null)
+                                    _containerTf.gameObject.SetActive(!string.IsNullOrEmpty(Common.gameConfig?.Tutorial?.Data?.CurrentMissionId));
                                 RenderUI(reRender:true);
 
-                                 ToggleSlidingAnim(true);
+                                ToggleSlidingAnim(true);
                             }));
                         },showPopupAnimation:false,backdropType:ModalBackdropType.Blur);
                 }
@@ -197,8 +191,8 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
             }
         }
         
-        var mission = Common.gameConfig.Tutorial.Data.Progress.FirstOrDefault(i => i.Id == Common.gameConfig.Tutorial.Data.CurrentMissionId);
-        ClaimBtn.gameObject.SetActive(mission?.IsCompleted ?? false);
+        var mission = Common.gameConfig?.Tutorial?.Data?.Progress?.FirstOrDefault(i => i != null && i.Id == Common.gameConfig?.Tutorial?.Data?.CurrentMissionId);
+        if (ClaimBtn != null) ClaimBtn.gameObject.SetActive(mission?.IsCompleted ?? false);
     }
 
     private void ValidateNotify(string missionId)
@@ -242,7 +236,7 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
                 // { "NV10", new List<ResourceCategories>() { ResourceCategories.Feature } }
             };
         
-        if(reloadResourceByMissionId.TryGetValue(missionId, out var value))
+        if (!string.IsNullOrEmpty(missionId) && reloadResourceByMissionId.TryGetValue(missionId, out var value))
             await GameStorage.ReloadResourceByCategories(value);
     }
 
@@ -261,8 +255,8 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
         }
         
         RenderReward();
-        var mission = Common.gameConfig.Tutorial.Data.Progress.FirstOrDefault(i => i.Id == _currentMission.Id);
-        var statusTask = mission.Tasks.Select(i => i ? StatusTask.complete : StatusTask.UnComplete).ToList();
+        var mission = Common.gameConfig?.Tutorial?.Data?.Progress?.FirstOrDefault(i => i != null && i.Id == _currentMission.Id);
+        var statusTask = mission?.Tasks?.Select(i => i ? StatusTask.complete : StatusTask.UnComplete).ToList();
         RenderTask(statusTask);
         
         yield return new WaitForEndOfFrame();
@@ -274,8 +268,8 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
     [Button]
     void ClaimReward()
     {
-        // Logger.Info(JsonConvert.SerializeObject(Common.gameConfig.Tutorial.Data));
-        Common.gameConfig.Tutorial.TryClaimReward(_currentMission.Id);
+        if (_currentMission == null) return;
+        Common.gameConfig?.Tutorial?.TryClaimReward(_currentMission.Id);
     }
     
     public void RenderUI(bool reRender=false, Action onComplete = null)
@@ -308,40 +302,28 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
         DestroyAllChill(parentTask);
         List<BaseTutorialMissionTask> tasks = null;
 
-        var mission = _currentMission.CurrentLang;
+        var mission = _currentMission?.CurrentLang;
+        if (mission == null) return;
 
-        tasks =mission.Tasks.ToList();
-        textNameTask.text = mission.Name;
+        tasks = mission.Tasks?.ToList();
+        if (textNameTask != null) textNameTask.text = mission.Name;
         
         if (tasks != null)
         {
-            
-
             for (int i = 0; i < tasks.Count; i++)
             {
                 GameObject objItem = Instantiate(PrefabDetailTask.gameObject, parentTask);
                 ItemTask task = objItem.GetComponent<ItemTask>();
-                bool status = false;
-                if (statusTasks != null)
-                {
-                    status = statusTasks[i] == StatusTask.complete;
-                }
+                bool status = statusTasks != null && i < statusTasks.Count && statusTasks[i] == StatusTask.complete;
     
-                // Sử dụng một biến cục bộ để lưu trữ giá trị hiện tại của tasks[i]
                 var currentTask = tasks[i];
                 objItem.SetActive(true);
-                task.SetData(status, currentTask.Name);
-                task.OnSelect = () => SelectTask(currentTask);
-                try
+                if (task != null)
                 {
-                   
+                    task.SetData(status, currentTask.Name);
+                    task.OnSelect = () => SelectTask(currentTask);
                 }
-                catch (Exception e)
-                {
-                }
-                
             }
-
         }
         else
         {
@@ -351,10 +333,7 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
     }
     private void RenderReward()
     {
-        List<string> rewards = null;
-
-       
-            rewards = _currentMission.CurrentLang.Rewards.ToList();
+        var rewards = _currentMission?.CurrentLang?.Rewards?.ToList();
         
         if (rewards != null)
         {
@@ -362,7 +341,8 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
             {
                 GameObject objItem = Instantiate(PrefabDetailReward, parentReward);
                 objItem.SetActive(true);
-                objItem.GetComponentInChildren<TMP_Text>().text = itemReward;
+                var label = objItem.GetComponentInChildren<TMP_Text>();
+                if (label != null) label.text = itemReward;
             }
         }
         else
@@ -408,11 +388,11 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
     private void SelectTask(BaseTutorialMissionTask taskTutorial)
     {
         Debug.Log("Click task");
-        SoundManager.Instance.PlaySfx(SfxClips.CardMove);
-        ModalController.Instance.OpenModal(ModalNotiGuides, modal =>
+        SoundManager.Instance?.PlaySfx(SfxClips.CardMove);
+        ModalController.Instance?.OpenModal(ModalNotiGuides, modal =>
         {
-            ModalNotiTutorial NotiTutorial = modal.GetComponent<ModalNotiTutorial>();
-            NotiTutorial.CurrentTask = taskTutorial;
+            ModalNotiTutorial NotiTutorial = modal != null ? modal.GetComponent<ModalNotiTutorial>() : null;
+            if (NotiTutorial != null) NotiTutorial.CurrentTask = taskTutorial;
         },showPopupAnimation:false);
     }
 
@@ -423,11 +403,8 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
 
     private BaseTutorialMissionContent GetMissonById(string id)
     {
-        var mission = Common.BaseTutorialMissionContentData.Mission.FirstOrDefault(i => i.Id == id);
-        if (mission == null) return null;
-
-        return mission;
-
+        if (string.IsNullOrEmpty(id)) return null;
+        return Common.BaseTutorialMissionContentData?.Mission?.FirstOrDefault(i => i != null && i.Id == id);
     }
 
     public async Task ClaimAchievement()

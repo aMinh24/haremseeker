@@ -82,7 +82,8 @@ public class CampaignModeModal : MonoBehaviour
     {
         _stage.enemyIds.ForEach(id =>
         {
-            var enemy = Common.gameConfig.Units.First(x => x.unitInfo.id == id);
+            var enemy = Common.gameConfig?.Units?.FirstOrDefault(x => x?.unitInfo != null && x.unitInfo.id == id);
+            if (enemy == null) return;
             var obj = Instantiate(avaEnemyPrefab);
             obj.transform.SetParent(avaEnemyTF);
             obj.transform.localScale = new Vector3(1f, 1f, 1f);

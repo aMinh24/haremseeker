@@ -35,13 +35,21 @@ public class MissionBuilding : MonoBehaviour
            skeletonAnimation.gameObject.transform.localScale = new Vector3(0f, 0f, 0f);
            this.GetComponent<CanvasGroup>().alpha = 0;
            
-           var building = Common.gameConfig.ServerBuildings.ToList().Find((building) => building.Id == buildingId);
+           var building = Common.gameConfig?.ServerBuildings?.FirstOrDefault(b => b != null && b.Id == buildingId);
+           if (building == null)
+           {
+               Logger.Warning("MissionBuilding", $"Building '{buildingId}' not found in ServerBuildings.");
+               var fallbackCg = this.GetComponent<CanvasGroup>();
+               if (fallbackCg != null) fallbackCg.alpha = 1;
+               if (_title != null) _title.text = Common.GetBuildingName(buildingId);
+               return;
+           }
            Debug.Log("Reward Tutorial building:"+building.Id);
-           star.SetActive(true); //default have 1*
+           if (star != null) star.SetActive(true); //default have 1*
 
            // Spine
            var config = Common.GetBuildingConfig(buildingId);
-           if (config != null)
+           if (config != null && skeletonAnimation != null)
            {
                StartCoroutine(Common.loadSkeleton(
                    config.skeletonAssetUri,
@@ -51,21 +59,39 @@ public class MissionBuilding : MonoBehaviour
                    }));
 
                await Task.Delay(200);
-               skeletonAnimation.gameObject.transform.localScale = new Vector3(0.34f, 0.34f, 0.34f);
+               if (skeletonAnimation != null)
+               {
+                   skeletonAnimation.gameObject.transform.localScale = new Vector3(0.34f, 0.34f, 0.34f);
+               }
            }
 
-           this.GetComponent<CanvasGroup>().DOFade(1, 0.2f).SetEase(Ease.InExpo);
-           skeletonAnimation.gameObject.GetComponent<SortingGroup>().sortingOrder = layerSpine;
-           var property = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
-          // Debug.Log("khoa Render building reward property2:" + property.element);
-           _title.text = Common.GetBuildingName(buildingId);
-           // Element
-           if (property.element != 0)
+           var canvasGroup = this.GetComponent<CanvasGroup>();
+           if (canvasGroup != null) canvasGroup.DOFade(1, 0.2f).SetEase(Ease.InExpo);
+           var sortingGroup = skeletonAnimation != null ? skeletonAnimation.gameObject.GetComponent<SortingGroup>() : null;
+           if (sortingGroup != null) sortingGroup.sortingOrder = layerSpine;
+
+           BuildingProperty property = null;
+           var rawProperties = building.Properties?.Trim();
+           if (!string.IsNullOrEmpty(rawProperties) && rawProperties.StartsWith("{"))
            {
-               _selectedElement = ElementParticleSystems.ElementAt(property.element - 1);
-               _selectedElement.gameObject.SetActive(true);
+               try
+               {
+                   property = JsonConvert.DeserializeObject<BuildingProperty>(rawProperties);
+               }
+               catch (Exception ex)
+               {
+                   Logger.Warning("MissionBuilding", $"Invalid JSON Properties for building '{buildingId}': {ex.Message}");
+               }
            }
-           _contentFitterRefresh.RefreshContentFitters();
+
+           if (_title != null) _title.text = Common.GetBuildingName(buildingId);
+           // Element
+           if (property != null && property.element > 0 && property.element <= ElementParticleSystems.Count)
+           {
+               _selectedElement = ElementParticleSystems[property.element - 1];
+               if (_selectedElement != null) _selectedElement.gameObject.SetActive(true);
+           }
+           if (_contentFitterRefresh != null) _contentFitterRefresh.RefreshContentFitters();
 
 
 

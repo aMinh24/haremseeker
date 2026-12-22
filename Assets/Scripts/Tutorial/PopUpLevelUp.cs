@@ -37,20 +37,20 @@ public class PopUpLevelUp : MonoBehaviour
 
     public void ViewAction()
     {
-        ModalController.Instance.CloseModal();
+        ModalController.Instance?.CloseModal();
         try
         {
+            if (CivicCentreModal == null || ModalController.Instance == null) return;
             ModalController.Instance.OpenModal(CivicCentreModal,
                 onModalSpawned: modal =>
                 {
-                    var controller = modal.GetComponent<CivicCentreController>();
-                    controller.SelectTab(0);
+                    var controller = modal != null ? modal.GetComponent<CivicCentreController>() : null;
+                    if (controller != null) controller.SelectTab(0);
                 });
         }
         catch (Exception e)
         {
-            Console.WriteLine(e);
-            throw;
+            Logger.Exception(e);
         }
         /*Common.LoadScene(GameScenes.CivicCentreUI, new RSLoadSceneData()
         {

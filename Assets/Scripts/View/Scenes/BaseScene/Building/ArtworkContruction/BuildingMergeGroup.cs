@@ -40,9 +40,23 @@ public class BuildingMergeGroup : MonoBehaviour
         id = building.ResourceId;
         label.text = Common.GetBuildingName(building.ResourceId);
 
-        var buildingProperty = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
-        
-        elementalSpriteRenderer.RenderElemental(elementImage,buildingProperty.element);
+        var raw = building?.Properties?.Trim();
+        BuildingProperty buildingProperty = null;
+        if (!string.IsNullOrEmpty(raw) && raw.StartsWith("{"))
+        {
+            try
+            {
+                buildingProperty = JsonConvert.DeserializeObject<BuildingProperty>(raw);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"BuildingMergeGroup: failed to parse BuildingProperty: {e.Message}");
+            }
+        }
+        if (buildingProperty != null)
+        {
+            elementalSpriteRenderer.RenderElemental(elementImage, buildingProperty.element);
+        }
     }
 
     public void CreateOrUpdateItem(RpcResource buildingData)

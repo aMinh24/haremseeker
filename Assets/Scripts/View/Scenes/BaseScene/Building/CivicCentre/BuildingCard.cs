@@ -77,12 +77,25 @@ public class BuildingCard : MonoBehaviour
         await GetProductionRateBonus();
     }
 
+    private static BuildingProperty TryDeserializeBuildingProperty(string properties)
+    {
+        var raw = properties?.Trim();
+        if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return null;
+        try
+        {
+            return JsonConvert.DeserializeObject<BuildingProperty>(raw);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"BuildingCard: failed to parse BuildingProperty: {e.Message}");
+            return null;
+        }
+    }
+
     public void SetDataBuilding(RpcResource building)
     {
- 
-        var buildingProperty = JsonConvert.DeserializeObject<BuildingProperty>(building.Properties);
-
-        var element = (int)buildingProperty.element;
+        var buildingProperty = TryDeserializeBuildingProperty(building?.Properties);
+        var element = buildingProperty != null ? (int)buildingProperty.element : 0;
         var sprite = elementBackgroundBuilding[element];
         imgElement.sprite = sprite;
         StartCoroutine(Common.RenderBuildingIcon(building.ResourceId, imgBuilding));
@@ -135,10 +148,10 @@ public class BuildingCard : MonoBehaviour
     {
         try
         {
-            var property = JsonConvert.DeserializeObject<BuildingProperty>(buildingCardData.Properties);
+            var property = TryDeserializeBuildingProperty(buildingCardData?.Properties);
             string productKey = null;
-            if (property.productRecipe?.Count > 0) {
-                productKey =property.productRecipe.First().Key;
+            if (property?.productRecipe?.Count > 0) {
+                productKey = property.productRecipe.FirstOrDefault().Key;
             }
             
             print("unit remove from building " +  buildingCardData.Id);
@@ -245,8 +258,10 @@ public class BuildingCard : MonoBehaviour
 
     public async Task GetProductionRateBonus()
     {
-        var property = JsonConvert.DeserializeObject<BuildingProperty>(_buildingCardData.Properties);
-        var productKey = property.productRecipe.First().Key ?? "";
+        var property = TryDeserializeBuildingProperty(_buildingCardData?.Properties);
+        var productKey = property?.productRecipe?.Count > 0
+            ? (property.productRecipe.FirstOrDefault().Key ?? "")
+            : "";
         
         int currentStat = 0;
         int baseStat = 0;

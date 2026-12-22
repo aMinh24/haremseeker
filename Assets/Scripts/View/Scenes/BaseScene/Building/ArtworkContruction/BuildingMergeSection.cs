@@ -92,11 +92,15 @@ public class BuildingMergeSection : MonoBehaviour
     {
         var targetBuildingGroupData = Common.gameConfig.GameStorage.Buildings.ToList()
             .FindAll(building => building.Value.ResourceId == buildingResourceId);
-        
-        var targetBuildingGroupFirstData = targetBuildingGroupData.First().Value;
+
+        if (targetBuildingGroupData.Count == 0) return;
+        var targetBuildingGroupFirstData = targetBuildingGroupData.FirstOrDefault().Value;
+        if (targetBuildingGroupFirstData?.ItemSets == null) return;
         var targetBuildingCategory = BuildingMergeCategoryList.Find(bCat => targetBuildingGroupFirstData.ItemSets.Contains(bCat.id));
+        if (targetBuildingCategory == null) return;
 
         var targetBuildingGroup = targetBuildingCategory.BuildingMergeGroupList.Find(bGroup => targetBuildingGroupFirstData.ResourceId == bGroup.id);
+        if (targetBuildingGroup == null) return;
 
         targetBuildingGroup.BuildingMergeItemList.ForEach((building) =>
         {
@@ -134,7 +138,9 @@ public class BuildingMergeSection : MonoBehaviour
 
             buildingMergeCategory.Reload = RefreshUI;
 
-            buildingMergeCategory.InitCategory(building.ItemSets.First());
+            var firstItemSet = building.ItemSets.FirstOrDefault();
+            if (string.IsNullOrEmpty(firstItemSet)) return;
+            buildingMergeCategory.InitCategory(firstItemSet);
 
             buildingMergeCategory.CreateOrUpdateGroup(building);
             BuildingMergeCategoryList.Add(buildingMergeCategory);

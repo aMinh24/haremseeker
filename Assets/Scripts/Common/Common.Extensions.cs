@@ -497,6 +497,7 @@ public static class MyExtensions
     }
     public static string ToFormattedItemDescription(this string text, Dictionary<string, string> replaceKeys, string localeKey = "en")
     {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
         try
         {
             return text.ToFormattedItemDescription(false, replaceKeys, localeKey).Item1;
@@ -524,6 +525,16 @@ public static class MyExtensions
         var statusFxs = new List<UnitStatus>();
         var resources = new List<ResourceDB>();
         var potions = new List<PotionData>();
+
+        if (string.IsNullOrEmpty(text))
+        {
+            return (string.Empty, new Dictionary<string, object>()
+            {
+                {"statusFxs", statusFxs},
+                {"resources", resources},
+                {"potions", potions}
+            });
+        }
 
         // Replacing custom keys
         if(replaceKeys != null){
