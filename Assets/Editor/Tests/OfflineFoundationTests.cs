@@ -629,7 +629,7 @@ namespace HaremSeeker.Editor.Tests
 
             var dailyRewards = AwaitWithTimeout(_router.ListDailyReward(_session));
             Assert.IsNotNull(dailyRewards);
-            Assert.IsNotEmpty(dailyRewards.ToList());
+            Assert.IsEmpty(dailyRewards.ToList()); // Unclaimed on fresh save; claim flow tested in LocalServicesFullTests.
 
             var achievements = AwaitWithTimeout(_router.ListAchievement(_session));
             Assert.IsNotNull(achievements);

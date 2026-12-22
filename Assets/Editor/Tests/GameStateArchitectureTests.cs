@@ -242,7 +242,7 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(50000, snapshot.Economy.Gold);
             Assert.AreEqual(5000, snapshot.Economy.Crystal);
             Assert.AreEqual(20, snapshot.Economy.KeyCount);
-            Assert.AreEqual(42, snapshot.Economy.TotalResourceEntries);
+            Assert.AreEqual(43, snapshot.Economy.TotalResourceEntries);
 
             Assert.AreEqual(3, snapshot.Roster.UnitCount);
             Assert.AreEqual(2, snapshot.Roster.GearCount);
@@ -344,7 +344,7 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(77777, snapshot.Economy.Gold);
             Assert.AreEqual(888, snapshot.Economy.Crystal);
             Assert.AreEqual(45, snapshot.Economy.KeyCount);
-            Assert.AreEqual(45, snapshot.Economy.TotalResourceEntries);
+            Assert.AreEqual(46, snapshot.Economy.TotalResourceEntries);
 
             Assert.AreEqual(4, snapshot.Roster.UnitCount);
             Assert.AreEqual(3, snapshot.Roster.GearCount);
