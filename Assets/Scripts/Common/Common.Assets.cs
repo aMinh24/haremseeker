@@ -543,10 +543,17 @@ public partial class Common
             cb?.Invoke(sprite);
         }, fallbackImage: fallbackPath);
     }
+    private static string NormalizeResourceIconId(string resourceId)
+    {
+        if (string.IsNullOrEmpty(resourceId)) return resourceId;
+        if (string.Equals(resourceId, "point", StringComparison.OrdinalIgnoreCase)) return "R-41";
+        if (string.Equals(resourceId, "xp", StringComparison.OrdinalIgnoreCase)) return "xp";
+        return resourceId;
+    }
     public static IEnumerator RenderResourceIcon(string resourceId, Image renderingImage, Action<Sprite> cb = null)
     {
         var fallbackPath = $"avatar/frame_avatar_null.png";
-        var path = $"resourceIcons/{resourceId}.png";
+        var path = $"resourceIcons/{NormalizeResourceIconId(resourceId)}.png";
 
         yield return loadSprite(path, (image, data, sprite) =>
         {
@@ -560,7 +567,7 @@ public partial class Common
     public static IEnumerator RenderResourceIcon(string resourceId, SpriteRenderer spriteRenderer, Action<Sprite> cb = null)
     {
         var fallbackPath = $"avatar/frame_avatar_null.png";
-        var path = $"resourceIcons/{resourceId}.png";
+        var path = $"resourceIcons/{NormalizeResourceIconId(resourceId)}.png";
         yield return loadSprite(path, (image, data, sprite) =>
         {
             if (spriteRenderer != null)

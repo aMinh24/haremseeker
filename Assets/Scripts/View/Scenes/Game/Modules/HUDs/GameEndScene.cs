@@ -352,7 +352,7 @@ namespace Game
                 game01.EndGame(isVictory);
                 var shouldSavePlay = new List<GameMode>() { GameMode.Watcher, GameMode.Playback, GameMode.Demo, GameMode.Simulation }.Contains(game01.Mode) == false;
                 var logData = game01.LogData;
-                var startedAt = logData?.startedAt ?? 0;
+                var startedAt = logData?.startedAt ?? DateTime.UtcNow;
                 var endedAt = logData?.endedAt ?? startedAt;
                 var gameTime = endedAt - startedAt;
                 var gameMode = game01.Mode;
