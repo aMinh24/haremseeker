@@ -179,6 +179,7 @@ public partial class Common
 
     public static void print(object obj)
     {
+        if (!Logger.EnableVerboseLogs) return;
         MonoBehaviour.print(obj);
     }
 
@@ -336,7 +337,7 @@ public partial class Common
             try
             {
                 File.WriteAllText(path, content);
-                Debug.Log("File written successfully: " + path);
+                if (Logger.EnableVerboseLogs) Debug.Log("File written successfully: " + path);
             }
             catch (IOException e)
             {
@@ -556,7 +557,7 @@ public partial class Common
         {
             cb?.Invoke();
             yield return new WaitForSeconds(delay);
-            Debug.Log("Repeat");
+            if (Logger.EnableVerboseLogs) Debug.Log("Repeat");
         }
     }
 
@@ -639,10 +640,17 @@ public partial class Common
     }
 
 
+    private const float ClearCacheCooldownSeconds = 30f;
+    private static float _lastClearCacheTime = -ClearCacheCooldownSeconds;
+    private static AsyncOperation _unloadUnusedAssetsOp;
+
     public static void ClearCache()
     {
-        Resources.UnloadUnusedAssets();
-        GC.Collect();
+        var now = Time.realtimeSinceStartup;
+        if (now - _lastClearCacheTime < ClearCacheCooldownSeconds) return;
+        if (_unloadUnusedAssetsOp != null && !_unloadUnusedAssetsOp.isDone) return;
+        _lastClearCacheTime = now;
+        _unloadUnusedAssetsOp = Resources.UnloadUnusedAssets();
     }
 
     public static async Task<PlayerCampaignModeData> GetPlayerData()
@@ -716,9 +724,12 @@ public partial class Common
         var processorCount = SystemInfo.processorCount;
         var processorType = SystemInfo.processorType;
 
-        Debug.Log($"System Memory: {systemMemorySize} MB");
-        Debug.Log($"Processor Count: {processorCount}");
-        Debug.Log($"Processor Type: {processorType}");
+        if (Logger.EnableVerboseLogs)
+        {
+            Debug.Log($"System Memory: {systemMemorySize} MB");
+            Debug.Log($"Processor Count: {processorCount}");
+            Debug.Log($"Processor Type: {processorType}");
+        }
 
         var deviceSettings = new Dictionary<string, int>();
 

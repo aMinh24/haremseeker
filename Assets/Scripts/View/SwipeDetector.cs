@@ -31,7 +31,7 @@ public class SwipeDetector : MonoBehaviour
 
         if (Input.touchSupported)
         {
-            Debug.Log("swipe detector | touch supported");
+            if (Logger.EnableVerboseLogs) Debug.Log("swipe detector | touch supported");
             
             foreach (Touch touch in Input.touches)
             {
@@ -60,7 +60,7 @@ public class SwipeDetector : MonoBehaviour
         
         if (Input.GetMouseButtonDown(0))
         {
-            Debug.Log("swipe detector | touch NOT supported");
+            if (Logger.EnableVerboseLogs) Debug.Log("swipe detector | touch NOT supported");
 
             _startPosition = Input.mousePosition;
             _isSwiping = true;
@@ -81,7 +81,7 @@ public class SwipeDetector : MonoBehaviour
     private void DetectSwipePosition()
     {
         Vector2 swipeDelta = _endPosition - _startPosition;
-        print("swipe detector | swipe magnitude " + swipeDelta.magnitude);
+        if (Logger.EnableVerboseLogs) print("swipe detector | swipe magnitude " + swipeDelta.magnitude);
         if (swipeDelta.magnitude > 100)
         {
             float x = swipeDelta.x;
@@ -91,12 +91,12 @@ public class SwipeDetector : MonoBehaviour
             {
                 if (x > 0)
                 {
-                    Debug.Log("swipe detector | Swipe Right");
+                    if (Logger.EnableVerboseLogs) Debug.Log("swipe detector | Swipe Right");
                     _swipeDirection = SwipeDirection.Right;
                 }
                 else
                 {
-                    Debug.Log("swipe detector | Swipe Left");
+                    if (Logger.EnableVerboseLogs) Debug.Log("swipe detector | Swipe Left");
                     _swipeDirection = SwipeDirection.Left;
                 }
             }
@@ -104,12 +104,12 @@ public class SwipeDetector : MonoBehaviour
             {
                 if (y > 0)
                 {
-                    Debug.Log("swipe detector | Swipe Up");
+                    if (Logger.EnableVerboseLogs) Debug.Log("swipe detector | Swipe Up");
                     _swipeDirection = SwipeDirection.Up;
                 }
                 else
                 {
-                    Debug.Log("swipe detector | Swipe Down");
+                    if (Logger.EnableVerboseLogs) Debug.Log("swipe detector | Swipe Down");
                     _swipeDirection = SwipeDirection.Down;
                 }
             }

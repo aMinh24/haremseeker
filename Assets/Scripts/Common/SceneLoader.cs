@@ -44,15 +44,21 @@ public class SceneLoader
     /// <returns>(3) Force restart scene</returns>
     private (GameScenes, RSInitSceneData, bool) GetSceneDataByDevice(GameScenes scene, bool forceRestartScene = false)
     {
-        // Return corresponding scene for device using isTablet variable
+        // Return corresponding scene for device using isTablet variable, never routing to disabled Tablet_* scenes
         switch (scene)
         {
             case GameScenes.Mobile_RoguelikeMapScene:
-                return (Common.IsTablet ? GameScenes.Tablet_RoguelikeMapScene : GameScenes.Mobile_RoguelikeMapScene, null, forceRestartScene);
+                return (ResolveDeviceScene(GameScenes.Mobile_RoguelikeMapScene, GameScenes.Tablet_RoguelikeMapScene), null, forceRestartScene);
             case GameScenes.Game01:
-                return (Common.IsTablet ? GameScenes.Tablet_Game01 : GameScenes.Game01, null, forceRestartScene);
+                return (ResolveDeviceScene(GameScenes.Game01, GameScenes.Tablet_Game01), null, forceRestartScene);
             case GameScenes.Mobile_CampaignMapScene:
-                return (Common.IsTablet ? GameScenes.Tablet_CampaignMapScene : GameScenes.Mobile_CampaignMapScene, null, forceRestartScene);
+                return (ResolveDeviceScene(GameScenes.Mobile_CampaignMapScene, GameScenes.Tablet_CampaignMapScene), null, forceRestartScene);
+            case GameScenes.Tablet_RoguelikeMapScene:
+                return (Application.CanStreamedLevelBeLoaded(scene.ToString()) ? scene : GameScenes.Mobile_RoguelikeMapScene, null, forceRestartScene);
+            case GameScenes.Tablet_Game01:
+                return (Application.CanStreamedLevelBeLoaded(scene.ToString()) ? scene : GameScenes.Game01, null, forceRestartScene);
+            case GameScenes.Tablet_CampaignMapScene:
+                return (Application.CanStreamedLevelBeLoaded(scene.ToString()) ? scene : GameScenes.Mobile_CampaignMapScene, null, forceRestartScene);
             case GameScenes.Mobile_ArenaModeScene:
                 return (GameScenes.BaseScene, new RSInitSceneData()
                 {
@@ -61,6 +67,15 @@ public class SceneLoader
             default:
                 return (scene, null, forceRestartScene);
         }
+    }
+
+    private static GameScenes ResolveDeviceScene(GameScenes defaultScene, GameScenes tabletScene)
+    {
+        if (Common.IsTablet && Application.CanStreamedLevelBeLoaded(tabletScene.ToString()))
+        {
+            return tabletScene;
+        }
+        return defaultScene;
     }
     
     public bool IsInOtherScene(GameScenes scene)

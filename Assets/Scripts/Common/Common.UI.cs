@@ -50,7 +50,7 @@ public partial class Common
     public static string FormatTextQuantity(string text, bool comparison)
     {
         var color = comparison ? "white" : "red";
-        print("color " + color);
+        if (Logger.EnableVerboseLogs) print("color " + color);
         return $"<color={color}>{text}</color>";
     }
 
@@ -63,7 +63,7 @@ public partial class Common
         var text = "";
         var color = "white";
         var requiredColor = "#F9DDA6"; // Mã màu F9DDA6
-        print($"number : {number}");
+        if (Logger.EnableVerboseLogs) print($"number : {number}");
 
         if (number >= 1000)
         {
@@ -736,41 +736,57 @@ public partial class Common
         if (value > max) return $"{max}+";
         return value.ToString();
     }
+    private static int _cachedScreenWidth = -1;
+    private static int _cachedScreenHeight = -1;
+    private static ScreenAspectRatio _cachedAspectRatio = ScreenAspectRatio.StandardRatio16_9;
+    private static bool _cachedIsTablet = false;
+
     public static ScreenAspectRatio GetAspectRatio()
     {
-        print(Screen.width + "x" + Screen.height);
+        var width = Screen.width;
+        var height = Screen.height;
+        if (width == _cachedScreenWidth && height == _cachedScreenHeight)
+        {
+            return _cachedAspectRatio;
+        }
 
-        var screenRatio = (float)Screen.width / Screen.height;
+        _cachedScreenWidth = width;
+        _cachedScreenHeight = height;
+
+        if (Logger.EnableVerboseLogs) print(width + "x" + height);
+
+        var screenRatio = height > 0 ? (float)width / height : 16f / 9f;
 
         const float tabletRatio = 4f / 3f;
         const float standardRatio = 16f / 9f;
-        const float wideRatio = 19.5f / 9f;
 
         if (screenRatio <= tabletRatio + 0.1f)
         {
-            return ScreenAspectRatio.iPadRatio4_3;
+            _cachedAspectRatio = ScreenAspectRatio.iPadRatio4_3;
         }
         else if (screenRatio <= standardRatio + 0.1f)
         {
-            return ScreenAspectRatio.StandardRatio16_9;
+            _cachedAspectRatio = ScreenAspectRatio.StandardRatio16_9;
         }
-        // else if ( screenRatio <= wideRatio - 0.1f )
-        // {
-        //     return ScreenAspectRatio.WideRatio195_9;
-        // }
         else
         {
-            return ScreenAspectRatio.WideRatio195_9;
+            _cachedAspectRatio = ScreenAspectRatio.WideRatio195_9;
         }
+
+        _cachedIsTablet = _cachedAspectRatio == ScreenAspectRatio.iPadRatio4_3;
+        if (Logger.EnableVerboseLogs) Logger.ConditionalInfo("Is tablet?", isTrue: _cachedIsTablet);
+        return _cachedAspectRatio;
     }
 
     public static bool IsTablet
     {
         get
         {
-            var rs = GetAspectRatio() == ScreenAspectRatio.iPadRatio4_3;
-            Logger.ConditionalInfo("Is tablet?", isTrue: rs);
-            return rs;
+            if (Screen.width != _cachedScreenWidth || Screen.height != _cachedScreenHeight)
+            {
+                GetAspectRatio();
+            }
+            return _cachedIsTablet;
         }
     }
 

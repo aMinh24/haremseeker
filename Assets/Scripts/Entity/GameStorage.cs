@@ -501,7 +501,7 @@ public partial class GameStorage
 		}
 		var json = JsonConvert.SerializeObject(Common.gameConfig.GameStorage);
 
-		Logger.Info("ToJson", json);
+		if (Logger.EnableVerboseLogs) Logger.Info("ToJson", json);
 		return json;
 	}
 
@@ -702,7 +702,7 @@ public partial class GameStorage
 		return dict;
 	}
 
-	public void RebuildLookupCaches()
+	private void RebuildResourceCache()
 	{
 		var resources = getResourceByCategory(ResourceCategories.Resource);
 		if (resources != null)
@@ -717,7 +717,10 @@ public partial class GameStorage
 			_cachedResourcesDictRef = null;
 			_cachedResourcesDictCount = -1;
 		}
+	}
 
+	private void RebuildBlueprintCache()
+	{
 		var blueprints = getResourceByCategory(ResourceCategories.Blueprint);
 		if (blueprints != null)
 		{
@@ -731,7 +734,10 @@ public partial class GameStorage
 			_cachedBlueprintsDictRef = null;
 			_cachedBlueprintsDictCount = -1;
 		}
+	}
 
+	private void RebuildGearCache()
+	{
 		if (Gears != null)
 		{
 			_gearByIdCache = BuildGearByIdDict(Gears);
@@ -748,7 +754,10 @@ public partial class GameStorage
 			_cachedGearsListFirst = null;
 			_cachedGearsListLast = null;
 		}
+	}
 
+	private void RebuildGearLevelCache()
+	{
 		if (GearLevels != null)
 		{
 			_gearLevelByKeyCache = BuildGearLevelByKeyDict(GearLevels);
@@ -765,6 +774,45 @@ public partial class GameStorage
 			_cachedGearLevelsListFirst = null;
 			_cachedGearLevelsListLast = null;
 		}
+	}
+
+	public void RebuildLookupCaches()
+	{
+		RebuildResourceCache();
+		RebuildBlueprintCache();
+		RebuildGearCache();
+		RebuildGearLevelCache();
+	}
+
+	internal void RebuildCachesForCategories(List<ResourceCategories> categories)
+	{
+		if (categories == null) return;
+		var rebuildResource = false;
+		var rebuildBlueprint = false;
+		var rebuildGear = false;
+		var rebuildGearLevel = false;
+		for (var i = 0; i < categories.Count; i++)
+		{
+			switch (categories[i])
+			{
+				case ResourceCategories.Resource:
+					rebuildResource = true;
+					break;
+				case ResourceCategories.Blueprint:
+					rebuildBlueprint = true;
+					break;
+				case ResourceCategories.Gear:
+					rebuildGear = true;
+					break;
+				case ResourceCategories.GearLevel:
+					rebuildGearLevel = true;
+					break;
+			}
+		}
+		if (rebuildResource) RebuildResourceCache();
+		if (rebuildBlueprint) RebuildBlueprintCache();
+		if (rebuildGear) RebuildGearCache();
+		if (rebuildGearLevel) RebuildGearLevelCache();
 	}
 
 	private void EnsureResourceCache()

@@ -62,7 +62,7 @@ public class ProgressBarController : MonoBehaviour
         set
         {
             _labelText = value;
-            print("value " + value);
+            if (Logger.EnableVerboseLogs) print("value " + value);
             if (!string.IsNullOrEmpty(value))
             {
                 label.gameObject.SetActive(true);

@@ -16,6 +16,7 @@ using Newtonsoft.Json.Linq;
 using Unity.VisualScripting;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.SceneManagement;
 
 public enum ModalSlideDirection
 {
@@ -114,6 +115,16 @@ public class ModalController : MonoBehaviour
 
     private bool _savedCursorVisibility;
     private ModalSlideDirection _direction = ModalSlideDirection.FromBottom;
+    private GameObject _cachedPoolRef;
+    private Canvas _cachedPoolCanvas;
+    private CanvasScaler _cachedPoolScaler;
+    private int _lastPoolSearchSceneHandle = int.MinValue;
+    private Camera _cachedBlurringCameraRef;
+    private UniversalAdditionalCameraData _cachedBlurringCameraData;
+    private bool _hasBlurState;
+    private bool _isBlurActive;
+
+    private static readonly Vector2 DefaultModalReferenceResolution = new Vector2(2796, 1290);
 
     public static float ModalAnimationDuration = 0.5f;
 
@@ -146,28 +157,82 @@ public class ModalController : MonoBehaviour
         Transform viewerSpawnableParent)
     {
         BlurringCamera = blurringCamera;
+        _cachedBlurringCameraRef = blurringCamera;
+        _cachedBlurringCameraData = blurringCamera != null ? blurringCamera.GetUniversalAdditionalCameraData() : null;
+        _hasBlurState = false;
+        _cachedPoolRef = null;
+        _cachedPoolCanvas = null;
+        _cachedPoolScaler = null;
+        _lastPoolSearchSceneHandle = int.MinValue;
         ModalViewingCamera = Instantiate(ModalViewingCameraTemplate, viewerSpawnableParent);
         ModalViewingCamera.gameObject.SetActive(true);
         BlurringProcessingVolume = blurringFilter;
 
-        BlurringCamera.RemoveLayerFromCullingMask(LayerMask.NameToLayer("Modal"));
-        // blurringCamera.RemoveLayerFromCullingMask(LayerMask.NameToLayer("FX"));
-        var cameraData = BlurringCamera.GetUniversalAdditionalCameraData();
-        cameraData.cameraStack.Add(ModalViewingCamera);
+        if (BlurringCamera != null)
+        {
+            BlurringCamera.RemoveLayerFromCullingMask(LayerMask.NameToLayer("Modal"));
+            if (_cachedBlurringCameraData != null)
+            {
+                _cachedBlurringCameraData.cameraStack.Add(ModalViewingCamera);
+            }
+        }
         return true;
+    }
+
+    private UniversalAdditionalCameraData GetBlurringCameraData()
+    {
+        if (BlurringCamera == null)
+        {
+            _cachedBlurringCameraRef = null;
+            _cachedBlurringCameraData = null;
+            return null;
+        }
+        if (!ReferenceEquals(BlurringCamera, _cachedBlurringCameraRef) || _cachedBlurringCameraData == null)
+        {
+            _cachedBlurringCameraRef = BlurringCamera;
+            _cachedBlurringCameraData = BlurringCamera.GetUniversalAdditionalCameraData();
+        }
+        return _cachedBlurringCameraData;
     }
 
     private (GameObject, bool) GetPool()
     {
         if (Pool != null) return (Pool, false);
-        Logger.InvalidInfo("No pool found! Getting pool");
 
-        Pool = GameObject.FindWithTag("ModalSpawner");
-        if (Pool != null) return (Pool, false);
+        var activeSceneHandle = SceneManager.GetActiveScene().handle;
+        if (_lastPoolSearchSceneHandle != activeSceneHandle)
+        {
+            _lastPoolSearchSceneHandle = activeSceneHandle;
+            Logger.InvalidInfo("No pool found! Getting pool");
+            Pool = GameObject.FindWithTag("ModalSpawner");
+            if (Pool != null)
+            {
+                CachePoolComponents(Pool);
+                return (Pool, false);
+            }
+        }
+
         Logger.InvalidInfo("No pool found in scene! Modals will be spawned in the default pool");
-
         Pool = Instantiate(ModalPoolTemplate);
+        CachePoolComponents(Pool);
         return (Pool, true);
+    }
+
+    private void CachePoolComponents(GameObject pool)
+    {
+        if (pool == null)
+        {
+            _cachedPoolRef = null;
+            _cachedPoolCanvas = null;
+            _cachedPoolScaler = null;
+            return;
+        }
+        if (!ReferenceEquals(pool, _cachedPoolRef) || _cachedPoolCanvas == null || _cachedPoolScaler == null)
+        {
+            _cachedPoolRef = pool;
+            _cachedPoolCanvas = pool.GetComponent<Canvas>();
+            _cachedPoolScaler = pool.GetComponent<CanvasScaler>();
+        }
     }
 
     public void OpenModal(ModalConfig config)
@@ -196,35 +261,31 @@ public class ModalController : MonoBehaviour
             yield break;
         }
         
-        var poolData = GetPool();
-        var pool = Pool;
-        var canvas = pool.GetComponent<Canvas>();
-        canvas.worldCamera = ModalViewingCamera;
-        canvas.renderMode = RenderMode.ScreenSpaceCamera;
-        canvas.overrideSorting = false;
-        canvas.sortingLayerName = "Modals";
-
-    
-
-        var scaler = pool.GetComponent<CanvasScaler>();
-        scaler.referenceResolution = new Vector2(2796, 1290);
-        scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-        
-        if (
-            Common.IsTablet
-        )
-        {
-            scaler.matchWidthOrHeight = 0.35f;
-        }
-        else
-        {
-            scaler.matchWidthOrHeight = 1f;
-        }
-        
         if (!config.prefab)
         {
             Logger.InvalidInfo("No modal prefab found!");
             yield break;
+        }
+
+        var poolData = GetPool();
+        var pool = Pool;
+        CachePoolComponents(pool);
+        var canvas = _cachedPoolCanvas;
+        if (canvas != null)
+        {
+            if (canvas.worldCamera != ModalViewingCamera) canvas.worldCamera = ModalViewingCamera;
+            if (canvas.renderMode != RenderMode.ScreenSpaceCamera) canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            if (canvas.overrideSorting) canvas.overrideSorting = false;
+            if (canvas.sortingLayerName != "Modals") canvas.sortingLayerName = "Modals";
+        }
+
+        var scaler = _cachedPoolScaler;
+        if (scaler != null)
+        {
+            if (scaler.referenceResolution != DefaultModalReferenceResolution) scaler.referenceResolution = DefaultModalReferenceResolution;
+            if (scaler.screenMatchMode != CanvasScaler.ScreenMatchMode.MatchWidthOrHeight) scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            var targetMatch = Common.IsTablet ? 0.35f : 1f;
+            if (!Mathf.Approximately(scaler.matchWidthOrHeight, targetMatch)) scaler.matchWidthOrHeight = targetMatch;
         }
 
         GameObject backdrop = null;
@@ -392,26 +453,48 @@ public class ModalController : MonoBehaviour
         UnityThread.executeCoroutine(IE_CloseModal(modalToBeClosed, onModalClosed, shouldCloseSystemModalOnly));
     }
 
+    private static void KillTweensOnHierarchy(GameObject root)
+    {
+        if (root == null) return;
+        DOTween.Kill(root);
+        DOTween.Kill(root.transform);
+        var canvasGroups = root.GetComponentsInChildren<CanvasGroup>(true);
+        for (var i = 0; i < canvasGroups.Length; i++)
+        {
+            var cg = canvasGroups[i];
+            if (cg != null) DOTween.Kill(cg);
+        }
+    }
+
     private void DestroyInstance(ModalConfig config)
     {
         try
         {
-            Destroy(config.modalInstance);
-            config.backdropInstance.TryGetComponent(out ModalBackdrop modalBackDrop);
+            if (config.modalInstance != null)
+            {
+                KillTweensOnHierarchy(config.modalInstance);
+                Destroy(config.modalInstance);
+            }
+            if (config.backdropInstance == null) return;
+
+            var backdrop = config.backdropInstance;
+            backdrop.TryGetComponent(out ModalBackdrop modalBackDrop);
 
             if (modalBackDrop != null)
             {
-
                 modalBackDrop.AnimateFadeOut(() =>
                 {
-
-                    Destroy(config.backdropInstance);
+                    if (backdrop != null)
+                    {
+                        KillTweensOnHierarchy(backdrop);
+                        Destroy(backdrop);
+                    }
                 });
             }
             else
             {
-
-                 Destroy(config.backdropInstance);
+                KillTweensOnHierarchy(backdrop);
+                Destroy(backdrop);
             }
         }
         catch (Exception) { }
@@ -420,8 +503,19 @@ public class ModalController : MonoBehaviour
     [Button("Close all modals")]
     public void CleanUp()
     {
+        for (var i = 0; i < OpeningModalConfigs.Count; i++)
+        {
+            var cfg = OpeningModalConfigs[i];
+            if (cfg == null) continue;
+            KillTweensOnHierarchy(cfg.modalInstance);
+            KillTweensOnHierarchy(cfg.backdropInstance);
+        }
         OpeningModalConfigs.Clear();
         ToggleBlur(false);
+        _cachedPoolRef = null;
+        _cachedPoolCanvas = null;
+        _cachedPoolScaler = null;
+        _lastPoolSearchSceneHandle = int.MinValue;
     }
 
     private IEnumerator IE_CloseModal(GameObject modalToBeClosed = null, Action onModalClosed = null, bool shouldCloseSystemModalOnly = false)
@@ -434,21 +528,29 @@ public class ModalController : MonoBehaviour
 
         if (config != null)
         {
-            var modalRT = config.modalInstance.transform.GetComponent<RectTransform>();
-            if (!modalRT) yield return null;
+            if (config.modalInstance != null)
+            {
+                var modalRT = config.modalInstance.GetComponent<RectTransform>();
+                if (!modalRT) yield return null;
+            }
 
             OpeningModalConfigs.Remove(config);
             DestroyInstance(config);
 
-            if ( !HasModalWithBlurringBackdrop) ToggleBlur(false);
+            if (!HasModalWithBlurringBackdrop) ToggleBlur(false);
 
             // BlurCanvasPath.Instance?.Hide();
         }
         
         if (!HasOpeningModal)
         {
-            var cameraData = BlurringCamera.GetUniversalAdditionalCameraData();
-            cameraData.renderPostProcessing = false;
+            var cameraData = GetBlurringCameraData();
+            if (cameraData != null && cameraData.renderPostProcessing)
+            {
+                cameraData.renderPostProcessing = false;
+            }
+            _hasBlurState = true;
+            _isBlurActive = false;
 
             yield return null;
             MouseMgr.SetVisible(_savedCursorVisibility);
@@ -499,6 +601,7 @@ public class ModalController : MonoBehaviour
                 //     throw new ArgumentOutOfRangeException();
         }
 
+        DOTween.Kill(rt);
         Tween infoTween = rt.DOAnchorPos(vector, duration)
             .From()
             .SetEase(Ease.InOutQuart)
@@ -849,9 +952,24 @@ public class ModalController : MonoBehaviour
     public void ToggleBlur(bool isShow)
     {
         if (BlurringProcessingVolume == null) return;
-        var cameraData = BlurringCamera.GetUniversalAdditionalCameraData();
-        cameraData.renderPostProcessing = isShow;
-        BlurringProcessingVolume.weight = isShow ? 1 : 0;
+        var targetWeight = isShow ? 1f : 0f;
+        var cameraData = GetBlurringCameraData();
+        if (_hasBlurState && _isBlurActive == isShow &&
+            Mathf.Approximately(BlurringProcessingVolume.weight, targetWeight) &&
+            (cameraData == null || cameraData.renderPostProcessing == isShow))
+        {
+            return;
+        }
+        _hasBlurState = true;
+        _isBlurActive = isShow;
+        if (cameraData != null && cameraData.renderPostProcessing != isShow)
+        {
+            cameraData.renderPostProcessing = isShow;
+        }
+        if (!Mathf.Approximately(BlurringProcessingVolume.weight, targetWeight))
+        {
+            BlurringProcessingVolume.weight = targetWeight;
+        }
     }
 
     private IEnumerator IE_ShowRewardsScene(
@@ -1126,7 +1244,7 @@ public class ModalController : MonoBehaviour
             if (handle.Status == AsyncOperationStatus.Succeeded)
             {
                 onLoaded(handle.Result);
-                Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
+                if (Logger.EnableVerboseLogs) Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
             }
             else
             {

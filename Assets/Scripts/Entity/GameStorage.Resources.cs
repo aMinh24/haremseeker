@@ -43,25 +43,52 @@ public partial class GameStorage
 		return false;
 	}
 
+	private static readonly List<ResourceCategories> BaseSceneCategories = new List<ResourceCategories>()
+	{
+		ResourceCategories.MainHall,
+		ResourceCategories.BuildingOnMap,
+		ResourceCategories.Resource,
+		ResourceCategories.BattlePassInfo,
+		ResourceCategories.Quest
+	};
+
+	private static Task<bool> _inFlightBaseSceneReload;
+
 	private static void SetResourceItemByCategory(ResourceCategories category, RpcResource resource)
 	{
 		if (resource == null) return;
 		
 		var resourceDict = getResourceByCategoryStatic(category);
+		if (resourceDict == null) return;
 		
-		if (resourceDict.ContainsKey(resource?.Id))
+		var updated = false;
+		if (resourceDict.ContainsKey(resource.Id))
 		{
 			resourceDict[resource.Id] = resource;
+			updated = true;
 		}
 			
 		Common.gameConfig.GameStorage._gameResources[category] = resourceDict;
-		Common.gameConfig.GameStorage.RebuildLookupCaches();
-		
-		var refreshDelegates =  Common.gameConfig.GameStorage._refreshDelegates;
-		foreach (var item in refreshDelegates)
+		if (updated)
 		{
-			Common.print("refreshDelegates: "+ item);
-			item.Invoke(new List<ResourceCategories>(){category});
+			if (category == ResourceCategories.Resource)
+			{
+				Common.gameConfig.GameStorage.RebuildResourceCache();
+			}
+			else if (category == ResourceCategories.Blueprint)
+			{
+				Common.gameConfig.GameStorage.RebuildBlueprintCache();
+			}
+		}
+		
+		var refreshDelegates = Common.gameConfig.GameStorage._refreshDelegates;
+		if (refreshDelegates.Count == 0) return;
+		var delegatesSnapshot = refreshDelegates.ToList();
+		var categories = new List<ResourceCategories>() { category };
+		foreach (var item in delegatesSnapshot)
+		{
+			if (Logger.EnableVerboseLogs) Common.print("refreshDelegates: " + item);
+			item?.Invoke(categories);
 		}
 	}
 
@@ -95,31 +122,7 @@ public partial class GameStorage
 					ResourceCategories.Card,
 				});
 			case ResourceCategories.BaseScene:
-				await Task.WhenAll(new List<Task>()
-				{
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.MainHall
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.BuildingOnMap
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.Resource
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.BattlePassInfo
-					}),
-					ReloadResourceByCategories(new List<ResourceCategories>()
-					{
-						ResourceCategories.Quest
-					})
-				});
-				
-				return true;
+				return await ReloadBaseSceneResourcesCoalesced();
 			
 				// return await ReloadResourceByCategories(new List<ResourceCategories>()
 				// {
@@ -154,14 +157,50 @@ public partial class GameStorage
 		return await ReloadResourceByCategories(new List<ResourceCategories>() { category });
 	}
 
+	private static async Task<bool> ReloadBaseSceneResourcesCoalesced()
+	{
+		var existing = _inFlightBaseSceneReload;
+		if (existing != null && !existing.IsCompleted)
+		{
+			return await existing;
+		}
+
+		var reloadTask = ReloadResourceByCategories(BaseSceneCategories);
+		_inFlightBaseSceneReload = reloadTask;
+		try
+		{
+			return await reloadTask;
+		}
+		finally
+		{
+			if (ReferenceEquals(_inFlightBaseSceneReload, reloadTask))
+			{
+				_inFlightBaseSceneReload = null;
+			}
+		}
+	}
+
 	public static async Task<bool> ReloadResourceByCategories(List<ResourceCategories> categories)
 	{
+		if (categories == null || categories.Count == 0) return true;
+
+		var uniqueCategories = new List<ResourceCategories>(categories.Count);
+		var seenCategories = new HashSet<ResourceCategories>();
+		for (var i = 0; i < categories.Count; i++)
+		{
+			var category = categories[i];
+			if (seenCategories.Add(category))
+			{
+				uniqueCategories.Add(category);
+			}
+		}
+
 		var gameStorage = Common.gameConfig.GameStorage;
 		var _gameResources = gameStorage._gameResources;
 		var refreshDelegates = gameStorage._refreshDelegates;
 		try
 		{
-			foreach (var oneCategory in categories)
+			foreach (var oneCategory in uniqueCategories)
 			{
 				switch (oneCategory)
 				{
@@ -215,11 +254,15 @@ public partial class GameStorage
 					
 				_gameResources[oneCategory] = data;
 			}
-			gameStorage.RebuildLookupCaches();
-			Common.gameConfig.RefreshDataEvent(categories);
-			foreach (var item in refreshDelegates)
+			gameStorage.RebuildCachesForCategories(uniqueCategories);
+			Common.gameConfig.RefreshDataEvent(uniqueCategories);
+			if (refreshDelegates.Count > 0)
 			{
-				item.Invoke(categories);
+				var delegatesSnapshot = refreshDelegates.ToList();
+				foreach (var item in delegatesSnapshot)
+				{
+					item?.Invoke(uniqueCategories);
+				}
 			}
 			return true;
 		}

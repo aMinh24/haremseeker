@@ -50,14 +50,15 @@ public partial class Common
         yield return handler;
         if (handler.Status == AsyncOperationStatus.Succeeded)
         {
-            handler = Addressables.LoadAssetAsync<Sprite[]>(path);
-            yield return handler;
             spriteArray = handler.Result;
-            sprite = spriteArray.First();
-            // Set loaded handler
-            _addressableGetter.Set(path, handler);
-            spriteLoadedDelegate(image, data, sprite);
-            yield break;
+            if (spriteArray != null && spriteArray.Length > 0)
+            {
+                sprite = spriteArray[0];
+                // Set loaded handler
+                _addressableGetter.Set(path, handler);
+                spriteLoadedDelegate(image, data, sprite);
+                yield break;
+            }
         }
         Addressables.Release(handler);
 
@@ -186,8 +187,14 @@ public partial class Common
         yield return item;
     }
 
+    private const float CleanAddressableCooldownSeconds = 30f;
+    private static float _lastCleanAddressableTime = -CleanAddressableCooldownSeconds;
+
     public static void CleanAddressable()
     {
+        var now = Time.realtimeSinceStartup;
+        if (now - _lastCleanAddressableTime < CleanAddressableCooldownSeconds) return;
+        _lastCleanAddressableTime = now;
         _addressableGetter.CleanUp();
     }
 
@@ -305,7 +312,7 @@ public partial class Common
         }
 
         var runtimeAtlasAsset = SpineAtlasAsset.CreateRuntimeInstance(newAtlas, newMaterials, true);
-        Debug.Log("Skeleton resized!");
+        if (Logger.EnableVerboseLogs) Debug.Log("Skeleton resized!");
         return SkeletonDataAsset.CreateRuntimeInstance(newJson, runtimeAtlasAsset, true);
     }
 
@@ -654,7 +661,7 @@ public partial class Common
             if (handle.Status == AsyncOperationStatus.Succeeded)
             {
                 onLoaded?.Invoke(handle.Result);
-                Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
+                if (Logger.EnableVerboseLogs) Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
             }
             else
             {
@@ -667,7 +674,7 @@ public partial class Common
         if (modalReference != null)
         {
             modalReference.ReleaseAsset();       // Giải phóng tài nguyên
-            Debug.Log($"{modalReference.RuntimeKey} released successfully.");
+            if (Logger.EnableVerboseLogs) Debug.Log($"{modalReference.RuntimeKey} released successfully.");
         }
     }
     #endregion
