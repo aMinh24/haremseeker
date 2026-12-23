@@ -706,6 +706,100 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(fuelBefore + 10, fuelAfter);
         }
 
+        [Test]
+        public void OfflineStorageRepository_AsyncSaveState_CoalescesFlushesAndSkipsUnchangedRoguelikeMirror()
+        {
+            var asyncDir = Path.Combine(Path.GetTempPath(), "HaremSeekerAsyncSave_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var asyncRepo = new OfflineStorageRepository(asyncDir) { EnableAsyncFlush = true };
+
+                var initial = asyncRepo.LoadOrCreateState();
+                initial.CurrentRoguelikeId = "rl-async-1";
+                initial.RoguelikeMaps["rl-async-1"] = new RpcRoguelike
+                {
+                    Id = "rl-async-1",
+                    MapData = "{\"nodes\":[1,2,3]}",
+                    MetaData = "{\"step\":0}"
+                };
+                initial.RoguelikeRuns["rl-async-1"] = new OfflineRoguelikeRunState
+                {
+                    RunId = "rl-async-1",
+                    Status = "active",
+                    CurrentNodeId = "n0",
+                    UpdatedAt = "2026-12-23T00:00:00Z"
+                };
+                asyncRepo.SaveState(initial);
+                asyncRepo.FlushPendingWrites();
+
+                var rlPath = asyncRepo.GetFullPath("roguelike_state.json");
+                Assert.IsTrue(File.Exists(rlPath), "Expected roguelike_state.json to be written after initial Roguelike save.");
+                var oldTimestamp = DateTime.UtcNow.AddSeconds(-10);
+                File.SetLastWriteTimeUtc(rlPath, oldTimestamp);
+                var expectedRlTicks = File.GetLastWriteTimeUtc(rlPath).Ticks;
+
+                for (int lv = 2; lv <= 6; lv++)
+                {
+                    var s = asyncRepo.LoadOrCreateState();
+                    s.Hero.Level = lv;
+                    s.Profile.DisplayName = $"Async_{lv}";
+                    asyncRepo.SaveState(s);
+                }
+
+                var immediate = asyncRepo.LoadOrCreateState();
+                Assert.AreEqual(6, immediate.Hero.Level, "RAM cache must reflect latest async SaveState immediately.");
+                Assert.AreEqual("Async_6", immediate.Profile.DisplayName);
+
+                asyncRepo.FlushPendingWrites();
+
+                var restartedRepo = new OfflineStorageRepository(asyncDir);
+                var reloaded = restartedRepo.LoadOrCreateState();
+                Assert.AreEqual(6, reloaded.Hero.Level, "Disk state must persist latest coalesced async SaveState.");
+                Assert.AreEqual("Async_6", reloaded.Profile.DisplayName);
+                Assert.AreEqual(expectedRlTicks, File.GetLastWriteTimeUtc(rlPath).Ticks,
+                    "roguelike_state.json must not be rewritten when Roguelike slice is unchanged.");
+            }
+            finally
+            {
+                if (Directory.Exists(asyncDir))
+                {
+                    try { Directory.Delete(asyncDir, true); } catch { }
+                }
+            }
+        }
+
+        [Test]
+        public void OfflineStorageRepository_AsyncWriteStorage_ReadsPendingAndPersistsOnFlush()
+        {
+            var asyncDir = Path.Combine(Path.GetTempPath(), "HaremSeekerAsyncWrite_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var asyncRepo = new OfflineStorageRepository(asyncDir) { EnableAsyncFlush = true };
+                const string payload = "{\"languageCode\":\"vi\",\"asyncTest\":123}";
+
+                var record = asyncRepo.WriteStorage("private", "storage", payload);
+                Assert.IsNotNull(record);
+
+                var immediateRead = asyncRepo.ReadStorage("private", "storage");
+                Assert.IsNotNull(immediateRead);
+                StringAssert.Contains("\"asyncTest\":123", immediateRead.Value);
+
+                asyncRepo.FlushPendingWrites();
+
+                var freshRepo = new OfflineStorageRepository(asyncDir);
+                var persisted = freshRepo.ReadStorage("private", "storage");
+                Assert.IsNotNull(persisted);
+                StringAssert.Contains("\"asyncTest\":123", persisted.Value);
+            }
+            finally
+            {
+                if (Directory.Exists(asyncDir))
+                {
+                    try { Directory.Delete(asyncDir, true); } catch { }
+                }
+            }
+        }
+
         #endregion
     }
 }

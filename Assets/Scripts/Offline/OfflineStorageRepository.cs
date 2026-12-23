@@ -3,9 +3,13 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
 namespace HaremSeeker.Offline
 {
@@ -110,13 +114,55 @@ namespace HaremSeeker.Offline
 
         public static OfflineStorageRepository Default => _default.Value;
 
+        private static readonly object _instancesLock = new object();
+        private static readonly List<WeakReference<OfflineStorageRepository>> _instances =
+            new List<WeakReference<OfflineStorageRepository>>();
+        private static bool _lifecycleHooksRegistered;
+
+        private sealed class PendingStateFlush
+        {
+            public OfflineBackendState Snapshot;
+            public bool WriteRoguelike;
+            public bool WriteTower;
+            public bool WriteWave;
+            public long Sequence;
+        }
+
+        private sealed class PendingStorageWrite
+        {
+            public string FileName;
+            public string FullPath;
+            public string Collection;
+            public string Key;
+            public string Content;
+            public long Sequence;
+        }
+
         private readonly object _lock = new object();
+        private readonly object _flushLock = new object();
+        private readonly object _diskWriteLock = new object();
         private readonly Dictionary<string, string> _versions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, PendingStorageWrite> _pendingStorageWrites =
+            new Dictionary<string, PendingStorageWrite>(StringComparer.OrdinalIgnoreCase);
         private OfflineBackendState _cachedState;
         private bool _hasCachedState;
         private bool _cachedStateExists;
         private long _cachedStateWriteTicks;
         private long _cachedStateLength;
+        private bool _hasUnflushedState;
+        private PendingStateFlush _pendingStateFlush;
+        private long _stateFlushSequence;
+        private long _storageWriteSequence;
+        private Task _flushWorkerTask;
+        private string _lastRoguelikeSignature;
+        private string _lastTowerSignature;
+        private string _lastWaveSignature;
+
+        /// <summary>
+        /// When true, SaveState and non-backend WriteStorage calls update the in-memory state immediately
+        /// and flush JSON atomically on a background thread. Enabled automatically during PlayMode/builds.
+        /// </summary>
+        public bool EnableAsyncFlush { get; set; }
 
         public string BaseDirectory { get; }
 
@@ -132,8 +178,118 @@ namespace HaremSeeker.Offline
                 throw new ArgumentException("Base directory must not be empty.", nameof(baseDirectory));
             }
             BaseDirectory = baseDirectory;
+            EnableAsyncFlush = SafeIsApplicationPlaying();
             Directory.CreateDirectory(BaseDirectory);
             SeedDefaultsIfMissing();
+            RegisterInstance(this);
+        }
+
+        private static bool SafeIsApplicationPlaying()
+        {
+            try
+            {
+                return Application.isPlaying;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void RegisterInstance(OfflineStorageRepository instance)
+        {
+            lock (_instancesLock)
+            {
+                RegisterLifecycleHooksLocked();
+                for (int i = _instances.Count - 1; i >= 0; i--)
+                {
+                    if (!_instances[i].TryGetTarget(out _))
+                    {
+                        _instances.RemoveAt(i);
+                    }
+                }
+                _instances.Add(new WeakReference<OfflineStorageRepository>(instance));
+            }
+        }
+
+        private static void RegisterLifecycleHooksLocked()
+        {
+            if (_lifecycleHooksRegistered) return;
+            _lifecycleHooksRegistered = true;
+
+            try
+            {
+                Application.quitting += FlushAllPendingWrites;
+            }
+            catch
+            {
+                // Safe outside Unity runtime
+            }
+
+            try
+            {
+                AppDomain.CurrentDomain.ProcessExit += (_, __) => FlushAllPendingWrites();
+            }
+            catch
+            {
+                // Best effort process exit flush
+            }
+
+#if UNITY_EDITOR
+            try
+            {
+                EditorApplication.playModeStateChanged += state =>
+                {
+                    if (state == PlayModeStateChange.ExitingPlayMode)
+                    {
+                        FlushAllPendingWrites();
+                    }
+                };
+            }
+            catch
+            {
+                // Best effort editor playmode exit flush
+            }
+#endif
+        }
+
+        public static void FlushAllPendingWrites()
+        {
+            List<OfflineStorageRepository> live;
+            lock (_instancesLock)
+            {
+                live = new List<OfflineStorageRepository>(_instances.Count);
+                for (int i = _instances.Count - 1; i >= 0; i--)
+                {
+                    if (_instances[i].TryGetTarget(out var target))
+                    {
+                        live.Add(target);
+                    }
+                    else
+                    {
+                        _instances.RemoveAt(i);
+                    }
+                }
+            }
+
+            for (int i = 0; i < live.Count; i++)
+            {
+                try
+                {
+                    live[i].FlushPendingWrites();
+                }
+                catch (Exception e)
+                {
+                    try
+                    {
+                        Debug.LogWarning($"[OfflineStorageRepository] FlushAllPendingWrites error: {e.Message}");
+                    }
+                    catch
+                    {
+                        // Ignore outside Unity runtime
+                    }
+                }
+            }
         }
 
         public string ResolveFileName(string collection, string key)
@@ -172,6 +328,21 @@ namespace HaremSeeker.Offline
 
             lock (_lock)
             {
+                lock (_flushLock)
+                {
+                    if (_pendingStorageWrites.TryGetValue(fileName, out var pending))
+                    {
+                        return new OfflineStorageRecord
+                        {
+                            Collection = collection ?? string.Empty,
+                            Key = key ?? string.Empty,
+                            UserId = string.IsNullOrEmpty(userId) ? OfflineAuthProvider.DefaultUserId : userId,
+                            Value = pending.Content,
+                            Version = $"pending-{pending.Sequence}"
+                        };
+                    }
+                }
+
                 var fullPath = GetFullPath(fileName);
                 if (!File.Exists(fullPath)) return null;
 
@@ -212,12 +383,74 @@ namespace HaremSeeker.Offline
 
             ValidateJsonOrThrow(safeJson);
 
+            var isBackendStateFile = string.Equals(fileName, BackendStateFile, StringComparison.OrdinalIgnoreCase);
+            if (isBackendStateFile)
+            {
+                FlushPendingWrites();
+                lock (_lock)
+                {
+                    lock (_diskWriteLock)
+                    {
+                        WriteAtomic(GetFullPath(fileName), safeJson);
+                    }
+                    InvalidateBackendStateCache();
+                    _hasUnflushedState = false;
+                    _lastRoguelikeSignature = null;
+                    _lastTowerSignature = null;
+                    _lastWaveSignature = null;
+                    var version = ComputeVersion(safeJson);
+                    _versions[$"{collection}/{key}"] = version;
+
+                    return new OfflineStorageRecord
+                    {
+                        Collection = collection ?? string.Empty,
+                        Key = key ?? string.Empty,
+                        UserId = string.IsNullOrEmpty(userId) ? OfflineAuthProvider.DefaultUserId : userId,
+                        Value = safeJson,
+                        Version = version
+                    };
+                }
+            }
+
+            if (EnableAsyncFlush)
+            {
+                long seq;
+                lock (_flushLock)
+                {
+                    seq = ++_storageWriteSequence;
+                    _pendingStorageWrites[fileName] = new PendingStorageWrite
+                    {
+                        FileName = fileName,
+                        FullPath = GetFullPath(fileName),
+                        Collection = collection ?? string.Empty,
+                        Key = key ?? string.Empty,
+                        Content = safeJson,
+                        Sequence = seq
+                    };
+                    EnsureFlushWorkerStarted_Locked();
+                }
+
+                var pendingVersion = $"pending-{seq}";
+                lock (_lock)
+                {
+                    _versions[$"{collection}/{key}"] = pendingVersion;
+                }
+
+                return new OfflineStorageRecord
+                {
+                    Collection = collection ?? string.Empty,
+                    Key = key ?? string.Empty,
+                    UserId = string.IsNullOrEmpty(userId) ? OfflineAuthProvider.DefaultUserId : userId,
+                    Value = safeJson,
+                    Version = pendingVersion
+                };
+            }
+
             lock (_lock)
             {
-                WriteAtomic(GetFullPath(fileName), safeJson);
-                if (string.Equals(fileName, BackendStateFile, StringComparison.OrdinalIgnoreCase))
+                lock (_diskWriteLock)
                 {
-                    InvalidateBackendStateCache();
+                    WriteAtomic(GetFullPath(fileName), safeJson);
                 }
                 var version = ComputeVersion(safeJson);
                 _versions[$"{collection}/{key}"] = version;
@@ -238,8 +471,14 @@ namespace HaremSeeker.Offline
             var fileName = ResolveFileName(collection, key);
             if (fileName == null) return;
 
+            FlushPendingWrites();
+
             lock (_lock)
             {
+                lock (_flushLock)
+                {
+                    _pendingStorageWrites.Remove(fileName);
+                }
                 var fullPath = GetFullPath(fileName);
                 if (File.Exists(fullPath))
                 {
@@ -248,6 +487,10 @@ namespace HaremSeeker.Offline
                 if (string.Equals(fileName, BackendStateFile, StringComparison.OrdinalIgnoreCase))
                 {
                     InvalidateBackendStateCache();
+                    _hasUnflushedState = false;
+                    _lastRoguelikeSignature = null;
+                    _lastTowerSignature = null;
+                    _lastWaveSignature = null;
                 }
                 _versions.Remove($"{collection}/{key}");
             }
@@ -265,6 +508,11 @@ namespace HaremSeeker.Offline
         {
             lock (_lock)
             {
+                if (_hasCachedState && _cachedState != null && _hasUnflushedState)
+                {
+                    return CloneBackendState(_cachedState);
+                }
+
                 var fullPath = GetFullPath(BackendStateFile);
                 GetFileMeta(fullPath, out var exists, out var writeTicks, out var length);
 
@@ -291,6 +539,8 @@ namespace HaremSeeker.Offline
                                 NormalizeState(parsed);
                                 _versions["offline/state"] = ComputeVersion(raw);
                                 UpdateCachedBackendState(parsed, fullPath);
+                                _hasUnflushedState = false;
+                                CaptureSliceSignaturesLocked(parsed);
                                 return CloneBackendState(parsed);
                             }
                         }
@@ -304,10 +554,15 @@ namespace HaremSeeker.Offline
 
                 var fresh = CreateDefaultBackendState();
                 NormalizeState(fresh);
-                var freshJson = JsonConvert.SerializeObject(fresh, Formatting.Indented);
-                WriteAtomic(fullPath, freshJson);
+                var freshJson = JsonConvert.SerializeObject(fresh, Formatting.None);
+                lock (_diskWriteLock)
+                {
+                    WriteAtomic(fullPath, freshJson);
+                }
                 _versions["offline/state"] = ComputeVersion(freshJson);
                 UpdateCachedBackendState(fresh, fullPath);
+                _hasUnflushedState = false;
+                CaptureSliceSignaturesLocked(fresh);
                 return CloneBackendState(fresh);
             }
         }
@@ -319,14 +574,217 @@ namespace HaremSeeker.Offline
             lock (_lock)
             {
                 NormalizeState(state);
-                var fullPath = GetFullPath(BackendStateFile);
-                var json = JsonConvert.SerializeObject(state, Formatting.Indented);
-                WriteAtomic(fullPath, json);
-                _versions["offline/state"] = ComputeVersion(json);
-                UpdateCachedBackendState(CloneBackendState(state), fullPath);
 
-                // Mirror key slices to dedicated TECH-04 state files for readability/debugging
-                if (state.RoguelikeMaps.Count > 0 || state.RoguelikeRuns.Count > 0 || state.ClaimedRoguelikeNodes.Count > 0 || !string.IsNullOrEmpty(state.CurrentRoguelikeId))
+                var hasRoguelikeData = HasRoguelikeData(state);
+                var hasTowerData = state.TowerEntries.Count > 0 || !string.IsNullOrEmpty(state.TowerOwnerMetadata);
+                var rlSig = ComputeRoguelikeSignature(state);
+                var towerSig = ComputeTowerSignature(state);
+                var waveSig = ComputeWaveSignature(state);
+
+                var writeRoguelike = hasRoguelikeData &&
+                    (!string.Equals(rlSig, _lastRoguelikeSignature, StringComparison.Ordinal) ||
+                     !File.Exists(GetFullPath(RoguelikeStateFile)));
+                var writeTower = hasTowerData &&
+                    (!string.Equals(towerSig, _lastTowerSignature, StringComparison.Ordinal) ||
+                     !File.Exists(GetFullPath(TowerStateFile)));
+                var writeWave = !string.Equals(waveSig, _lastWaveSignature, StringComparison.Ordinal) ||
+                    !File.Exists(GetFullPath(WaveStateFile));
+
+                _lastRoguelikeSignature = rlSig;
+                _lastTowerSignature = towerSig;
+                _lastWaveSignature = waveSig;
+
+                var cachedClone = CloneBackendState(state);
+                var fullPath = GetFullPath(BackendStateFile);
+
+                if (!EnableAsyncFlush)
+                {
+                    var written = WriteBackendStateToDisk(cachedClone, writeRoguelike, writeTower, writeWave, out var rlJson);
+                    if (written != null)
+                    {
+                        _versions["offline/state"] = ComputeVersion(written);
+                    }
+                    if (rlJson != null)
+                    {
+                        _versions["roguelike/state"] = ComputeVersion(rlJson);
+                    }
+                    UpdateCachedBackendState(cachedClone, fullPath);
+                    _hasUnflushedState = false;
+                    return;
+                }
+
+                _cachedState = cachedClone;
+                _hasCachedState = true;
+                _hasUnflushedState = true;
+
+                var flushSnapshot = CloneBackendState(cachedClone);
+                lock (_flushLock)
+                {
+                    var seq = ++_stateFlushSequence;
+                    if (_pendingStateFlush == null)
+                    {
+                        _pendingStateFlush = new PendingStateFlush
+                        {
+                            Snapshot = flushSnapshot,
+                            WriteRoguelike = writeRoguelike,
+                            WriteTower = writeTower,
+                            WriteWave = writeWave,
+                            Sequence = seq
+                        };
+                    }
+                    else
+                    {
+                        _pendingStateFlush.Snapshot = flushSnapshot;
+                        _pendingStateFlush.WriteRoguelike |= writeRoguelike;
+                        _pendingStateFlush.WriteTower |= writeTower;
+                        _pendingStateFlush.WriteWave |= writeWave;
+                        _pendingStateFlush.Sequence = seq;
+                    }
+                    EnsureFlushWorkerStarted_Locked();
+                }
+            }
+        }
+
+        public void FlushPendingWrites()
+        {
+            Task worker;
+            lock (_flushLock)
+            {
+                worker = _flushWorkerTask;
+            }
+
+            if (worker != null && !worker.IsCompleted)
+            {
+                try
+                {
+                    worker.GetAwaiter().GetResult();
+                }
+                catch (Exception e)
+                {
+                    SafeLogWarning($"[OfflineStorageRepository] Background flush wait warning: {e.Message}");
+                }
+            }
+
+            FlushWorkerLoop();
+        }
+
+        private void EnsureFlushWorkerStarted_Locked()
+        {
+            if (_flushWorkerTask != null && !_flushWorkerTask.IsCompleted) return;
+            _flushWorkerTask = Task.Run(FlushWorkerLoop);
+        }
+
+        private void FlushWorkerLoop()
+        {
+            while (true)
+            {
+                PendingStateFlush stateJob = null;
+                PendingStorageWrite storageJob = null;
+
+                lock (_flushLock)
+                {
+                    if (_pendingStateFlush != null)
+                    {
+                        stateJob = _pendingStateFlush;
+                        _pendingStateFlush = null;
+                    }
+                    else if (_pendingStorageWrites.Count > 0)
+                    {
+                        foreach (var kv in _pendingStorageWrites)
+                        {
+                            storageJob = kv.Value;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        return;
+                    }
+                }
+
+                if (stateJob != null)
+                {
+                    try
+                    {
+                        var backendJson = WriteBackendStateToDisk(
+                            stateJob.Snapshot,
+                            stateJob.WriteRoguelike,
+                            stateJob.WriteTower,
+                            stateJob.WriteWave,
+                            out var rlJson);
+
+                        var fullPath = GetFullPath(BackendStateFile);
+                        var backendVersion = backendJson != null ? ComputeVersion(backendJson) : null;
+                        var rlVersion = rlJson != null ? ComputeVersion(rlJson) : null;
+
+                        lock (_lock)
+                        {
+                            if (backendVersion != null) _versions["offline/state"] = backendVersion;
+                            if (rlVersion != null) _versions["roguelike/state"] = rlVersion;
+
+                            lock (_flushLock)
+                            {
+                                if (_pendingStateFlush == null && stateJob.Sequence == _stateFlushSequence)
+                                {
+                                    RefreshCachedMetaLocked(fullPath);
+                                    _hasUnflushedState = false;
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        SafeLogWarning($"[OfflineStorageRepository] Async SaveState flush failed: {e.Message}");
+                    }
+                }
+                else if (storageJob != null)
+                {
+                    try
+                    {
+                        lock (_diskWriteLock)
+                        {
+                            WriteAtomic(storageJob.FullPath, storageJob.Content);
+                        }
+                        var version = ComputeVersion(storageJob.Content);
+                        lock (_lock)
+                        {
+                            _versions[$"{storageJob.Collection}/{storageJob.Key}"] = version;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        SafeLogWarning($"[OfflineStorageRepository] Async WriteStorage({storageJob.FileName}) failed: {e.Message}");
+                    }
+                    finally
+                    {
+                        lock (_flushLock)
+                        {
+                            if (_pendingStorageWrites.TryGetValue(storageJob.FileName, out var current) &&
+                                current.Sequence == storageJob.Sequence)
+                            {
+                                _pendingStorageWrites.Remove(storageJob.FileName);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private string WriteBackendStateToDisk(
+            OfflineBackendState state,
+            bool writeRoguelike,
+            bool writeTower,
+            bool writeWave,
+            out string rlJsonOut)
+        {
+            rlJsonOut = null;
+            var fullPath = GetFullPath(BackendStateFile);
+            var json = JsonConvert.SerializeObject(state, Formatting.None);
+            lock (_diskWriteLock)
+            {
+                WriteAtomic(fullPath, json);
+
+                if (writeRoguelike && HasRoguelikeData(state))
                 {
                     OfflineRoguelikeRunState activeRun = null;
                     if (!string.IsNullOrEmpty(state.CurrentRoguelikeId) && state.RoguelikeRuns.TryGetValue(state.CurrentRoguelikeId, out var foundRun))
@@ -345,30 +803,106 @@ namespace HaremSeeker.Offline
                         Maps = state.RoguelikeMaps,
                         Runs = state.RoguelikeRuns
                     };
-                    var rlJson = JsonConvert.SerializeObject(snapshot, Formatting.Indented);
-                    WriteAtomic(GetFullPath(RoguelikeStateFile), rlJson);
-                    _versions["roguelike/state"] = ComputeVersion(rlJson);
+                    rlJsonOut = JsonConvert.SerializeObject(snapshot, Formatting.None);
+                    WriteAtomic(GetFullPath(RoguelikeStateFile), rlJsonOut);
                 }
 
-                if (state.TowerEntries.Count > 0 || !string.IsNullOrEmpty(state.TowerOwnerMetadata))
+                if (writeTower && (state.TowerEntries.Count > 0 || !string.IsNullOrEmpty(state.TowerOwnerMetadata)))
                 {
                     WriteAtomic(GetFullPath(TowerStateFile), JsonConvert.SerializeObject(new
                     {
                         ownerMetadata = state.TowerOwnerMetadata,
                         entries = state.TowerEntries
-                    }, Formatting.Indented));
+                    }, Formatting.None));
                 }
 
-                WriteAtomic(GetFullPath(WaveStateFile), JsonConvert.SerializeObject(new
+                if (writeWave)
                 {
-                    waveDefenseTickets = state.WaveDefenseTickets,
-                    lightFuelTickets = state.LightFuelTickets,
-                    maxWaveDefense = state.MaxWaveDefense,
-                    goodBuffId = state.ActiveWaveGoodId,
-                    badBuffId = state.ActiveWaveBadId,
-                    date = state.ActiveWaveDate,
-                    resetDate = state.LastTicketResetDate
-                }, Formatting.Indented));
+                    WriteAtomic(GetFullPath(WaveStateFile), JsonConvert.SerializeObject(new
+                    {
+                        waveDefenseTickets = state.WaveDefenseTickets,
+                        lightFuelTickets = state.LightFuelTickets,
+                        maxWaveDefense = state.MaxWaveDefense,
+                        goodBuffId = state.ActiveWaveGoodId,
+                        badBuffId = state.ActiveWaveBadId,
+                        date = state.ActiveWaveDate,
+                        resetDate = state.LastTicketResetDate
+                    }, Formatting.None));
+                }
+            }
+            return json;
+        }
+
+        private void CaptureSliceSignaturesLocked(OfflineBackendState state)
+        {
+            _lastRoguelikeSignature = ComputeRoguelikeSignature(state);
+            _lastTowerSignature = ComputeTowerSignature(state);
+            _lastWaveSignature = ComputeWaveSignature(state);
+        }
+
+        private static bool HasRoguelikeData(OfflineBackendState state)
+        {
+            return state.RoguelikeMaps.Count > 0 ||
+                   state.RoguelikeRuns.Count > 0 ||
+                   state.ClaimedRoguelikeNodes.Count > 0 ||
+                   !string.IsNullOrEmpty(state.CurrentRoguelikeId);
+        }
+
+        private static string ComputeRoguelikeSignature(OfflineBackendState state)
+        {
+            long mapMetaLen = 0;
+            if (state.RoguelikeMaps != null)
+            {
+                foreach (var kv in state.RoguelikeMaps)
+                {
+                    if (kv.Value == null) continue;
+                    mapMetaLen += (kv.Value.MetaData?.Length ?? 0) + (kv.Value.MapData?.Length ?? 0);
+                }
+            }
+
+            string activeSummary = string.Empty;
+            if (!string.IsNullOrEmpty(state.CurrentRoguelikeId) &&
+                state.RoguelikeRuns != null &&
+                state.RoguelikeRuns.TryGetValue(state.CurrentRoguelikeId, out var run) &&
+                run != null)
+            {
+                activeSummary = $"{run.UpdatedAt}|{run.Status}|{run.CurrentNodeId}|{run.ClaimedNodeIds?.Count ?? 0}|{run.Relics?.Count ?? 0}|{run.Runes?.Count ?? 0}|{run.Obol}|{run.LightFuel}|{run.BossDefeated}|{run.Ended}|{run.Victory}|{run.EndRewardClaimed}";
+            }
+
+            return $"{state.CurrentRoguelikeId}|{state.RoguelikeMaps?.Count ?? 0}|{state.RoguelikeRuns?.Count ?? 0}|{state.ClaimedRoguelikeNodes?.Count ?? 0}|{mapMetaLen}|{activeSummary}";
+        }
+
+        private static string ComputeTowerSignature(OfflineBackendState state)
+        {
+            long rankSum = 0;
+            long metaLen = 0;
+            if (state.TowerEntries != null)
+            {
+                for (int i = 0; i < state.TowerEntries.Count; i++)
+                {
+                    var e = state.TowerEntries[i];
+                    if (e == null) continue;
+                    rankSum += e.Rank;
+                    metaLen += e.Metadata?.Length ?? 0;
+                }
+            }
+            return $"{state.TowerOwnerMetadata}|{state.TowerEntries?.Count ?? 0}|{rankSum}|{metaLen}";
+        }
+
+        private static string ComputeWaveSignature(OfflineBackendState state)
+        {
+            return $"{state.WaveDefenseTickets}|{state.LightFuelTickets}|{state.MaxWaveDefense}|{state.ActiveWaveGoodId}|{state.ActiveWaveBadId}|{state.ActiveWaveDate}|{state.LastTicketResetDate}";
+        }
+
+        private static void SafeLogWarning(string message)
+        {
+            try
+            {
+                Debug.LogWarning(message);
+            }
+            catch
+            {
+                // Safe outside Unity runtime
             }
         }
 
@@ -406,6 +940,15 @@ namespace HaremSeeker.Offline
             _cachedStateWriteTicks = writeTicks;
             _cachedStateLength = length;
             _hasCachedState = exists && stateToCache != null;
+        }
+
+        private void RefreshCachedMetaLocked(string fullPath)
+        {
+            GetFileMeta(fullPath, out var exists, out var writeTicks, out var length);
+            _cachedStateExists = exists;
+            _cachedStateWriteTicks = writeTicks;
+            _cachedStateLength = length;
+            _hasCachedState = exists && _cachedState != null;
         }
 
         private void InvalidateBackendStateCache()
