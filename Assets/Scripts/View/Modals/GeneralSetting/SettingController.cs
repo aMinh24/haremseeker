@@ -5,6 +5,7 @@ using System.Collections.Generic;
     using TMPro;
 using HaremSeeker.Offline;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class SettingController : MonoBehaviour
 {
@@ -25,6 +26,7 @@ public class SettingController : MonoBehaviour
     private void Start()
     {
         Init();
+        EnsureDevCheatButton();
 #if UNITY_EDITOR
         _btnQuitGame.SetActive(true);
 #else
@@ -150,6 +152,73 @@ public class SettingController : MonoBehaviour
             },shouldCloseAfterOk:true
             
         );
+    }
+
+    public void OpenDevCheatPanel()
+    {
+        SoundManager.Instance?.PlaySfx(SfxClips.Click);
+        var preferredFont = version != null ? version.font : textCurrenDisplayName?.font;
+        DevResourceCheatPanel.Show(preferredFont);
+    }
+
+    private void EnsureDevCheatButton()
+    {
+        const string buttonName = "Button DevCheat";
+        Transform parent = transform.Find("Left Panel");
+        if (parent == null && _btnQuitGame != null)
+        {
+            parent = _btnQuitGame.transform.parent;
+        }
+        if (parent == null) parent = transform;
+        if (parent.Find(buttonName) != null) return;
+
+        var btnGo = new GameObject(buttonName, typeof(RectTransform));
+        btnGo.transform.SetParent(parent, false);
+
+        var rt = btnGo.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0f);
+        rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 72f);
+        rt.sizeDelta = new Vector2(350f, 96f);
+
+        var layoutElement = btnGo.AddComponent<LayoutElement>();
+        layoutElement.ignoreLayout = true;
+
+        var img = btnGo.AddComponent<Image>();
+        var quitImg = _btnQuitGame != null ? _btnQuitGame.GetComponent<Image>() : null;
+        if (quitImg != null && quitImg.sprite != null)
+        {
+            img.sprite = quitImg.sprite;
+            img.type = quitImg.type;
+        }
+        img.color = new Color(0.46f, 0.34f, 0.11f, 1f);
+
+        var outline = btnGo.AddComponent<UnityEngine.UI.Outline>();
+        outline.effectColor = new Color(0.86f, 0.70f, 0.31f, 1f);
+        outline.effectDistance = new Vector2(2f, -2f);
+
+        var btn = btnGo.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.onClick.AddListener(OpenDevCheatPanel);
+
+        var labelGo = new GameObject("Label", typeof(RectTransform));
+        labelGo.transform.SetParent(btnGo.transform, false);
+        var labelRt = labelGo.GetComponent<RectTransform>();
+        labelRt.anchorMin = Vector2.zero;
+        labelRt.anchorMax = Vector2.one;
+        labelRt.offsetMin = new Vector2(10f, 6f);
+        labelRt.offsetMax = new Vector2(-10f, -6f);
+
+        var label = labelGo.AddComponent<TextMeshProUGUI>();
+        var font = version != null ? version.font : textCurrenDisplayName?.font;
+        if (font != null) label.font = font;
+        label.text = "DEV CHEAT (F9)";
+        label.fontSize = 26;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = new Color(0.98f, 0.94f, 0.82f, 1f);
+        label.raycastTarget = false;
     }
 
     public void OnSelectQuitGame()

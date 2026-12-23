@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using HaremSeeker.Core.State;
 using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -628,6 +629,81 @@ namespace HaremSeeker.Editor.Tests
             var afterWriteStorage = _storage.LoadOrCreateState();
             Assert.AreEqual(22, afterWriteStorage.Hero.Level, "Cache must invalidate after WriteStorage('offline', 'state').");
             Assert.AreEqual("ViaWriteStorage_v3", afterWriteStorage.Profile.DisplayName);
+        }
+
+        [Test]
+        public void DevCheat_DevGrantResources_PersistsResourcesBlueprintsXpTicketsAndFiresDomainEvents()
+        {
+            GameStateManager.Instance.ResetForTest();
+            var domains = new List<string>();
+            Action<string, string> handler = (domain, _) => domains.Add(domain);
+            GameStateManager.Instance.OnDomainChanged += handler;
+            try
+            {
+                var before = _router.DevGetResourceSnapshot(out int lvBefore, out _, out _, out int waveBefore, out int fuelBefore);
+                int goldBefore = before["R-01"];
+                int bpBefore = before["BP|E-01"];
+
+                var grants = new Dictionary<string, int>
+                {
+                    ["R-01"] = 50000,
+                    ["BP|E-01"] = 7,
+                    ["R-99"] = 999999999
+                };
+                Assert.IsTrue(_router.DevGrantResources(_session, grants, addHeroXp: 350, addWaveTickets: 5, addLightFuel: 4).Result);
+                // Overflow clamp check
+                Assert.IsTrue(_router.DevGrantResources(_session, new Dictionary<string, int> { ["R-99"] = 500000 }).Result);
+
+                Assert.IsTrue(domains.Contains("base"), "Expected base domain notification.");
+                Assert.IsTrue(domains.Contains("wavedefense"), "Expected wavedefense domain notification.");
+
+                var restartedRouter = new OfflineRpcRouter(new OfflineStorageRepository(_tempDir), guard: new OfflineNetworkGuard());
+                var after = restartedRouter.DevGetResourceSnapshot(out int lvAfter, out int xpAfter, out _, out int waveAfter, out int fuelAfter);
+
+                Assert.AreEqual(goldBefore + 50000, after["R-01"]);
+                Assert.AreEqual(bpBefore + 7, after["BP|E-01"]);
+                Assert.AreEqual(999999999, after["R-99"], "Dev cheat must clamp resource count to prevent int overflow.");
+                Assert.Greater(lvAfter, lvBefore, "Adding 350 Hero XP from Lv 1 must level up.");
+                Assert.AreEqual(waveBefore + 5, waveAfter);
+                Assert.AreEqual(waveAfter, after["R-33"], "R-33 resource must stay synced with WaveDefenseTickets.");
+                Assert.AreEqual(fuelBefore + 4, fuelAfter);
+                Assert.GreaterOrEqual(xpAfter, 0);
+            }
+            finally
+            {
+                GameStateManager.Instance.OnDomainChanged -= handler;
+                GameStateManager.Instance.ResetForTest();
+            }
+        }
+
+        [Test]
+        public void DevCheat_DevGrantFullPack_GrantsAllCoreResourcesEggsBlueprintsAndTickets()
+        {
+            var before = _router.DevGetResourceSnapshot(out int lvBefore, out _, out _, out int waveBefore, out int fuelBefore);
+
+            Assert.IsTrue(_router.DevGrantFullPack(_session).Result);
+
+            var after = _router.DevGetResourceSnapshot(out int lvAfter, out _, out _, out int waveAfter, out int fuelAfter);
+
+            string[] expectedIds =
+            {
+                "R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-11", "R-30",
+                "R-16", "R-17", "R-18", "R-19",
+                "R-20", "R-21", "R-22", "R-23",
+                "BP|E-01", "BP|E-02", "BP|E-03", "BP|E-04",
+                "R-29", "R-35", "R-36", "R-37", "R-38",
+                "R-31", "R-41"
+            };
+            foreach (var id in expectedIds)
+            {
+                int b = before.TryGetValue(id, out var bv) ? bv : 0;
+                int a = after.TryGetValue(id, out var av) ? av : 0;
+                Assert.Greater(a, b, $"Expected Full Pack to increase '{id}'.");
+            }
+
+            Assert.Greater(lvAfter, lvBefore);
+            Assert.AreEqual(waveBefore + 10, waveAfter);
+            Assert.AreEqual(fuelBefore + 10, fuelAfter);
         }
 
         #endregion

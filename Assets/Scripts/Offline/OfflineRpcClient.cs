@@ -130,5 +130,7 @@ namespace HaremSeeker.Offline
         public Task<bool> SkipProduceJob(ISession session, string userResourceId, string slot, string property, int quantity, int position, string resourceIdRequire, int amountRequire) => Router.SkipProduceJob(session, userResourceId, slot, property, quantity, position, resourceIdRequire, amountRequire);
         public Task<bool> BuyItemIAP(ISession session, string store, string productId, string transactionId, string metaData) => Router.BuyItemIAP(session, store, productId, transactionId, metaData);
         public Task<bool> ExchangeResource(ISession session, int quantityCrystal, string resourceId, int quantityExchange) => Router.ExchangeResource(session, quantityCrystal, resourceId, quantityExchange);
+        public Task<bool> DevGrantResources(ISession session, IDictionary<string, int> grants, int addHeroXp = 0, int addWaveTickets = 0, int addLightFuel = 0) => Router.DevGrantResources(session, grants, addHeroXp, addWaveTickets, addLightFuel);
+        public Task<bool> DevGrantFullPack(ISession session) => Router.DevGrantFullPack(session);
     }
 }
