@@ -458,7 +458,8 @@ namespace HaremSeeker.Offline
 
                 var qty = Math.Max(1, quantity);
                 var now = DateTime.UtcNow;
-                var end = useInstant ? now : now.AddMinutes(5 * qty);
+                var durationSec = ResolveRecipeDurationSeconds(building, property, 300);
+                var end = useInstant ? now : now.AddSeconds((long)durationSec * qty);
                 var key = BuildTaskKey(property, position);
 
                 // Validate & deduct recipe inputs (never drop below 0)
@@ -836,6 +837,60 @@ namespace HaremSeeker.Offline
                 StartTime = now,
                 UpdateTime = now
             });
+        }
+
+        internal static int ResolveRecipeDurationSeconds(RpcResource building, string property, int fallbackSeconds = 300)
+        {
+            if (building == null || string.IsNullOrEmpty(property) || string.IsNullOrEmpty(building.Properties))
+            {
+                return fallbackSeconds;
+            }
+
+            var raw = building.Properties.Trim();
+            if (!raw.StartsWith("{", StringComparison.Ordinal)) return fallbackSeconds;
+
+            try
+            {
+                var durationExpr = JObject.Parse(raw)["product_recipes"]?[property]?["input"]?["default"]?["duration"]?.ToString();
+                if (string.IsNullOrWhiteSpace(durationExpr)) return fallbackSeconds;
+
+                var total = 1L;
+                var parsedAny = false;
+                var parts = durationExpr.Split('*');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    var token = parts[i].Trim().ToLowerInvariant();
+                    if (string.IsNullOrEmpty(token)) continue;
+                    if (token == "hour" || token == "hours")
+                    {
+                        total *= 3600;
+                        parsedAny = true;
+                    }
+                    else if (token == "minute" || token == "minutes")
+                    {
+                        total *= 60;
+                        parsedAny = true;
+                    }
+                    else if (token == "second" || token == "seconds")
+                    {
+                        total *= 1;
+                        parsedAny = true;
+                    }
+                    else if (int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var num))
+                    {
+                        total *= num;
+                        parsedAny = true;
+                    }
+                }
+
+                if (!parsedAny) return fallbackSeconds;
+                if (total <= 0) return 0;
+                return (int)Math.Min(int.MaxValue, Math.Max(1L, total));
+            }
+            catch
+            {
+                return fallbackSeconds;
+            }
         }
 
         private static bool TryConsumeProduceInputs(OfflineBackendState state, RpcResource building, string property, int qty)

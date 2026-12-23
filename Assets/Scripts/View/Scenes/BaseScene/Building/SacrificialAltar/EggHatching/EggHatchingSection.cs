@@ -119,7 +119,7 @@ public class EggHatchingSection : MonoBehaviour
                 CancelInitHatch();
             }
 
-            print("hello" + IsNavigating);
+            if (Logger.EnableVerboseLogs) print("hello" + IsNavigating);
 
             if (IsNavigating || pagination == null) return;
 
@@ -152,7 +152,7 @@ public class EggHatchingSection : MonoBehaviour
 
     public void RefreshUI(bool isShowLoading = false)
     {
-        print("egg hatch refresh");
+        if (Logger.EnableVerboseLogs) print("egg hatch refresh");
         if (!gameObject.activeSelf) return;
         if (string.IsNullOrEmpty(BuildingInstanceId)) return;
 
@@ -165,7 +165,7 @@ public class EggHatchingSection : MonoBehaviour
                 var producingEggs = GetProducingEggs();
                 RenderEgg(producingEggs);
                 GetHatchingEggs(producingEggs);
-                print("hatching egg > RefreshUI");
+                if (Logger.EnableVerboseLogs) print("hatching egg > RefreshUI");
             }
             finally
             {
@@ -195,7 +195,7 @@ public class EggHatchingSection : MonoBehaviour
         //Render eggs on left panel
         foreach (var item in producingEggs)
         {
-            print($">>>> {item.taskResourceId}");
+            if (Logger.EnableVerboseLogs) print($">>>> {item.taskResourceId}");
             var ownedEgg = CreateEggTile(new RpcResource
             {
                 ResourceId = HachingEggController.GetEggIdFromUnitId(item.taskResourceId),
@@ -757,9 +757,12 @@ public class EggHatchingSection : MonoBehaviour
 
             try
             {
-                // revalidate data
-                await BaseBuildingController.ReloadBuildingById(buildingId);
-                var refreshedBuilding = BuildingData;
+                // Read fresh building state directly without broadcasting redundant full-base UI refreshes
+                var preList = await ServerController.Instance.Rpc.ListResourceOnMap(
+                    Common.gameConfig.Session,
+                    new[] { buildingId }
+                );
+                var refreshedBuilding = preList?.FirstOrDefault(b => b != null && b.Id == buildingId) ?? BuildingData;
                 if (string.IsNullOrEmpty(acquiredResourceId) && refreshedBuilding?.PendingResources != null)
                 {
                     var resource = refreshedBuilding.PendingResources.FirstOrDefault(x =>
@@ -801,8 +804,11 @@ public class EggHatchingSection : MonoBehaviour
                     return;
                 }
 
-                await BaseBuildingController.ReloadBuildingById(buildingId);
-                var postCollectBuilding = BuildingData;
+                var postList = await ServerController.Instance.Rpc.ListResourceOnMap(
+                    Common.gameConfig.Session,
+                    new[] { buildingId }
+                );
+                var postCollectBuilding = postList?.FirstOrDefault(b => b != null && b.Id == buildingId);
                 var hasActiveTaskForSlot = postCollectBuilding?.Resources != null &&
                     postCollectBuilding.Resources.Any(kv =>
                         kv.Value != null &&
@@ -832,10 +838,11 @@ public class EggHatchingSection : MonoBehaviour
                     Logger.Exception(e);
                 }
 
-                // Reload Data sequentially before showing modal so roster & slots are refreshed
-                await BaseBuildingController.ReloadBuildingByIdAndResources(buildingId);
+                // Single coalesced reload so BaseScene & EggHatching refresh only once
                 await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>()
                 {
+                    ResourceCategories.BuildingOnMap,
+                    ResourceCategories.Resource,
                     ResourceCategories.Unit
                 });
 

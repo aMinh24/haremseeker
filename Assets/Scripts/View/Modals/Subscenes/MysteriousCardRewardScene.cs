@@ -110,7 +110,7 @@ public class MysteriousCardRewardScene : MonoBehaviour {
         _isClaimed = true;
 
         // Tutorial
-        // Common.gameConfig.Tutorial.Do("NV2_2");
+        Common.gameConfig?.Tutorial?.Do("NV2_2");
 
     }
     public void RenderCardIcon(string path) {

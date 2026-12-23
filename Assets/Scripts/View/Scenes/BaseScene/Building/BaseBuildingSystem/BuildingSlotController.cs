@@ -78,6 +78,7 @@ public class BuildingSlotController : MonoBehaviour
     }
 
     private RpcResource _buildingData;
+    private string _lastTooltipSignature;
 
     public RpcResource buildingData
     {
@@ -94,6 +95,7 @@ public class BuildingSlotController : MonoBehaviour
 
             if (value is null)
             {
+                _lastTooltipSignature = null;
                 if (State != BuildingSlotState.HasBuilding) return;
 
                 HideSelector();
@@ -337,6 +339,13 @@ public class BuildingSlotController : MonoBehaviour
 
         if (State == BuildingSlotState.HasBuilding)
         {
+            var sig = BuildTooltipSignature(buildingData);
+            if (string.Equals(sig, _lastTooltipSignature, StringComparison.Ordinal))
+            {
+                return;
+            }
+            _lastTooltipSignature = sig;
+
             ClearTooltipInstances();
 
             if ((buildingData?.ItemSets != null && buildingData.ItemSets.Contains("mining")) ||
@@ -446,6 +455,7 @@ public class BuildingSlotController : MonoBehaviour
         SetBuildingInteract(building);
 
         // Button Tooltip
+        _lastTooltipSignature = BuildTooltipSignature(buildingData);
         ClearTooltipInstances();
 
         if (
@@ -640,6 +650,7 @@ public class BuildingSlotController : MonoBehaviour
 
     public void DestroySkeleton()
     {
+        _lastTooltipSignature = null;
         foreach (var baseSA in _baseSAList)
         {
             Destroy(baseSA.skeletonAnimation.gameObject);
@@ -659,6 +670,39 @@ public class BuildingSlotController : MonoBehaviour
     }
 
     #region Tooltip
+    private static string BuildTooltipSignature(RpcResource data)
+    {
+        if (data == null) return string.Empty;
+        var sb = new System.Text.StringBuilder(128);
+        sb.Append(data.Id).Append('|').Append(data.ResourceId).Append('|').Append(data.UpdateTime).Append('|');
+        sb.Append(data.Resources?.Count ?? 0).Append('|')
+          .Append(data.PendingResources?.Count ?? 0).Append('|')
+          .Append(data.PendingFailResources?.Count ?? 0).Append('|')
+          .Append(data.Units?.Count() ?? 0);
+        if (data.Resources != null)
+        {
+            foreach (var kv in data.Resources)
+            {
+                sb.Append(";R:").Append(kv.Key).Append('=').Append(kv.Value?.EndTime).Append(':').Append(kv.Value?.QuantityUsed ?? 0);
+            }
+        }
+        if (data.PendingResources != null)
+        {
+            foreach (var kv in data.PendingResources)
+            {
+                sb.Append(";P:").Append(kv.Key).Append('=').Append(kv.Value);
+            }
+        }
+        if (data.PendingFailResources != null)
+        {
+            foreach (var kv in data.PendingFailResources)
+            {
+                sb.Append(";F:").Append(kv.Key).Append('=').Append(kv.Value);
+            }
+        }
+        return sb.ToString();
+    }
+
     public bool IsClaimable()
     {
         var validItemSets = new List<string>()

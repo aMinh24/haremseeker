@@ -209,7 +209,7 @@ public class HachingEggController : MonoBehaviour
     
     private void RefreshUI()
     {
-        print("Egg Controller > refreshUI");
+        if (Logger.EnableVerboseLogs) print("Egg Controller > refreshUI");
         
         if (producingSection != null) producingSection.RefreshUI(true);
         if (hatchingSection != null) hatchingSection.RefreshUI(true);
@@ -222,7 +222,7 @@ public class HachingEggController : MonoBehaviour
             !categories.Contains(ResourceCategories.BuildingOnMap) 
             // && !categories.Contains(ResourceCategories.Resource) 
             ) return; 
-        print("RefreshDataEvent >>>");
+        if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>>");
         
         RefreshUI();
     }

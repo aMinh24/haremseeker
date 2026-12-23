@@ -369,7 +369,8 @@ namespace HaremSeeker.Offline
             _guard.RecordStubbed("GetServerInfo");
             return Task.FromResult(new RpcServerInfo
             {
-                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
+                // Client GameConfig.UpdateServerTime divides Timestamp by 1e9 (Go/Nakama UnixNano).
+                Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1_000_000L
             });
         }
 
@@ -1624,6 +1625,50 @@ namespace HaremSeeker.Offline
             return 1;
         }
 
+        public Task<bool> MarkTutorialMissionCompleted(ISession session, string missionId)
+        {
+            if (string.IsNullOrWhiteSpace(missionId)) return Task.FromResult(false);
+            var trimmed = missionId.Trim().ToUpperInvariant();
+            bool mutated = false;
+            lock (_lock)
+            {
+                var state = _storage.LoadOrCreateState();
+                state.AchievementProgress ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                if (!state.AchievementProgress.TryGetValue(trimmed, out var cur) || cur < 1)
+                {
+                    state.AchievementProgress[trimmed] = 1;
+                    _storage.SaveState(state);
+                    mutated = true;
+                }
+            }
+            if (mutated) NotifyDomain("base", "MarkTutorialMissionCompleted");
+            return Task.FromResult(true);
+        }
+
+        private static bool HasClearedCampaignStage(OfflineBackendState state, string stageId)
+        {
+            if (state == null || string.IsNullOrEmpty(stageId)) return false;
+
+            if (state.ClaimedCampaignRewards != null &&
+                state.ClaimedCampaignRewards.Any(k => !string.IsNullOrEmpty(k) && k.IndexOf(stageId, StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                return true;
+            }
+
+            if (state.MatchHistory != null &&
+                state.MatchHistory.Any(m =>
+                    m != null &&
+                    m.StatusCode == 1 &&
+                    string.Equals(m.GameMode, "campaign", StringComparison.OrdinalIgnoreCase) &&
+                    ((!string.IsNullOrEmpty(m.Metadata) && m.Metadata.IndexOf(stageId, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                     (!string.IsNullOrEmpty(m.MatchId) && m.MatchId.IndexOf(stageId, StringComparison.OrdinalIgnoreCase) >= 0))))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
         private static int ComputeQuestProgress(OfflineBackendState state, QuestDef def)
         {
             var computed = 0;
@@ -1633,20 +1678,33 @@ namespace HaremSeeker.Offline
 
             if (cat == "tutorial")
             {
+                var saved = state.AchievementProgress != null && state.AchievementProgress.TryGetValue(id, out var prog) ? prog : 0;
                 switch (id.ToUpperInvariant())
                 {
-                    case "NV1": computed = 1; break;
-                    case "NV2": computed = state.Resources.Any(r => r.Category == "building" && !string.IsNullOrEmpty(r.Slot)) ? 1 : 0; break;
-                    case "NV3": computed = state.Resources.Count(r => r.Category == "unit") >= 3 ? 1 : 0; break;
-                    case "NV4": computed = (state.DailyResourcesCollected > 0 || state.TotalEggsClaimed > 0 || state.Resources.Count(r => r.Category == "unit") >= 3) ? 1 : 0; break;
-                    case "NV5": computed = state.Resources.Any(r => r.Category == "card") ? 1 : 0; break;
-                    case "NV6": computed = state.Resources.Count(r => r.Category == "building" && !string.IsNullOrEmpty(r.Slot)) >= 2 ? 1 : 0; break;
-                    case "NV7": computed = state.MatchHistory.Count > 0 ? 1 : 0; break;
-                    case "NV8": computed = state.TowerEntries.Any(e => string.Equals(e.UserId, OfflineAuthProvider.DefaultUserId, StringComparison.OrdinalIgnoreCase)) ? 1 : 0; break;
-                    case "NV9": computed = state.GearLevels.Any(g => g.Level >= 2) ? 1 : 0; break;
-                    case "NV10": computed = state.ClaimedCampaignRewards.Count > 0 ? 1 : 0; break;
+                    case "NV1": computed = HasClearedCampaignStage(state, "MS-01") ? 1 : 0; break;
+                    case "NV2": computed = state.TotalRunesAcquired > 0 ? 1 : 0; break;
+                    case "NV3": computed = state.TotalEggsClaimed > 0 ? 1 : 0; break;
+                    case "NV4": computed = HasClearedCampaignStage(state, "MS-03") ? 1 : 0; break;
+                    case "NV5":
+                        computed = state.Resources.Any(r =>
+                            r != null &&
+                            string.Equals(r.ResourceId, "BD-02", StringComparison.OrdinalIgnoreCase) &&
+                            !string.IsNullOrEmpty(r.Slot) &&
+                            r.Units != null && r.Units.Any()) ? 1 : 0;
+                        break;
+                    case "NV6": computed = state.TotalGearUpgraded > 0 ? 1 : 0; break;
+                    case "NV7": computed = HasClearedCampaignStage(state, "MS-06") ? 1 : 0; break;
+                    case "NV8":
+                        computed = state.MatchHistory != null && state.MatchHistory.Any(m =>
+                            m != null &&
+                            m.StatusCode == 1 &&
+                            string.Equals(m.GameMode, "tower", StringComparison.OrdinalIgnoreCase)) ? 1 : 0;
+                        break;
+                    case "NV9": computed = HasClearedCampaignStage(state, "MS-10") ? 1 : 0; break;
+                    case "NV10": computed = HasClearedCampaignStage(state, "MS-13") ? 1 : 0; break;
                     case "NV11": computed = state.MaxWaveDefense > 0 ? 1 : 0; break;
                 }
+                return Math.Max(saved, computed);
             }
             else if (def.IsMeta)
             {

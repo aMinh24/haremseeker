@@ -264,7 +264,7 @@ public class BaseBuildingController : MonoBehaviour
 
     public void RefreshUI()
     {
-        print("Base scene > refreshUI");
+        if (Logger.EnableVerboseLogs) print("Base scene > refreshUI");
         buildingSlotsController.RenderAvailableBuildingSlots();
 
         _lastReloadTime = DateTime.Now;
@@ -284,7 +284,7 @@ public class BaseBuildingController : MonoBehaviour
         
         if (categories.Contains(ResourceCategories.BuildingOnMap))
         {
-            print("RefreshDataEvent >>> base building");
+            if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>> base building");
             RefreshUI();
         }
       

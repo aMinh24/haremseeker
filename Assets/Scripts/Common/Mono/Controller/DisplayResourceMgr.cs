@@ -79,8 +79,6 @@ public class DisplayResourceMgr : MonoBehaviour
     
     public void RefreshLayout() {
         LayoutRebuilder.ForceRebuildLayoutImmediate(_objectRTF);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(_objectRTF);
-        LayoutRebuilder.ForceRebuildLayoutImmediate(_objectRTF);
     }
 
     public static async Task<bool> Reload()
@@ -90,6 +88,7 @@ public class DisplayResourceMgr : MonoBehaviour
     
     private void RefreshUI()
     {
+        var addedNew = false;
         foreach (var resourceId in DisplayResourceList)
         {
             var resource = Common.gameConfig.GameStorage.Resources.Values.FirstOrDefault(x=>x.ResourceId == resourceId);
@@ -106,12 +105,13 @@ public class DisplayResourceMgr : MonoBehaviour
                 controller.SetProductivity();
 
                 resourceOnDisplayList.Add(controller);
+                addedNew = true;
             }
             else
             {
                 if (_rsChangeMode != ResourceChangeMode.Animated)
                 {
-                    Logger.Info("refresh resoure event", JsonConvert.SerializeObject(resource));
+                    if (Logger.EnableVerboseLogs) Logger.Info("refresh resoure event", JsonConvert.SerializeObject(resource));
                     resourceObj.resourceData = resource;
                 }
                 
@@ -119,7 +119,7 @@ public class DisplayResourceMgr : MonoBehaviour
             }
         }
         
-        RefreshLayout();
+        if (addedNew) RefreshLayout();
     }
 
     public Transform GetResourceIconTrans(string resourceId)
@@ -143,7 +143,7 @@ public class DisplayResourceMgr : MonoBehaviour
         
         _debounce.Run((() =>
         {
-            print("SetResourceQuantityById > reload resource");
+            if (Logger.EnableVerboseLogs) print("SetResourceQuantityById > reload resource");
             GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);
         }), 3.0f , this);
     }
@@ -151,7 +151,7 @@ public class DisplayResourceMgr : MonoBehaviour
     private void RefreshDataEvent(List<ResourceCategories> categories)
     {
         if (!categories.Contains(ResourceCategories.Resource)) return; 
-        print("RefreshDataEvent >>>");
+        if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>>");
         RefreshUI();
     }
     

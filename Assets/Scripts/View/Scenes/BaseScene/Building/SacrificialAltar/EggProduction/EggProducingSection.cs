@@ -761,8 +761,11 @@ public class EggProducingSection : MonoBehaviour
                 slotPosition
             );
 
-            await BaseBuildingController.ReloadBuildingById(buildingId);
-            var postCollectBuilding = BuildingData;
+            var postList = await ServerController.Instance.Rpc.ListResourceOnMap(
+                Common.gameConfig.Session,
+                new[] { buildingId }
+            );
+            var postCollectBuilding = postList?.FirstOrDefault(b => b != null && b.Id == buildingId);
             var hasActiveTaskForSlot = postCollectBuilding?.Resources != null &&
                 postCollectBuilding.Resources.Any(kv =>
                     kv.Value != null &&

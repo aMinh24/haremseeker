@@ -524,6 +524,9 @@ namespace Game
                             case GameMode.Tower:
                                 Common.gameConfig.Tutorial.Do("NV8_1");
                                 break;
+                            case GameMode.WaveDefense:
+                                Common.gameConfig.Tutorial.Do("NV11_1");
+                                break;
                             case GameMode.Campaign:
                                 switch (mapId)
                                 {
@@ -542,6 +545,12 @@ namespace Game
                                             case "MS-10":
                                                 Common.gameConfig.Tutorial.Do("NV9_1");
                                                 break;
+                                        }
+                                        break;
+                                    case "2":
+                                        if (stageId == "MS-13")
+                                        {
+                                            Common.gameConfig.Tutorial.Do("NV10_1");
                                         }
                                         break;
                                 }

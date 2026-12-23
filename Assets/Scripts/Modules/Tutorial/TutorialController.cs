@@ -481,9 +481,10 @@ namespace dnntung.Tutorial
             });
 
             // In offline mode there is no push notification from Nakama when all tasks finish,
-            // so emit AchievementCompleted directly once the mission's tasks are all done.
+            // so persist completion and emit AchievementCompleted directly once the mission's tasks are all done.
             if (missionProgress.IsCompleted)
             {
+                _ = ServerController.Instance?.Rpc?.Router?.MarkTutorialMissionCompleted(Common.gameConfig?.Session, missionId);
                 HandleOnNewAchievement(new AchievementAcquiredData()
                 {
                     AchievementId = missionId

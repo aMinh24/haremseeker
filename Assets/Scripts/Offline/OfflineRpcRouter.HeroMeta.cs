@@ -119,6 +119,16 @@ namespace HaremSeeker.Offline
             var unitCount = units?.Count() ?? 0;
             var now = DateTime.UtcNow;
             var stat = 100 + unitCount * 25;
+            var durationSec = 300;
+            if (!string.IsNullOrEmpty(userResourceId) && !string.IsNullOrEmpty(property))
+            {
+                lock (_lock)
+                {
+                    var state = _storage.LoadOrCreateState();
+                    var building = state.Resources?.FirstOrDefault(r => r != null && r.Id == userResourceId);
+                    durationSec = ResolveRecipeDurationSeconds(building, property, 300);
+                }
+            }
             return Task.FromResult(new RpcResourceOnTask
             {
                 Stat = stat,
@@ -127,7 +137,7 @@ namespace HaremSeeker.Offline
                 Quantity = 1,
                 QuantityUsed = 0,
                 StartTime = now.ToString("O"),
-                EndTime = now.AddMinutes(30).ToString("O")
+                EndTime = now.AddSeconds(durationSec).ToString("O")
             });
         }
 

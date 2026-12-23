@@ -321,12 +321,23 @@ namespace HaremSeeker.Editor.Tests
                 AssertValidRewardsJson(ach.Rewards, $"tutorial/{ach.Id}");
             }
 
-            // NV1 is immediately eligible; claim grants rewards once and rejects duplicate claim
+            // Fresh save must NOT auto-complete tutorial missions; all NV1..NV11 start incomplete (0)
+            foreach (var ach in tutorialList)
+            {
+                Assert.AreEqual(0, ach.Values.First().Value, $"Fresh save must not auto-complete tutorial mission '{ach.Id}'.");
+            }
+
             var goldBefore = GetResourceCount("R-01");
             var ironBefore = GetResourceCount("R-11");
 
+            var uncompletedClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV1")).ToList();
+            Assert.IsEmpty(uncompletedClaim, "Uncompleted tutorial mission NV1 must not grant rewards.");
+
+            // Completing NV1 marks it eligible; claim grants rewards once and rejects duplicate claim
+            Assert.IsTrue(AwaitWithTimeout(_router.MarkTutorialMissionCompleted(_session, "NV1")));
+
             var firstClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV1")).ToList();
-            Assert.IsNotEmpty(firstClaim, "Claiming eligible tutorial mission NV1 must grant rewards.");
+            Assert.IsNotEmpty(firstClaim, "Claiming completed tutorial mission NV1 must grant rewards.");
             Assert.AreEqual(goldBefore + 500, GetResourceCount("R-01"));
             Assert.AreEqual(ironBefore + 5, GetResourceCount("R-11"));
 
@@ -798,6 +809,33 @@ namespace HaremSeeker.Editor.Tests
                     try { Directory.Delete(asyncDir, true); } catch { }
                 }
             }
+        }
+
+        [Test]
+        public void ServerTime_GetServerInfo_ReturnsNanosecondsAndEstimateStatMatchesRecipeDuration()
+        {
+            var serverInfo = AwaitWithTimeout(_router.GetServerInfo());
+            Assert.IsNotNull(serverInfo);
+
+            // GameConfig.UpdateServerTime divides Timestamp by 1e9 (Go/Nakama UnixNano)
+            var epoch = new DateTime(1970, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc);
+            var parsedUtc = epoch.AddSeconds(serverInfo.Timestamp / 1000 / 1000 / 1000);
+            var driftSeconds = Math.Abs((DateTime.UtcNow - parsedUtc).TotalSeconds);
+            Assert.Less(driftSeconds, 10.0, $"GetServerInfo().Timestamp must be UnixNano matching UtcNow (got {parsedUtc:O}, drift={driftSeconds:F2}s).");
+
+            var estimate = AwaitWithTimeout(_router.EstimateStat(_session, "bld-006", "R-29", Array.Empty<string>()));
+            Assert.IsNotNull(estimate);
+            var estDuration = (DateTime.Parse(estimate.EndTime, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) -
+                               DateTime.Parse(estimate.StartTime, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)).TotalSeconds;
+            Assert.That(estDuration, Is.EqualTo(300.0).Within(2.0), "EstimateStat for BD-08 R-29 must match recipe duration (300s).");
+
+            Assert.IsTrue(AwaitWithTimeout(_router.StartProduceToMap(_session, "bld-006", "-2,-1", "R-29", 1, 1, false)));
+            var onMap = AwaitWithTimeout(_router.ListResourceOnMap(_session, new[] { "bld-006" })).First();
+            Assert.IsTrue(onMap.Resources.ContainsKey("R-29.1"));
+            var task = onMap.Resources["R-29.1"];
+            var prodDuration = (DateTime.Parse(task.EndTime, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind) -
+                                DateTime.Parse(task.StartTime, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)).TotalSeconds;
+            Assert.That(prodDuration, Is.EqualTo(300.0).Within(2.0), "StartProduceToMap duration for BD-08 R-29 must match recipe duration (300s).");
         }
 
         #endregion
