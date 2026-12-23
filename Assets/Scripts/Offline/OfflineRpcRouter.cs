@@ -24,6 +24,7 @@ namespace HaremSeeker.Offline
         public OfflineStorageRepository Storage => _storage;
         public OfflineAuthProvider Auth => _auth;
         public OfflineNetworkGuard Guard => _guard;
+        public bool SuppressDirectDomainNotifications { get; set; } = false;
 
         public OfflineRpcRouter(
             OfflineStorageRepository storage,
@@ -40,6 +41,11 @@ namespace HaremSeeker.Offline
 
         private void NotifyDomain(string domain, string reason)
         {
+            if (SuppressDirectDomainNotifications)
+            {
+                return;
+            }
+
             try
             {
                 HaremSeeker.Core.State.GameStateManager.Instance?.NotifyDomainChanged(domain, reason);

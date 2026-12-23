@@ -55,7 +55,10 @@ public class DisplayResourceMgr : MonoBehaviour
 
     private void Start()
     {
-        // RefreshUI();
+        if (Common.gameConfig?.GameStorage?.Resources != null)
+        {
+            RefreshUI();
+        }
     }
 
     private ResourceChangeMode _rsChangeMode = ResourceChangeMode.Default;
@@ -88,19 +91,24 @@ public class DisplayResourceMgr : MonoBehaviour
     
     private void RefreshUI()
     {
+        var resources = Common.gameConfig?.GameStorage?.Resources;
+        if (resources == null || ResourceItemPrefab == null || ResourceListTrans == null || resourceOnDisplayList == null)
+            return;
+
         var addedNew = false;
         foreach (var resourceId in DisplayResourceList)
         {
-            var resource = Common.gameConfig.GameStorage.Resources.Values.FirstOrDefault(x=>x.ResourceId == resourceId);
-            if(resource is null) continue;
+            var resource = resources.Values.FirstOrDefault(x => x != null && x.ResourceId == resourceId);
+            if (resource is null) continue;
             
-            var resourceObj = resourceOnDisplayList.FirstOrDefault(x => x.resourceData.ResourceId == resourceId);
+            var resourceObj = resourceOnDisplayList.FirstOrDefault(x => x != null && x.resourceData != null && x.resourceData.ResourceId == resourceId);
             
             if (resourceObj is null)
             {
-                var resourceItem = Instantiate(ResourceItemPrefab,ResourceListTrans);
+                var resourceItem = Instantiate(ResourceItemPrefab, ResourceListTrans);
                 resourceItem.SetActive(true);
                 var controller = resourceItem.GetComponent<DisplayResourceItem>();
+                if (controller == null) continue;
                 controller.resourceData = resource;
                 controller.SetProductivity();
 
@@ -124,20 +132,25 @@ public class DisplayResourceMgr : MonoBehaviour
 
     public Transform GetResourceIconTrans(string resourceId)
     {
-        var resource = resourceOnDisplayList.Find(rs => rs.resourceData.ResourceId == resourceId);
+        if (resourceOnDisplayList == null) return null;
+        var resource = resourceOnDisplayList.Find(rs => rs != null && rs.resourceData != null && rs.resourceData.ResourceId == resourceId);
 
-        return resource.image.transform;
+        return resource != null && resource.image != null ? resource.image.transform : null;
     }
 
     public void LogResources(string messg = ""){
+        if (!Logger.EnableVerboseLogs || resourceOnDisplayList == null) return;
         Logger.Info("Log resources", messg);
         foreach(var resource in resourceOnDisplayList){
+            if (resource?.resourceData == null) continue;
             Logger.Info("Log resources", resource.resourceData.Name + resource.resourceData.Count.ToString());
         }
     }
     public void SetResourceQuantityById(string resourceId, int quantity)
     {
-        var resource = resourceOnDisplayList.Find(rs => rs.resourceData.ResourceId == resourceId);
+        if (resourceOnDisplayList == null) return;
+        var resource = resourceOnDisplayList.Find(rs => rs != null && rs.resourceData != null && rs.resourceData.ResourceId == resourceId);
+        if (resource == null) return;
         
         resource.AddQuantity(quantity);
         
@@ -158,5 +171,6 @@ public class DisplayResourceMgr : MonoBehaviour
     private void OnDestroy()
     {
         GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        if (Instance == this) Instance = null;
     }
 }

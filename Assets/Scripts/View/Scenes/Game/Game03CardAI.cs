@@ -19,7 +19,7 @@ namespace Game
         {
             if (!placeCard) yield break;
 
-            print($"autoPlaceCards at Index: {placeCardAtIndex}");
+            if (Logger.EnableVerboseLogs) print($"autoPlaceCards at Index: {placeCardAtIndex}");
 
             var showingCard = isEnemyCard ? _showingCards2 : _showingCards;
 
@@ -27,7 +27,7 @@ namespace Game
             if (placeCardAtIndex >= 0 && placeCardAtIndex < _showingCards.Count)
             {
                 filterCard = _showingCards[placeCardAtIndex].cardId;
-                print($"filterCard: {filterCard}");
+                if (Logger.EnableVerboseLogs) print($"filterCard: {filterCard}");
             }
 
             for (var i = showingCard.Count - 1; i >= 0; i--)
@@ -49,7 +49,7 @@ namespace Game
                 if (unitCells.Count == 0 && emptyCells.Count == 0) break;
 
 
-                print(
+                if (Logger.EnableVerboseLogs) print(
                     $"AUTO PLACE > Card: {card.cardId} {card.cardConfig.cardInfo.unitShard.star} {card.cardConfig.cardInfo.terrainShard.star}");
 
                 var allyCells = unitCells.Where(x => x.Unit.isEnemy == isEnemyCard && x.Rune is null).ToList();
@@ -68,11 +68,11 @@ namespace Game
                 if (CurrentTurn <= 1 && card.cardConfig.cardInfo.unitShard.id == "UC-08") isUnitShard = false;
 
 
-                print($"isUnitShard: {isUnitShard} - isTerrainShard: {isTerrainShard}");
+                if (Logger.EnableVerboseLogs) print($"isUnitShard: {isUnitShard} - isTerrainShard: {isTerrainShard}");
 
                 if (!isTerrainShard && !isUnitShard)
                 {
-                    print("Ignore place card");
+                    if (Logger.EnableVerboseLogs) print("Ignore place card");
                     continue;
                 }
 
@@ -81,18 +81,18 @@ namespace Game
                     if (card.cardConfig.cardInfo.unitShard.star == card.cardConfig.cardInfo.terrainShard.star)
                     {
                         isUnitShard = Common.random.Next(10) > 4;
-                        print($"Random place left/right card {(isUnitShard ? "unit" : "terrain")}");
+                        if (Logger.EnableVerboseLogs) print($"Random place left/right card {(isUnitShard ? "unit" : "terrain")}");
                     }
                     else
                     {
                         if (card.cardConfig.cardInfo.unitShard.star < card.cardConfig.cardInfo.terrainShard.star)
                         {
-                            print($"Check star => terrain shard");
+                            if (Logger.EnableVerboseLogs) print($"Check star => terrain shard");
                             isUnitShard = false;
                         }
                         else
                         {
-                            print($"Check star => unit shard");
+                            if (Logger.EnableVerboseLogs) print($"Check star => unit shard");
                         }
                     }
                 }
@@ -127,7 +127,7 @@ namespace Game
         private bool AIDragUnitCardOnCell(BattleCard card, List<BattleCell> unitCells, bool isTargetEnemy,
             bool isEnemyCard)
         {
-            print(">AIDragUnitCardOnCell");
+            if (Logger.EnableVerboseLogs) print(">AIDragUnitCardOnCell");
             var aiTags = card.cardConfig.cardInfo.unitShard.aiTags;
             if (aiTags.Contains(RuneShardAITag.ApplyOnGroup))
             {
@@ -141,7 +141,7 @@ namespace Game
                     if (!cellData.ContainsKey(groupCount)) cellData.Add(groupCount, new List<BattleCell>());
                     var cellDataValue = cellData[groupCount];
                     cellDataValue.Add(oneCell);
-                    print(">ApplyOnGroup");
+                    if (Logger.EnableVerboseLogs) print(">ApplyOnGroup");
                 }
 
                 var keys = cellData.Keys.ToList();
@@ -154,7 +154,7 @@ namespace Game
                 }
             }
 
-            print(">PlaceRandomOnUnit");
+            if (Logger.EnableVerboseLogs) print(">PlaceRandomOnUnit");
             return CheckDragOnCells(card, unitCells, isEnemyCard: isEnemyCard);
         }
 
@@ -166,19 +166,19 @@ namespace Game
             var enemyCells = unitCells.Where(x => x.Unit.isEnemy != isEnemyCard).ToList();
             var isTargetEnemies = new List<bool>();
             var cardElement = ElementType.None;
-            print(">AIDragTerrainCardOnCells");
+            if (Logger.EnableVerboseLogs) print(">AIDragTerrainCardOnCells");
 
 
             if (aiTags.Contains(RuneShardAITag.Ally))
             {
                 isTargetEnemies.Add(false);
-                print(">Ally");
+                if (Logger.EnableVerboseLogs) print(">Ally");
             }
 
             if (aiTags.Contains(RuneShardAITag.Enemy))
             {
                 isTargetEnemies.Add(true);
-                print(">Enemy");
+                if (Logger.EnableVerboseLogs) print(">Enemy");
             }
 
             if (aiTags.Contains(RuneShardAITag.Earth) || aiTags.Contains(RuneShardAITag.Water) ||
@@ -191,14 +191,14 @@ namespace Game
                 if (aiTags.Contains(RuneShardAITag.Fire)) cardElement = ElementType.Fire;
                 if (aiTags.Contains(RuneShardAITag.Wind)) cardElement = ElementType.Wind;
 
-                print($">apply base on element {cardElement}");
+                if (Logger.EnableVerboseLogs) print($">apply base on element {cardElement}");
             }
 
             var exceptCellElements = new List<ElementType>();
             if (aiTags.Contains(RuneShardAITag.ApplyExceptWater))
             {
                 exceptCellElements.Add(ElementType.Water);
-                print($">ApplyExceptWater");
+                if (Logger.EnableVerboseLogs) print($">ApplyExceptWater");
             }
 
 
@@ -218,7 +218,7 @@ namespace Game
                     {
                         var unitCell = cells[Common.random.Next(cells.Count)];
                         cells.Remove(unitCell);
-                        print(
+                        if (Logger.EnableVerboseLogs) print(
                             $"{isTargetEnemy} {unitCell.Unit.Element} {cardElement} {(acceptedElements.Count > 0 ? acceptedElements[0] : "")}");
                         if (CheckDragUnitOnCells(card, isTargetEnemy, unitCell, cardElement, acceptedElements,
                                 exceptCellElements, isEnemyCard)) return true;
@@ -244,7 +244,7 @@ namespace Game
         {
             var exceptElements = exceptCellElements ?? new List<ElementType>();
             exceptElements.Add(cardElement);
-            print(">GroupUnit");
+            if (Logger.EnableVerboseLogs) print(">GroupUnit");
 
             var cellData = new Dictionary<int, List<BattleCell>>();
             foreach (var unitCell in cells)
@@ -277,12 +277,12 @@ namespace Game
                 var priorityCells = new List<BattleCell>();
                 if (aiTags.Contains(RuneShardAITag.ApplyEarthFirst))
                 {
-                    print(">ApplyEarthFirst");
+                    if (Logger.EnableVerboseLogs) print(">ApplyEarthFirst");
                     priorityCells.AddRange(cellData[key].Where(x => x.Element == ElementType.Earth));
                 }
                 else if (aiTags.Contains(RuneShardAITag.ApplyWindFirst))
                 {
-                    print(">ApplyWindFirst");
+                    if (Logger.EnableVerboseLogs) print(">ApplyWindFirst");
                     priorityCells.AddRange(cellData[key].Where(x => x.Element == ElementType.Wind));
                 }
 
@@ -290,13 +290,13 @@ namespace Game
                 {
                     if (CheckDragOnCells(card, priorityCells, exceptElements, isEnemyCard: isEnemyCard)) return true;
 
-                    print(">Remain cells");
+                    if (Logger.EnableVerboseLogs) print(">Remain cells");
                     var remainCells = cellData[key].Where(x => !priorityCells.Contains(x)).ToList();
                     if (CheckDragOnCells(card, remainCells, exceptElements, isEnemyCard: isEnemyCard)) return true;
                 }
                 else
                 {
-                    print(">Other");
+                    if (Logger.EnableVerboseLogs) print(">Other");
                     if (CheckDragOnCells(card, cellData[key], exceptElements, isEnemyCard: isEnemyCard)) return true;
                 }
             }
@@ -309,7 +309,7 @@ namespace Game
             ElementType cardElement, List<ElementType> acceptedElements, List<ElementType> exceptCellElements = null,
             bool isEnemyCard = false)
         {
-            print(">CheckDragUnitOnCells");
+            if (Logger.EnableVerboseLogs) print(">CheckDragUnitOnCells");
             if (cardElement != ElementType.None && !acceptedElements.Contains(unitCell.Unit.Element)) return false;
 
             var aroundCells = unitCell.GetSurroundingCells().Where(x => x.IsAvailableCell(Mode is GameMode.Simulation))
@@ -321,7 +321,7 @@ namespace Game
 
             if (cardElement == ElementType.None)
             {
-                print(">Card element: none");
+                if (Logger.EnableVerboseLogs) print(">Card element: none");
                 return CheckDragOnCells(card, aroundCells, exceptElements, isEnemyCard: isEnemyCard);
             }
 
@@ -332,14 +332,14 @@ namespace Game
             List<BattleCell> selectedCells;
             if (isTargetEnemy)
             {
-                print(">support card>enemy");
+                if (Logger.EnableVerboseLogs) print(">support card>enemy");
                 //isApplySupportCard => get conflict elements else get support elements
                 var selectedElements = Common.GetRelateUnitElements(unitCell.Unit.Element, isApplySupportCard);
                 selectedCells = aroundCells.Where(x => selectedElements.Contains(x.Element)).ToList();
             }
             else
             {
-                print(">support card>unit");
+                if (Logger.EnableVerboseLogs) print(">support card>unit");
                 //isApplySupportCard => get support elements else get conflict elements
                 var selectedElements = Common.GetRelateUnitElements(unitCell.Unit.Element, !isApplySupportCard);
                 selectedCells = aroundCells.Where(x => selectedElements.Contains(x.Element)).ToList();
@@ -355,7 +355,7 @@ namespace Game
         private bool CheckDragOnCells(BattleCard card, List<BattleCell> cells,
             List<ElementType> exceptCellElements = null, bool isRandomCheck = true, bool isEnemyCard = false)
         {
-            print(">CheckDragOnCells");
+            if (Logger.EnableVerboseLogs) print(">CheckDragOnCells");
             while (cells.Count > 0)
             {
                 var cell = isRandomCheck ? cells[Common.random.Next(cells.Count)] : cells[0];

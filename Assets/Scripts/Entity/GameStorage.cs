@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BaseTutorial;
+using HaremSeeker.Core.Messaging;
 using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -420,6 +421,7 @@ public partial class GameStorage
 	{
 		var isClaimableQuest = QuestManager.CheckQuestsIsClaimable();
 		var isClaimableBattlePass = QuestManager.CheckQuestsIsClaimable(QuestManager.QuestGroupCategoryType.BattlePass);
+		GameMessenger.Global.Publish(new QuestNotifyMessage(isClaimableQuest, isClaimableBattlePass));
 		foreach (var questDelegate in Common.gameConfig.GameStorage.questDelegateList)
 		{
 			questDelegate?.Invoke(isClaimableQuest,isClaimableBattlePass);
@@ -445,6 +447,7 @@ public partial class GameStorage
 	}
 	public static async Task<bool> Load()
 	{
+		EnsureDomainHookRegistered();
 		Logger.NotificationInfo("GameStorage - Init");
 		try
 		{
@@ -481,9 +484,9 @@ public partial class GameStorage
 	public static async Task<bool> Save()
 	{
 		await GQLController.Instance.SaveStorage("private", "storage", ToJson(), false);
-		Common.print("GameStorage Save Done");
+		if (Logger.EnableVerboseLogs) Common.print("GameStorage Save Done");
 		await GQLController.Instance.SaveStorage("public", "storage", GenPublicStorage(), true);
-		Common.print("PublicStorage Save Done");
+		if (Logger.EnableVerboseLogs) Common.print("PublicStorage Save Done");
 		return true;
 	}
 

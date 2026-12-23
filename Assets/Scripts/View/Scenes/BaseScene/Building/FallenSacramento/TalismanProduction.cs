@@ -65,7 +65,7 @@ public class TalismanProduction : MonoBehaviour
         set
         {
             _productionQuantity = value;
-            print("set producing quantity " + value);
+            if (Logger.EnableVerboseLogs) print("set producing quantity " + value);
             numberText.text = value.ToString();
         }
     }
@@ -97,7 +97,7 @@ public class TalismanProduction : MonoBehaviour
     
     private async Task SetBuildingProperty()
     {
-        print("BuildingData " +  BuildingData);
+        if (Logger.EnableVerboseLogs) print("BuildingData " +  BuildingData);
 
         var raw = BuildingData?.Properties?.Trim();
         if (string.IsNullOrEmpty(raw) || !raw.StartsWith("{")) return;
@@ -110,7 +110,7 @@ public class TalismanProduction : MonoBehaviour
             Debug.LogWarning($"TalismanProduction: failed to parse BuildingProperty: {e.Message}");
             return;
         }
-        print("_property " + _property);
+        if (Logger.EnableVerboseLogs) print("_property " + _property);
         if (_property?.productRecipe == null || _property.productRecipe.Count == 0) return;
         _productKey = _property.productRecipe.FirstOrDefault().Key ?? "";
 
@@ -191,7 +191,7 @@ public class TalismanProduction : MonoBehaviour
                 {
                     minProductValue = calculatedValue;
                     _maxNumber = minProductValue;
-                    print($"min value {minProductValue}");
+                    if (Logger.EnableVerboseLogs) print($"min value {minProductValue}");
                 }
 
                 int limitQuantityProduction = 99;
@@ -200,8 +200,11 @@ public class TalismanProduction : MonoBehaviour
                     _maxNumber = _property.maxCapacity;
              
                 }
-                print($"product: {CalculateProductionQuantity(controller.currentResourceAmount,controller.materialData.quantity )}");
-                print($"isSufficient {controller.isSufficient} {controller.currentResourceAmount} || {controller.materialQuantity} || {controller.materialData.quantity}");
+                if (Logger.EnableVerboseLogs)
+                {
+                    print($"product: {CalculateProductionQuantity(controller.currentResourceAmount,controller.materialData.quantity )}");
+                    print($"isSufficient {controller.isSufficient} {controller.currentResourceAmount} || {controller.materialQuantity} || {controller.materialData.quantity}");
+                }
              
                 
                 isSufficient.Add(controller.isSufficient);
@@ -310,7 +313,7 @@ public class TalismanProduction : MonoBehaviour
     // PRODUCT QUANTITY BUTTON GROUP METHOD
     public void plusAction()
     {
-        print("plusAction");
+        if (Logger.EnableVerboseLogs) print("plusAction");
         minusBtn.GetComponent<Image>().sprite = frameEnableBtn;
         minusBtn.GetComponent<Button>().interactable = true;
         productionQuantity++;
@@ -333,7 +336,7 @@ public class TalismanProduction : MonoBehaviour
     public void maxAction()
     {
         //productionQuantity = _maxProductQuantity;
-        print($"maxNumber: {_maxNumber}");
+        if (Logger.EnableVerboseLogs) print($"maxNumber: {_maxNumber}");
         productionQuantity = _maxNumber;
         CheckNum();
     }
@@ -342,7 +345,7 @@ public class TalismanProduction : MonoBehaviour
     {
        
         estimateTime = _productionRate * _productionQuantity;
-        print("check num _productionQuantity " + _productionQuantity);
+        if (Logger.EnableVerboseLogs) print("check num _productionQuantity " + _productionQuantity);
     
         minusBtn.GetComponent<Image>().sprite = _productionQuantity == _minNumber ? frameDisableBtn : frameEnableBtn;
         minusBtn.GetComponent<Button>().interactable = _productionQuantity != _minNumber;

@@ -154,10 +154,13 @@ public class BuildingCard : MonoBehaviour
                 productKey = property.productRecipe.FirstOrDefault().Key;
             }
             
-            print("unit remove from building " +  buildingCardData.Id);
-            print("unit remove from building " +  buildingCardData.Slot);
-            print("unit remove from building " +  productKey);
-            print("unit remove from building " +  unitInfo.id);
+            if (Logger.EnableVerboseLogs)
+            {
+                print("unit remove from building " +  buildingCardData.Id);
+                print("unit remove from building " +  buildingCardData.Slot);
+                print("unit remove from building " +  productKey);
+                print("unit remove from building " +  unitInfo.id);
+            }
 
             var rs = await ServerController.Instance.Rpc.DeleteUnitToMap(
                 Common.gameConfig.Session,

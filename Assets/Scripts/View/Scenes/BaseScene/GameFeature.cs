@@ -55,7 +55,7 @@ public class GameFeature : MonoBehaviour
     public void Lock()
     {
         SetLocker(false, true);
-        print("tutorial current mission " + Common.gameConfig.Tutorial.Data.CurrentMissionId);
+        if (Logger.EnableVerboseLogs) print("tutorial current mission " + Common.gameConfig.Tutorial.Data.CurrentMissionId);
     }
 
     
@@ -85,7 +85,7 @@ public class GameFeature : MonoBehaviour
     
     public void SetLocker(bool isUnlocked, bool enableAnimation = false)
     {
-        print("set locker " +  Id + "enable animation " + enableAnimation);
+        if (Logger.EnableVerboseLogs) print("set locker " +  Id + "enable animation " + enableAnimation);
         
         State = isUnlocked ? GameFeatureState.Unlocked : GameFeatureState.Locked;
         

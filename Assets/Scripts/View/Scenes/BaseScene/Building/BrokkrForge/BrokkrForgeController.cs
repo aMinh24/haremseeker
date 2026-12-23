@@ -106,7 +106,7 @@ namespace Game.Modals.BrokkrForge
             
                 // Kiểm tra xem vị trí của item có nằm ngoài kích thước Content không
                 float targetPosition = Mathf.Clamp01((itemYPos - viewportHeight * 0.5f) / (contentHeight - viewportHeight));
-                print("targetPosition " + targetPosition);
+                if (Logger.EnableVerboseLogs) print("targetPosition " + targetPosition);
                 StartCoroutine(ScrollCoroutine(targetPosition));
             }
         }
@@ -115,7 +115,7 @@ namespace Game.Modals.BrokkrForge
             float elapsedTime = 0f;
             float startingNormalizedPosition = scrollRect.verticalNormalizedPosition;
         
-            print("startingNormalizedPosition: "+ startingNormalizedPosition );
+            if (Logger.EnableVerboseLogs) print("startingNormalizedPosition: "+ startingNormalizedPosition );
             while (elapsedTime < scrollSpeed)
             {
                 float normalizedTime = elapsedTime / scrollSpeed;
@@ -152,7 +152,7 @@ namespace Game.Modals.BrokkrForge
 
         private IEnumerator IE_Reload()
         {
-            print("LOAD!!!");
+            if (Logger.EnableVerboseLogs) print("LOAD!!!");
            // RenderUnits();//render all unit & everyThing of gear -> lag
            UpdateAvailableGearItem();//Only update available resource need to upgrade
             yield return null;
@@ -174,7 +174,7 @@ namespace Game.Modals.BrokkrForge
                         {
                             if (item.GearId == gearId)
                             {
-                                Debug.Log("Render gear : "+item.GearId+"Of unit : "+unit.unitInfo.LocaleDisplayData.name);
+                                if (Logger.EnableVerboseLogs) Debug.Log("Render gear : "+item.GearId+"Of unit : "+unit.unitInfo.LocaleDisplayData.name);
                                 unitGearUpgrade.RenderGears();
                                 break;
                             }
@@ -182,7 +182,7 @@ namespace Game.Modals.BrokkrForge
                     }
                     catch (Exception e)
                     {
-                        Debug.Log("FAIL TO RENDER GEAR : "+ gearId + " " + e.Message);
+                        if (Logger.EnableVerboseLogs) Debug.Log("FAIL TO RENDER GEAR : "+ gearId + " " + e.Message);
                     }
                 }
             
@@ -211,7 +211,7 @@ namespace Game.Modals.BrokkrForge
                 upgradeInfoGear.FirstUpdatableGear = _firstUpgradableGear;
             }
 
-            print("Total: " + _unitEquipItems.Count);
+            if (Logger.EnableVerboseLogs) print("Total: " + _unitEquipItems.Count);
             // _unitEquipItems[0].FirstGear.showCircle = true;
         }
 
@@ -249,7 +249,7 @@ namespace Game.Modals.BrokkrForge
                 
                 var indextUnitEquipItem = GetUnitEquipItemIndexByID(unitId);
                 
-                print("indexEquipItem: " + indextUnitEquipItem);
+                if (Logger.EnableVerboseLogs) print("indexEquipItem: " + indextUnitEquipItem);
                 var gear = GetEquipGearItemByID(gearId);
                 if (gear == null) return;
                 unitEquipItemCircleLight = gear;
@@ -258,7 +258,7 @@ namespace Game.Modals.BrokkrForge
                 var unitEquipItem = GetUnitEquipItemByID(unitId);
                 if (indextUnitEquipItem >= 0) ScrollToItemIndex(indextUnitEquipItem);
 
-                if (unitEquipItem != null) print("Unit ---  ID: "+ unitEquipItem.unitId);
+                if (Logger.EnableVerboseLogs && unitEquipItem != null) print("Unit ---  ID: "+ unitEquipItem.unitId);
             }
             else if (_unitEquipItems[0].FirstGear != null)
             {
@@ -281,7 +281,7 @@ namespace Game.Modals.BrokkrForge
 
         public UnitEquipItem GetUnitEquipItemByID(string id)
         {
-            print("unitId:  " + unitId);
+            if (Logger.EnableVerboseLogs) print("unitId:  " + unitId);
             foreach (var unitEquipItem in _unitEquipItems)
             {
                     if (unitEquipItem.unitId == id)
@@ -294,7 +294,7 @@ namespace Game.Modals.BrokkrForge
         }
         public EquipGearItem GetEquipGearItemByID(string id)
         {
-            print("unitId:  " + unitId);
+            if (Logger.EnableVerboseLogs) print("unitId:  " + unitId);
             foreach (var unitEquipItem in _unitEquipItems)
             {
                 foreach (var equipItem in unitEquipItem.gears)

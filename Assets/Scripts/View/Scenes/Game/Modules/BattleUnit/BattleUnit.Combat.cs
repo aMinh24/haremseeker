@@ -339,7 +339,7 @@ namespace Game
 
                     if (damageData.isEvaded) break;
                     
-                    Debug.Log($"@dnntung ({UniqueId} <- {attacker?.UniqueId}) : Voodoo: " + damageData.damageHp + " - " + damageData.isCritical + " - " + damageData.isEvaded);
+                    if (Logger.EnableVerboseLogs) Debug.Log($"@dnntung ({UniqueId} <- {attacker?.UniqueId}) : Voodoo: " + damageData.damageHp + " - " + damageData.isCritical + " - " + damageData.isEvaded);
                     
                     // Spread by VoodooDoll
                     foreach (var link in GetVoodooDolls())
@@ -381,7 +381,7 @@ namespace Game
                 }
             }
             
-            Debug.Log($"@dnntung ({UniqueId} <- {attacker?.UniqueId}) : default: " + damageData.damageHp + " - " + damageData.isCritical + " - " + damageData.isEvaded);
+            if (Logger.EnableVerboseLogs) Debug.Log($"@dnntung ({UniqueId} <- {attacker?.UniqueId}) : default: " + damageData.damageHp + " - " + damageData.isCritical + " - " + damageData.isEvaded);
 
             LiveBLK = damageData.liveBlk;
             damageData.isTriggerAttack = isTriggerAttack;
@@ -682,7 +682,7 @@ namespace Game
                     var Tridents = GetTridents();
                     if (Tridents.Count > 0)
                     {
-                        Debug.Log("Recover:" + name + " > damage:" + hp);
+                        if (Logger.EnableVerboseLogs) Debug.Log("Recover:" + name + " > damage:" + hp);
                         StartCoroutine(Damage(hp, null));
 
                         yield break;
@@ -821,7 +821,7 @@ namespace Game
             _isEndPhaseExecuting = true;
 
             var liveDt = LiveData(true);
-            Logger.Info("End action phase", JsonConvert.SerializeObject(liveDt));
+            if (Logger.EnableVerboseLogs) Logger.Info("End action phase", JsonConvert.SerializeObject(liveDt));
 
             lock (ApplyingStatusFxs)
             {
@@ -1021,7 +1021,7 @@ namespace Game
             if (ApplyingStatusFxs.ContainsKey(UnitStatusFXs.Staggered)) yield break;
             if (!string.IsNullOrEmpty(ApplyingUnitShard?.id))
             {
-                Logger.Info("Triggering applying shard action", JsonConvert.SerializeObject(ApplyingUnitShard));
+                if (Logger.EnableVerboseLogs) Logger.Info("Triggering applying shard action", JsonConvert.SerializeObject(ApplyingUnitShard));
 
                 var enemy = GetRandomUnit(!IsConfusing, except: this);
                 var unitData = LiveData();
@@ -1434,7 +1434,7 @@ namespace Game
 
             if (!targets.Any()) yield break;
             
-            print($"{UnitConfig.unitInfo.id} attack {string.Join(",", targets.Select(x=>x.UnitConfig.unitInfo.id))}");
+            if (Logger.EnableVerboseLogs) print($"{UnitConfig.unitInfo.id} attack {string.Join(",", targets.Select(x=>x.UnitConfig.unitInfo.id))}");
 
             _lastAttack = null;
             var damage = dmg;
@@ -2091,7 +2091,7 @@ namespace Game
             };
 
             var unitSkill = GetSelectedUnitSkill();
-            Logger.Info(UnitAttackAction.ToString(), JsonConvert.SerializeObject(unitSkill));
+            if (Logger.EnableVerboseLogs) Logger.Info(UnitAttackAction.ToString(), JsonConvert.SerializeObject(unitSkill));
 
             if (!(unitSkill?.active ?? false))
             {

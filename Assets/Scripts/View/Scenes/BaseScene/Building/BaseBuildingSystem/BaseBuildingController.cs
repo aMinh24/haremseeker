@@ -23,7 +23,7 @@ public class BaseBuildingController : MonoBehaviour
         if (!ServerController.IsDevServer) return;
         await ServerController.Instance.Rpc.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
         await GQLController.Instance.GetOwner();
-        print(Common.gameConfig.Owner.wallet.level);
+        if (Logger.EnableVerboseLogs) print(Common.gameConfig.Owner.wallet.level);
     }
     
     [Button]
@@ -58,6 +58,7 @@ public class BaseBuildingController : MonoBehaviour
     private bool _initLoad = true;
 
     private bool _gameLoaded;
+    private bool _refreshedThisLoad;
     
     private void SetTutorialComponentActive(bool isActive)
     {
@@ -87,7 +88,7 @@ public class BaseBuildingController : MonoBehaviour
             };
         }
         
-        print("base building controller awake!");
+        if (Logger.EnableVerboseLogs) print("base building controller awake!");
         GameStorage.AddRefreshEvent(RefreshDataEvent);
         
         // Common.gameConfig.flag_baseSceneFirstLoad = true;
@@ -99,42 +100,64 @@ public class BaseBuildingController : MonoBehaviour
         if (SoundManager.Instance != null) SoundManager.Instance.PlayBgMusic(BgAudios.Main);
         
         StartCoroutine(AutoReload());
-        if (gameLoading != null) gameLoading.gameObject.SetActive(true);
-        
-        if (
-            gameLoadingController != null &&
-            gameLoadingController.gameLoading != null &&
-            !Common.gameConfig.isGameLoaded
-        )
+        var isWarmReturn = Common.gameConfig.isGameLoaded;
+        if (isWarmReturn)
         {
-            SetGameLoading();
+            if (gameLoading != null) gameLoading.gameObject.SetActive(false);
+            if (gameLoadingController != null && gameLoadingController.blackBG != null)
+                gameLoadingController.blackBG.gameObject.SetActive(false);
+        }
+        else
+        {
+            if (gameLoading != null) gameLoading.gameObject.SetActive(true);
+            if (
+                gameLoadingController != null &&
+                gameLoadingController.gameLoading != null
+            )
+            {
+                SetGameLoading();
+            }
         }
         
+        _refreshedThisLoad = false;
         await Reload();
+        if (this == null) return;
 
-        CloseGameLoadingAfterTimeout();
+        if (!_refreshedThisLoad && isWarmReturn)
+        {
+            RefreshUI();
+        }
+
+        CloseGameLoadingAfterTimeout(isWarmReturn);
     }
     
     private const float GameLoadingWaitingTimeout = 3f;
-    private const float OfflineLoadingDismissRealtimeSec = 2.5f;
+    private const float ColdBootLoadingDismissRealtimeSec = 0.25f;
     
     public void CloseGameLoadingAfterTimeout()
     {
-        StartCoroutine(IE_CloseGameLoading());
+        CloseGameLoadingAfterTimeout(Common.gameConfig.isGameLoaded);
     }
 
-    private IEnumerator IE_CloseGameLoading()
+    private void CloseGameLoadingAfterTimeout(bool isWarmReturn)
+    {
+        StartCoroutine(IE_CloseGameLoading(isWarmReturn));
+    }
+
+    private IEnumerator IE_CloseGameLoading(bool isWarmReturn)
     {
         var loadingGo = gameLoading != null ? gameLoading.gameObject : null;
         var blackBgGo = gameLoadingController != null && gameLoadingController.blackBG != null
             ? gameLoadingController.blackBG.gameObject
             : null;
 
-        yield return new WaitForSecondsRealtime(OfflineLoadingDismissRealtimeSec);
-
-        if (!_gameLoaded)
+        if (isWarmReturn)
         {
-            SetGameLoading(true);
+            yield return null;
+        }
+        else
+        {
+            yield return new WaitForSecondsRealtime(ColdBootLoadingDismissRealtimeSec);
         }
 
         // Failsafe: GameLoadingController.CheckAndDestroyGameLoading destroys only the GameLoading component
@@ -163,24 +186,44 @@ public class BaseBuildingController : MonoBehaviour
         if (!Common.gameConfig.isGameLoaded)
         {
             Common.gameConfig.isGameLoaded = true;
+            _gameLoaded = true;
+            gameLoadingController?.OnGameLoaded?.Invoke();
+        }
+        else if (!_gameLoaded)
+        {
+            _gameLoaded = true;
             gameLoadingController?.OnGameLoaded?.Invoke();
         }
     }
     
     public void SetGameLoading(bool isLoadedFromAnotherScene = false)
     {
-        if (!isLoadedFromAnotherScene)
+        if (isLoadedFromAnotherScene && Common.gameConfig.isGameLoaded)
+        {
+            if (_gameLoaded) return;
+            _gameLoaded = true;
+            if (gameLoading != null) gameLoading.gameObject.SetActive(false);
+            if (gameLoadingController != null && gameLoadingController.blackBG != null)
+                gameLoadingController.blackBG.gameObject.SetActive(false);
+            gameLoadingController?.OnGameLoaded?.Invoke();
+            return;
+        }
+
+        if (!isLoadedFromAnotherScene && gameLoading != null)
         {
             StartCoroutine(gameLoading.Show());
         }
         
-        gameLoadingController.SetGameLoading(isLoadedFromAnotherScene);
+        if (gameLoadingController != null)
+        {
+            gameLoadingController.SetGameLoading(isLoadedFromAnotherScene);
+        }
         _gameLoaded = true;
     }
     
     public static async Task Reload()
     {
-        var rs = await GameStorage.ReloadResourceByCategory(ResourceCategories.BaseScene);
+        await GameStorage.ReloadBaseSceneIfDirtyAsync();
         /*Common.ClearCache();*/
     }
 
@@ -222,7 +265,7 @@ public class BaseBuildingController : MonoBehaviour
 
                 if (valid)
                 {
-                    print("AutoReload");
+                    if (Logger.EnableVerboseLogs) print("AutoReload");
                     Reload();
                 }
             }
@@ -284,6 +327,7 @@ public class BaseBuildingController : MonoBehaviour
         
         if (categories.Contains(ResourceCategories.BuildingOnMap))
         {
+            _refreshedThisLoad = true;
             if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>> base building");
             RefreshUI();
         }

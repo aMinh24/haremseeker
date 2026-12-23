@@ -412,7 +412,7 @@ namespace HaremSeeker.Editor.Tests
         [Test]
         public void GameStateManager_CaptureSnapshot_NullRepo_ThrowsArgumentNullException()
         {
-            Assert.Throws<ArgumentNullException>(() => _manager.CaptureSnapshot(null));
+            Assert.Throws<ArgumentNullException>(() => _manager.CaptureSnapshot((OfflineStorageRepository)null));
         }
 
         #endregion

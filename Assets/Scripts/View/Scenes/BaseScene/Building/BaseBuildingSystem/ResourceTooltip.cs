@@ -94,7 +94,7 @@ public class ResourceTooltip : MonoBehaviour
             try
             {
                 var rs = await onClaim();
-                print("claim debug ClaimAction " + rs);
+                if (Logger.EnableVerboseLogs) print("claim debug ClaimAction " + rs);
 
                 if (rs)
                 {
@@ -125,7 +125,7 @@ public class ResourceTooltip : MonoBehaviour
 
     private async Task ClaimValidate()
     {
-        print($"claim debug _claimAnimationState {_claimAnimationState} ||_claimApiState: {_claimApiState}");
+        if (Logger.EnableVerboseLogs) print($"claim debug _claimAnimationState {_claimAnimationState} ||_claimApiState: {_claimApiState}");
         // _Button.gameObject.SetActive(true);
         
         switch (_claimApiState)
@@ -144,7 +144,7 @@ public class ResourceTooltip : MonoBehaviour
                 Container2D.gameObject.SetActive(true);
                 _Button.interactable = true;
                 await BaseBuildingController.Reload();
-                print("roll back all");
+                if (Logger.EnableVerboseLogs) print("roll back all");
                 break;
             case 1:
                 break;
@@ -179,7 +179,7 @@ public class ResourceTooltip : MonoBehaviour
 
     private IEnumerator SetResourceAnimation(string resourceId, Transform targetTrans)
     {
-        print("______");
+        if (Logger.EnableVerboseLogs) print("______");
 
         var baseQuantity = resourceDict[resourceId];
 
@@ -218,7 +218,7 @@ public class ResourceTooltip : MonoBehaviour
             {
                 quantityPerBatch = itemsPerBatch + lastBatchItems ;
             }
-            print($"=========================");
+            if (Logger.EnableVerboseLogs) print($"=========================");
             Logger.Info("Resource claim anim","batch " + (batch + 1) + $"| quantity {quantityPerBatch}");
             
             _animation.Run(

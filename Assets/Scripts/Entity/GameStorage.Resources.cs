@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HaremSeeker.Core.Messaging;
+using HaremSeeker.Core.State;
 using HaremSeeker.Offline;
+using UnityEngine;
 
 public partial class GameStorage
 {
@@ -52,7 +55,140 @@ public partial class GameStorage
 		ResourceCategories.Quest
 	};
 
+	private static readonly object _dirtyLock = new object();
+	private static readonly HashSet<ResourceCategories> _dirtyCategories = new HashSet<ResourceCategories>();
+	private static bool _baseSceneLoadedOnce = false;
+	private static bool _domainHookRegistered = false;
 	private static Task<bool> _inFlightBaseSceneReload;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetDirtyTrackingOnSubsystemRegistration()
+	{
+		ResetDirtyTracking();
+		EnsureDomainHookRegistered();
+	}
+
+	public static void ResetDirtyTracking()
+	{
+		lock (_dirtyLock)
+		{
+			_dirtyCategories.Clear();
+			_baseSceneLoadedOnce = false;
+			_inFlightBaseSceneReload = null;
+			if (_domainHookRegistered)
+			{
+				GameStateManager.Instance.OnDomainChanged -= HandleDomainChanged;
+				_domainHookRegistered = false;
+			}
+		}
+	}
+
+	public static void MarkCategoryDirty(ResourceCategories category)
+	{
+		lock (_dirtyLock)
+		{
+			_dirtyCategories.Add(category);
+		}
+	}
+
+	private static void EnsureDomainHookRegistered()
+	{
+		lock (_dirtyLock)
+		{
+			if (_domainHookRegistered) return;
+			GameStateManager.Instance.OnDomainChanged += HandleDomainChanged;
+			_domainHookRegistered = true;
+		}
+	}
+
+	private static void HandleDomainChanged(string domain, string reason)
+	{
+		if (string.IsNullOrEmpty(domain)) return;
+
+		lock (_dirtyLock)
+		{
+			switch (domain.Trim().ToLowerInvariant())
+			{
+				case "base":
+					_dirtyCategories.Add(ResourceCategories.MainHall);
+					_dirtyCategories.Add(ResourceCategories.BuildingOnMap);
+					_dirtyCategories.Add(ResourceCategories.Resource);
+					break;
+				case "roster":
+					_dirtyCategories.Add(ResourceCategories.Unit);
+					_dirtyCategories.Add(ResourceCategories.Card);
+					_dirtyCategories.Add(ResourceCategories.Gear);
+					_dirtyCategories.Add(ResourceCategories.GearLevel);
+					break;
+				case "quest":
+				case "daily_reward":
+					_dirtyCategories.Add(ResourceCategories.Quest);
+					_dirtyCategories.Add(ResourceCategories.Resource);
+					break;
+				case "battlepass":
+					_dirtyCategories.Add(ResourceCategories.BattlePassInfo);
+					_dirtyCategories.Add(ResourceCategories.Quest);
+					_dirtyCategories.Add(ResourceCategories.Resource);
+					break;
+				case "campaign":
+				case "roguelike":
+				case "wavedefense":
+				case "tower":
+					_dirtyCategories.Add(ResourceCategories.Resource);
+					_dirtyCategories.Add(ResourceCategories.MainHall);
+					break;
+				case "profile":
+					_dirtyCategories.Add(ResourceCategories.UserInfo);
+					break;
+			}
+		}
+	}
+
+	public static async Task<bool> ReloadBaseSceneIfDirtyAsync()
+	{
+		EnsureDomainHookRegistered();
+		var gameStorage = Common.gameConfig?.GameStorage;
+		if (gameStorage == null) return false;
+
+		bool needsFullReload;
+		List<ResourceCategories> dirtySubset = null;
+		lock (_dirtyLock)
+		{
+			var hasRequiredCaches = gameStorage._gameResources != null
+				&& gameStorage._gameResources.ContainsKey(ResourceCategories.Resource)
+				&& gameStorage._gameResources.ContainsKey(ResourceCategories.BuildingOnMap);
+
+			if (!_baseSceneLoadedOnce || !hasRequiredCaches)
+			{
+				needsFullReload = true;
+			}
+			else
+			{
+				needsFullReload = false;
+				for (var i = 0; i < BaseSceneCategories.Count; i++)
+				{
+					var category = BaseSceneCategories[i];
+					if (_dirtyCategories.Contains(category))
+					{
+						dirtySubset ??= new List<ResourceCategories>();
+						dirtySubset.Add(category);
+					}
+				}
+			}
+		}
+
+		if (needsFullReload)
+		{
+			return await ReloadBaseSceneResourcesCoalesced();
+		}
+
+		if (dirtySubset == null || dirtySubset.Count == 0)
+		{
+			return true;
+		}
+
+		return await ReloadResourceByCategories(dirtySubset);
+	}
 
 	private static void SetResourceItemByCategory(ResourceCategories category, RpcResource resource)
 	{
@@ -81,10 +217,12 @@ public partial class GameStorage
 			}
 		}
 		
+		var categories = new List<ResourceCategories>(1) { category };
+		GameMessenger.Global.Publish(new ResourcesRefreshedMessage(categories));
+
 		var refreshDelegates = Common.gameConfig.GameStorage._refreshDelegates;
 		if (refreshDelegates.Count == 0) return;
 		var delegatesSnapshot = refreshDelegates.ToList();
-		var categories = new List<ResourceCategories>() { category };
 		foreach (var item in delegatesSnapshot)
 		{
 			if (Logger.EnableVerboseLogs) Common.print("refreshDelegates: " + item);
@@ -159,6 +297,7 @@ public partial class GameStorage
 
 	private static async Task<bool> ReloadBaseSceneResourcesCoalesced()
 	{
+		EnsureDomainHookRegistered();
 		var existing = _inFlightBaseSceneReload;
 		if (existing != null && !existing.IsCompleted)
 		{
@@ -169,7 +308,15 @@ public partial class GameStorage
 		_inFlightBaseSceneReload = reloadTask;
 		try
 		{
-			return await reloadTask;
+			var succeeded = await reloadTask;
+			if (succeeded)
+			{
+				lock (_dirtyLock)
+				{
+					_baseSceneLoadedOnce = true;
+				}
+			}
+			return succeeded;
 		}
 		finally
 		{
@@ -255,6 +402,14 @@ public partial class GameStorage
 				_gameResources[oneCategory] = data;
 			}
 			gameStorage.RebuildCachesForCategories(uniqueCategories);
+			lock (_dirtyLock)
+			{
+				for (var i = 0; i < uniqueCategories.Count; i++)
+				{
+					_dirtyCategories.Remove(uniqueCategories[i]);
+				}
+			}
+			GameMessenger.Global.Publish(new ResourcesRefreshedMessage(uniqueCategories));
 			Common.gameConfig.RefreshDataEvent(uniqueCategories);
 			if (refreshDelegates.Count > 0)
 			{

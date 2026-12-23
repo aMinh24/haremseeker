@@ -223,7 +223,7 @@ namespace Game
             StartCoroutine(DoFadeInBattleUnit());
             var allBattleData = GameResources.Instance.getGameBattleData(shouldLoadExternal);
 
-            print(
+            if (Logger.EnableVerboseLogs) print(
                 $"{(leftUnit is null ? "x" : leftUnit.UniqueId)} vs ${(rightUnit is null ? "x" : rightUnit.UniqueId)}");
 
             var attackerId = isLeftUnitAttack ? leftUnit.UnitConfig.unitInfo.id : rightUnit.UnitConfig.unitInfo.id;
@@ -323,13 +323,13 @@ namespace Game
             if (leftUnit != null)
             {
                 leftLiveDt = leftUnit.LiveData();
-                Logger.Info("Left unit", JsonConvert.SerializeObject(leftLiveDt));
+                if (Logger.EnableVerboseLogs) Logger.Info("Left unit", JsonConvert.SerializeObject(leftLiveDt));
             }
             // rightInfo.SetActive(rightUnit != null);
             if (rightUnit != null)
             {
                 rightLiveDt = rightUnit.LiveData();
-                Logger.Info("Right unit", JsonConvert.SerializeObject(rightLiveDt));
+                if (Logger.EnableVerboseLogs) Logger.Info("Right unit", JsonConvert.SerializeObject(rightLiveDt));
             }
 
             /*Hud.InitBattle(
@@ -458,7 +458,7 @@ namespace Game
                     case GameBattleUnitActionType.Effect:
                         GameObject prefabObj = null;
                         yield return Common.Run<GameObject>(GameResources.Instance.RetrieveGameBattleEffect(item.effectType), (output) => prefabObj = output);
-                        Debug.Log("StartBattle video:"+prefabObj.name+"/"+item.effectType);
+                        if (Logger.EnableVerboseLogs) Debug.Log("StartBattle video:"+prefabObj.name+"/"+item.effectType);
                         var attackFx = Common.duplicateObject(prefabObj);
                         if (item.isSortingLayerOffset)
                             Common.setSortingLayerOffset(attackFx, "Battle", item.sortingLayer);
@@ -605,7 +605,7 @@ namespace Game
             //Spam FX in backDrop
             GameObject prefabObj = null;
             yield return Common.Run<GameObject>(GameResources.Instance.RetrieveGameBattleEffect(GameBattleEffect.SkillEffect), (output) => prefabObj = output);
-            Debug.Log("RetrieveGameBattleEffect :"+prefabObj.name);
+            if (Logger.EnableVerboseLogs) Debug.Log("RetrieveGameBattleEffect :"+prefabObj.name);
             var windEffect = Common.duplicateObject(prefabObj);
             Common.SetSortingLayer(windEffect, "Battle", 101);
             windEffect.transform.SetParent(transform);
@@ -641,7 +641,7 @@ namespace Game
             
             GameObject prefabObj = null;
             yield return Common.Run<GameObject>(GameResources.Instance.RetrieveGameBattleEffect(GameBattleEffect.SkillEffect), (output) => prefabObj = output);
-            Debug.Log("RetrieveGameBattleEffect :"+prefabObj.name);
+            if (Logger.EnableVerboseLogs) Debug.Log("RetrieveGameBattleEffect :"+prefabObj.name);
             var windEffect = Common.duplicateObject(prefabObj);
             Common.SetSortingLayer(windEffect, "Battle", 101);
             windEffect.transform.SetParent(transform);

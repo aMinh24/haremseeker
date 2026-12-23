@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HaremSeeker.Contracts;
 
 namespace HaremSeeker.Offline
 {
@@ -8,10 +9,16 @@ namespace HaremSeeker.Offline
     /// Drop-in replacement for the legacy remote RpcClient preserving exact method signatures
     /// and delegating directly to OfflineRpcRouter with zero network traffic.
     /// </summary>
-    public class RpcClient
+    public class RpcClient : IRpcClient
     {
         public delegate void RpcClientErrorDelegate(Exception e);
         public RpcClientErrorDelegate handleErrorAction;
+
+        public Action<Exception> ErrorHandler
+        {
+            get => handleErrorAction == null ? null : e => handleErrorAction(e);
+            set => handleErrorAction = value == null ? null : new RpcClientErrorDelegate(value);
+        }
 
         public OfflineRpcRouter Router { get; }
 

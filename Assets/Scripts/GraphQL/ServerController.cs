@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using HaremSeeker.Contracts;
+using HaremSeeker.Core.State;
 using HaremSeeker.Offline;
 using UnityEngine;
 
@@ -10,8 +12,12 @@ public class ServerController : MonoBehaviour
     private static ServerController _instance;
     public static bool IsDevServer = true;
 
+    [SerializeField] private BackendMode backendMode = BackendMode.Offline;
+
     public delegate void SocketStateChangedDelegate(bool isSocketConnected);
     private readonly List<SocketStateChangedDelegate> socketStateChangedDelegates = new List<SocketStateChangedDelegate>();
+
+    private IGameBackend _backend;
 
     public static ServerController Instance
     {
@@ -23,6 +29,9 @@ public class ServerController : MonoBehaviour
             }
         }
     }
+
+    public BackendMode ActiveBackendMode => _backend?.Mode ?? backendMode;
+    public IRpcClient RpcClient => _backend?.Rpc;
 
     public IClient Client;
     public ISocket Socket;
@@ -43,10 +52,20 @@ public class ServerController : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (Socket != null && Socket.IsConnected)
+        if (Socket != null)
         {
-            Socket.CloseAsync();
+            Socket.Closed -= SocketOnClosed;
+            Socket.Connected -= SocketOnConnected;
+            if (_backend == null && Socket.IsConnected)
+            {
+                Socket.CloseAsync();
+            }
         }
+
+        _backend?.Dispose();
+        _backend = null;
+        Socket = null;
+        Rpc = null;
         Client = null;
     }
 
@@ -68,24 +87,34 @@ public class ServerController : MonoBehaviour
         {
             Socket.Closed -= SocketOnClosed;
             Socket.Connected -= SocketOnConnected;
-            if (Socket.IsConnected)
+            if (_backend == null && Socket.IsConnected)
             {
                 Socket.CloseAsync();
             }
         }
 
-        var storage = OfflineStorageRepository.Default;
-        var guard = OfflineNetworkGuard.Default;
-        var auth = new OfflineAuthProvider(storage);
-        var offlineClient = new Client(storage, auth, guard);
+        _backend?.Dispose();
+        _backend = null;
+        Client = null;
+        Socket = null;
+        Rpc = null;
 
-        Client = offlineClient;
-        Rpc = offlineClient.NewRpcClient();
-        Rpc.handleErrorAction = HandleRpcError;
+        _backend = new OfflineBackendFactory().Create(backendMode);
+        Client = _backend.Client;
 
-        Socket = offlineClient.NewSocket();
+        if (_backend is OfflineGameBackend offline)
+        {
+            Rpc = offline.RawRpcClient;
+            Rpc.handleErrorAction = HandleRpcError;
+        }
+
+        RpcClient.ErrorHandler = HandleRpcError;
+
+        Socket = _backend.Socket;
         Socket.Closed += SocketOnClosed;
         Socket.Connected += SocketOnConnected;
+
+        GameStateManager.Instance?.SetStateReader(_backend.StateReader);
     }
 
     private void HandleRpcError(Exception e)

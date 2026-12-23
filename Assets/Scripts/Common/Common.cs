@@ -287,18 +287,7 @@ public partial class Common
 
                 if (scene.Equals(GameScenes.BaseScene))
                 {
-                    if (GQLController.Instance != null && GQLController.Instance.IsUserDataLoaded)
-                    {
-                        _ = GameStorage.ReloadResourceByCategories(new List<ResourceCategories>
-                        {
-                            ResourceCategories.Resource,
-                            ResourceCategories.MainHall
-                        });
-                    }
-                    else
-                    {
-                        _ = GameStorage.ReloadResourceByCategory(ResourceCategories.BaseScene);
-                    }
+                    _ = GameStorage.ReloadBaseSceneIfDirtyAsync();
                 }
 
             },

@@ -110,7 +110,7 @@ namespace Game
                 {
                     _tutorialConfirmPending = false;
                     _tutorialCompletedForTest = true;
-                    print("skip tutorial & save step");
+                    if (Logger.EnableVerboseLogs) print("skip tutorial & save step");
                     await FinishTutorialAndLoadVideoIntro();
                 },
                 onCancel: () =>
@@ -199,7 +199,7 @@ namespace Game
 
         private void BattleGuideAction(int stepIndex)
         {
-            print($"BattleGuideAction {stepIndex}");
+            if (Logger.EnableVerboseLogs) print($"BattleGuideAction {stepIndex}");
             switch (stepIndex)
             {
                 default:
@@ -608,7 +608,7 @@ namespace Game
         private IEnumerator ProcessTutorialPreCommandPhase()
         {
             if (battleGuide == null) yield break;
-            print($"ProcessTutorialPreCommandPhase {battleGuide.stepIndex}");
+            if (Logger.EnableVerboseLogs) print($"ProcessTutorialPreCommandPhase {battleGuide.stepIndex}");
             
             if ( battleGuide.stepIndex >= 21)
             {
@@ -671,7 +671,7 @@ namespace Game
         {
             if (battleGuide != null)
             {
-                print($"StartActionPhaseTutorial {battleGuide.stepIndex}");
+                if (Logger.EnableVerboseLogs) print($"StartActionPhaseTutorial {battleGuide.stepIndex}");
                 battleGuide.gameObject.SetActive(false);
             }
 
@@ -714,7 +714,7 @@ namespace Game
         private void OnCircleStartDragTutorial()
         {
             if (battleGuide is null) return;
-            print($"OnCircleStartDragTutorial {battleGuide.stepIndex}");
+            if (Logger.EnableVerboseLogs) print($"OnCircleStartDragTutorial {battleGuide.stepIndex}");
             switch (battleGuide.stepIndex)
             {
                 case > 6:
@@ -728,7 +728,7 @@ namespace Game
         private void OnCircleEndDragTutorial(bool isSuccess)
         {
             if (battleGuide is null) return;
-            print($"OnCircleEndDragTutorial {isSuccess} {battleGuide.stepIndex}");
+            if (Logger.EnableVerboseLogs) print($"OnCircleEndDragTutorial {isSuccess} {battleGuide.stepIndex}");
 
             if (battleGuide.stepIndex >= 7) return;
 
@@ -783,7 +783,7 @@ namespace Game
         private void OnCardEndDragTutorial(bool isSuccess)
         {
             if (battleGuide is null) return;
-            print($"OnCardEndDragTutorial {isSuccess} {battleGuide.stepIndex}");
+            if (Logger.EnableVerboseLogs) print($"OnCardEndDragTutorial {isSuccess} {battleGuide.stepIndex}");
             if (battleGuide.stepIndex > 30) return;
             if (isSuccess)
             {

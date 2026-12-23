@@ -150,10 +150,10 @@ namespace Game
             }
             if (_trailblazerPercentage > 0)
             {
-                print(
+                if (Logger.EnableVerboseLogs) print(
                     $"Trailblazer increase atk {_trailblazerUnitCount}unit {_trailblazerPercentage}% {liveData.ATK}ATK");
                 liveData.ATK += Common.round(liveData.ATK * ((float)_trailblazerPercentage / 100.0f));
-                print($"==> {liveData.ATK}ATK");
+                if (Logger.EnableVerboseLogs) print($"==> {liveData.ATK}ATK");
             }
 
             var bonusHp = liveData.MaxHP;
@@ -436,13 +436,13 @@ namespace Game
             {
                 var value = data.TerrainBLK - _lastTerrainBLK;
 
-                print("TERRAIN BLOCK CHANGE FROM " + LiveBLK);
+                if (Logger.EnableVerboseLogs) print("TERRAIN BLOCK CHANGE FROM " + LiveBLK);
 
                 LiveBLK += value;
                 if (LiveBLK < 0) LiveBLK = 0;
 
                 // RefreshHpCircleBar();
-                print("TERRAIN BLOCK CHANGE TO " + LiveBLK);
+                if (Logger.EnableVerboseLogs) print("TERRAIN BLOCK CHANGE TO " + LiveBLK);
             }
 
             _lastTerrainBLK = data.TerrainBLK;
@@ -474,7 +474,7 @@ namespace Game
 
         public void ImportData(BattleUnitData data)
         {
-            Logger.Info("Importing unit data", JsonConvert.SerializeObject(data));
+            if (Logger.EnableVerboseLogs) Logger.Info("Importing unit data", JsonConvert.SerializeObject(data));
             PrivateId = data.privateId;
             ClientId = data.clientId;
             HP = data.hp;
@@ -540,14 +540,14 @@ namespace Game
 
             var rate = ((((float)attackLiveData.SPD / (float)targetLiveData.SPD) * 7.5f) + flatCritUp) * aiMod;
 
-            print(
+            if (Logger.EnableVerboseLogs) print(
                 $"Critical: {UniqueId} {attackLiveData.CRI} | {attackLiveData.SPD} > {targetLiveData.SPD} ==> {rate}");
 
             rate = Math.Clamp(Common.round(rate), 0, 100);
             var rolledValue = Common.random.Next(101);
             var canCrit = rolledValue <= rate;
 
-            print($" ==> Critical: {rolledValue} vs {rate} -> {canCrit}");
+            if (Logger.EnableVerboseLogs) print($" ==> Critical: {rolledValue} vs {rate} -> {canCrit}");
             return canCrit;
         }
 
@@ -568,7 +568,7 @@ namespace Game
             //check rateRandom in range rate (in pool) -> canEvade = true -> atk target MISS
             var canEvade = Common.random.Next(101) <= rate;
 
-            print($"Evade: {attackLiveData.SPD} > {targetLiveData.SPD} ==> {rate} => {canEvade}");
+            if (Logger.EnableVerboseLogs) print($"Evade: {attackLiveData.SPD} > {targetLiveData.SPD} ==> {rate} => {canEvade}");
             return canEvade;
         }
 

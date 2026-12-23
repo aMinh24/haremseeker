@@ -25,7 +25,7 @@ public class DraggableBuildingSlot : MonoBehaviour,
     {
         set
         {
-            print("can drag " + value);
+            if (Logger.EnableVerboseLogs) print("can drag " + value);
             _canDrag = value;
         }
 
@@ -81,8 +81,11 @@ public class DraggableBuildingSlot : MonoBehaviour,
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        print("OnBeginDrag...");
-        print("OnBeginDrag can drag " + canDrag);
+        if (Logger.EnableVerboseLogs)
+        {
+            print("OnBeginDrag...");
+            print("OnBeginDrag can drag " + canDrag);
+        }
         isDragging = false;
 
         if (!canDrag)
@@ -97,15 +100,18 @@ public class DraggableBuildingSlot : MonoBehaviour,
             CreateDragObject();
         }
         
-        print("dragz debug | dragObject " + (dragObject != null));
+        if (Logger.EnableVerboseLogs) print("dragz debug | dragObject " + (dragObject != null));
 
         OnBeginDragCB?.Invoke();
     }
 
     public void OnDrag(PointerEventData eventData)
     {
-        print("on drag...");
-        print("can drag " + canDrag);
+        if (Logger.EnableVerboseLogs)
+        {
+            print("on drag...");
+            print("can drag " + canDrag);
+        }
         isDragging = true;
         
         OnDraggingCB?.Invoke();
