@@ -14,6 +14,19 @@ namespace Game
     {
         public Dictionary<string, object> _currentGameBattleUnits;
         private bool _isShakingCamera = false;
+        private GameEndScene _prewarmedGameEndScene;
+        private bool _hasPrewarmedGameEndScene;
+
+        public void PrewarmGameEndScene()
+        {
+            if (_hasPrewarmedGameEndScene || _prewarmedGameEndScene != null || ActiveGameEndScene != null || gameEndScene == null) return;
+            if (Mode == GameMode.Playback || Mode == GameMode.Tutorial) return;
+
+            _hasPrewarmedGameEndScene = true;
+            var obj = Instantiate(gameEndScene.gameObject, Vector3.zero, Quaternion.identity);
+            obj.SetActive(false);
+            _prewarmedGameEndScene = obj.GetComponent<GameEndScene>();
+        }
 
 
         /// <summary>
@@ -481,9 +494,19 @@ namespace Game
             }
 
             DebugCommandController.CanCommand = false;
-            if (gameEndScene == null) yield break;
-            var obj = Instantiate(gameEndScene.gameObject, new Vector3(0, 0), Quaternion.identity);
-            var endScene = obj.GetComponent<GameEndScene>();
+            if (gameEndScene == null && _prewarmedGameEndScene == null) yield break;
+            GameEndScene endScene;
+            if (_prewarmedGameEndScene != null)
+            {
+                endScene = _prewarmedGameEndScene;
+                _prewarmedGameEndScene = null;
+                endScene.gameObject.SetActive(true);
+            }
+            else
+            {
+                var obj = Instantiate(gameEndScene.gameObject, new Vector3(0, 0), Quaternion.identity);
+                endScene = obj.GetComponent<GameEndScene>();
+            }
             ActiveGameEndScene = endScene;
             endScene.game01 = this;
             endScene.Result = result;

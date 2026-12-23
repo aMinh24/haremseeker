@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
+using HaremSeeker.Core.Assets;
 using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -247,7 +248,12 @@ public partial class Common
                 if (shouldCleanUpAddressable)
                 {
                     _addressableGetter.CleanUp(forceClearPersistentAddressable);
-                    if (forceClearPersistentAddressable) ClearCache();
+                    AssetService.Instance.ReleaseSceneScope();
+                    if (forceClearPersistentAddressable)
+                    {
+                        AssetService.Instance.PurgeAll();
+                        ClearCache();
+                    }
                 }
 
                 var excludedTrackScenes = new List<GameScenes>()
@@ -281,7 +287,18 @@ public partial class Common
 
                 if (scene.Equals(GameScenes.BaseScene))
                 {
-                    GameStorage.ReloadResourceByCategory(ResourceCategories.BaseScene);
+                    if (GQLController.Instance != null && GQLController.Instance.IsUserDataLoaded)
+                    {
+                        _ = GameStorage.ReloadResourceByCategories(new List<ResourceCategories>
+                        {
+                            ResourceCategories.Resource,
+                            ResourceCategories.MainHall
+                        });
+                    }
+                    else
+                    {
+                        _ = GameStorage.ReloadResourceByCategory(ResourceCategories.BaseScene);
+                    }
                 }
 
             },
@@ -290,13 +307,23 @@ public partial class Common
                 if (shouldCleanUpAddressable)
                 {
                     _addressableGetter.CleanUp(forceClearPersistentAddressable);
+                    AssetService.Instance.ReleaseSceneScope();
+                    if (forceClearPersistentAddressable)
+                    {
+                        AssetService.Instance.PurgeAll();
+                        ClearCache();
+                    }
                 }
-                ClearCache();
+                else if (forceClearPersistentAddressable)
+                {
+                    AssetService.Instance.PurgeAll();
+                    ClearCache();
+                }
                 var excemptTrackScenes = new List<GameScenes>()
                     { GameScenes.Login, GameScenes.Register, GameScenes.RecoverPassword };
                 if (excemptTrackScenes.Contains(scene)) return;
 
-                Tracker.Instance.TrackScreenEvent(scene.ToString());
+                Tracker.Instance?.TrackScreenEvent(scene.ToString());
 
                 onAfterLoad?.Invoke();
             });
@@ -314,7 +341,10 @@ public partial class Common
 
         print($@">> Common.Run result: {result} {typeof(T)}");
 
-        output((T)result);
+        if (result is T typed)
+            output(typed);
+        else
+            output(default);
     }
 
 

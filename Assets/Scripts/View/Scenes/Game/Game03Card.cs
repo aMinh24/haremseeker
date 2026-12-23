@@ -111,7 +111,7 @@ namespace Game
             IsInActionPhase = false;
             
             print("StartCommandPhase");
-            if (CurrentTurn%2 == 0 && CurrentTurn > 1) Common.ClearCache();
+            PrewarmGameEndScene();
 
             if (isInFirstCommandPhase)
             {

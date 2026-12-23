@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Linq;
+using HaremSeeker.Core.Assets;
 using Spine.Unity;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
@@ -22,66 +23,38 @@ public partial class Common
     public static IEnumerator loadSprite(string image, string data, SpriteLoadedDelegate spriteLoadedDelegate,
         string fallbackImage = null, bool shouldOverridePath = false, bool shouldOverrideFallbackPath = false)
     {
-
-        Sprite[] spriteArray;
-        Sprite sprite;
-        var path = "Assets/Images/" + image;
-        if (shouldOverridePath) path = image;
-        var fallbackPath = "Assets/Images/" + fallbackImage;
-        if (shouldOverrideFallbackPath) fallbackPath = fallbackImage;
-
-        object handlerResult = null;
-
-        // Return previous from getter (if available)
-        Logger.Info("Try loading main from pool = ", path);
-        handlerResult = _addressableGetter.Get(path);
-        if (handlerResult != null && handlerResult.ToString() != "null")
+        if (string.IsNullOrEmpty(image) && string.IsNullOrEmpty(fallbackImage))
         {
-            spriteArray = (Sprite[])handlerResult;
-            sprite = spriteArray.First();
-            spriteLoadedDelegate(image, data, sprite);
             yield break;
         }
 
+        var path = shouldOverridePath ? image : "Assets/Images/" + image;
+        var fallbackPath = shouldOverrideFallbackPath ? fallbackImage : "Assets/Images/" + fallbackImage;
+        Sprite sprite = null;
 
-        // Load main asset
-        Logger.Info("Loading main = ", path);
-        var handler = Addressables.LoadAssetAsync<Sprite[]>(path);
-        yield return handler;
-        if (handler.Status == AsyncOperationStatus.Succeeded)
+        if (!string.IsNullOrEmpty(image))
         {
-            spriteArray = handler.Result;
-            if (spriteArray != null && spriteArray.Length > 0)
+            Logger.Info("Loading main sprite = ", path);
+            yield return AssetService.Instance.LoadAssetCoroutine<Sprite>(path, AssetLifetimeScope.Scene, res => sprite = res);
+            if (sprite != null)
             {
-                sprite = spriteArray[0];
-                // Set loaded handler
-                _addressableGetter.Set(path, handler);
-                spriteLoadedDelegate(image, data, sprite);
+                spriteLoadedDelegate?.Invoke(image, data, sprite);
                 yield break;
             }
         }
-        Addressables.Release(handler);
 
         if (string.IsNullOrEmpty(fallbackImage))
         {
             yield break;
         }
 
-        // Load fallback asset
+        // Load fallback under its own key so all missing assets share a single handle.
         Logger.Info("Failed loading main. Loading fallback = ", fallbackPath);
-        handler = Addressables.LoadAssetAsync<Sprite[]>(fallbackPath);
-        yield return handler;
-        if (handler.Status == AsyncOperationStatus.Succeeded)
+        yield return AssetService.Instance.LoadAssetCoroutine<Sprite>(fallbackPath, AssetLifetimeScope.Scene, res => sprite = res);
+        if (sprite != null)
         {
-            spriteArray = handler.Result;
-            sprite = spriteArray.First();
-            // Set loaded handler
-            _addressableGetter.Set(path, handler);
-            spriteLoadedDelegate(image, data, sprite);
-            yield break;
+            spriteLoadedDelegate?.Invoke(image, data, sprite);
         }
-        Addressables.Release(handler);
-
     }
 
 
@@ -93,96 +66,70 @@ public partial class Common
 
     public static IEnumerator loadSkeleton(string asset, string data, SkeletonLoadedDelegate spriteLoadedDelegate, bool shouldPersistent = false)
     {
-        var path = "Assets/Spines/" + asset;
+        if (string.IsNullOrEmpty(asset))
+        {
+            yield return null;
+            yield break;
+        }
 
+        var path = "Assets/Spines/" + asset;
         if (asset.StartsWith("@")) path = asset[1..];
 
-        object handlerResult = null;
+        var scope = shouldPersistent ? AssetLifetimeScope.Persistent : AssetLifetimeScope.Scene;
+        SkeletonDataAsset skeleton = null;
 
-        // Return previous from getter (if available)
-        Logger.Info("Try loading main from pool = ", path);
-        handlerResult = _addressableGetter.Get(path);
-        if (handlerResult != null && handlerResult.ToString() != "null")
+        Logger.Info("Loading skeleton = ", path);
+        yield return AssetService.Instance.LoadAssetCoroutine<SkeletonDataAsset>(path, scope, res => skeleton = res);
+        if (skeleton == null)
         {
-            spriteLoadedDelegate?.Invoke(path, data, ((SkeletonDataAsset[])handlerResult).Last());
-            yield return ((SkeletonDataAsset[])handlerResult).Last();
+            yield return null;
             yield break;
         }
 
-        // Load main asset
-        Logger.Info("Loading main = ", path);
-        var handler = Addressables.LoadAssetAsync<SkeletonDataAsset[]>(path);
-        yield return handler;
-        if (handler.Status != AsyncOperationStatus.Succeeded)
-        {
-            Addressables.Release(handler);
-            yield break;
-        }
-
-        var skeletonArray = handler.Result;
-        var skeleton = skeletonArray.Last();
-        _addressableGetter.Set(path, handler, shouldPersistent);
         spriteLoadedDelegate?.Invoke(asset, data, skeleton);
-
         yield return skeleton;
     }
+
     public static IEnumerator loadGameObject(string path, bool shouldPersistent = false)
     {
-        object handlerResult = null;
-
-        // Return previous from getter (if available)
-        Logger.Info("Try loading main from pool = ", path);
-        handlerResult = _addressableGetter.Get(path);
-        if (handlerResult != null && handlerResult.ToString() != "null")
+        if (string.IsNullOrEmpty(path))
         {
-            print("handlerResult " + handlerResult);
-            yield return ((GameObject[])handlerResult).Last();
+            yield return null;
             yield break;
         }
 
-        // Load main asset
-        Logger.Info("Loading main = ", path);
-        var handler = Addressables.LoadAssetAsync<GameObject[]>(path);
-        yield return handler;
-        if (handler.Status != AsyncOperationStatus.Succeeded)
+        var scope = shouldPersistent ? AssetLifetimeScope.Persistent : AssetLifetimeScope.Scene;
+        GameObject item = null;
+
+        Logger.Info("Loading GameObject = ", path);
+        yield return AssetService.Instance.LoadAssetCoroutine<GameObject>(path, scope, res => item = res);
+        if (item == null)
         {
-            Addressables.Release(handler);
+            yield return null;
             yield break;
         }
-
-        var objectArray = handler.Result;
-        var item = objectArray.Last();
-        _addressableGetter.Set(path, handler, shouldPersistent);
 
         yield return item;
     }
 
     public static IEnumerator loadSprite(string path, bool shouldPersistent = false)
     {
-        object handlerResult = null;
-
-        // Return previous from getter (if available)
-        Logger.Info("Try loading main from pool = ", path);
-        handlerResult = _addressableGetter.Get(path);
-        if (handlerResult != null && handlerResult.ToString() != "null")
+        if (string.IsNullOrEmpty(path))
         {
-            yield return ((Sprite[])handlerResult).Last();
+            yield return null;
             yield break;
         }
 
-        // Load main asset
-        Logger.Info("Loading main = ", path);
-        var handler = Addressables.LoadAssetAsync<Sprite[]>(path);
-        yield return handler;
-        if (handler.Status != AsyncOperationStatus.Succeeded)
+        var scope = shouldPersistent ? AssetLifetimeScope.Persistent : AssetLifetimeScope.Scene;
+        Sprite item = null;
+
+        Logger.Info("Loading Sprite = ", path);
+        yield return AssetService.Instance.LoadAssetCoroutine<Sprite>(path, scope, res => item = res);
+        if (item == null)
         {
-            Addressables.Release(handler);
+            yield return null;
             yield break;
         }
-
-        var objectArray = handler.Result;
-        var item = objectArray.Last();
-        _addressableGetter.Set(path, handler, shouldPersistent);
 
         yield return item;
     }
@@ -196,80 +143,58 @@ public partial class Common
         if (now - _lastCleanAddressableTime < CleanAddressableCooldownSeconds) return;
         _lastCleanAddressableTime = now;
         _addressableGetter.CleanUp();
+        AssetService.Instance.ReleaseSceneScope();
     }
 
     public static IEnumerator SpawnPrefab(string path, Transform parent = null, Action<GameObject> onLoaded = null)
     {
         if (string.IsNullOrEmpty(path)) yield break;
-        object handlerResult = null;
 
-        // Return previous from getter (if available)
-        Logger.Info("Try loading main from pool = ", path);
-        handlerResult = _addressableGetter.Get(path);
-        if (handlerResult != null && handlerResult.ToString() != "null")
-        {
-            Logger.Info("has previous getter ", ((GameObject)handlerResult)?.name);
-            onLoaded?.Invoke((GameObject)handlerResult);
-            yield break;
-        }
-
-        // Load main asset
-        Logger.Info("Loading main = ", path);
+        Logger.Info("Instantiating prefab = ", path);
         var handler = Addressables.InstantiateAsync(path, parent);
         yield return handler;
-        if (handler.Status != AsyncOperationStatus.Succeeded)
+        if (!handler.IsValid() || handler.Status != AsyncOperationStatus.Succeeded || handler.Result == null)
         {
-            Addressables.Release(handler);
+            if (handler.IsValid()) Addressables.ReleaseInstance(handler);
             yield break;
         }
-        _addressableGetter.Set(path, handler);
+
+        AssetService.Instance.TrackExternalInstance(handler.Result, path, AssetLifetimeScope.Scene, usesAddressablesRelease: true);
         onLoaded?.Invoke(handler.Result);
     }
 
     public static IEnumerator SpawnPrefab(AssetReference assetReference, Transform parent = null, Action<GameObject> onLoaded = null)
     {
-        object handlerResult = null;
-
-        // Return previous from getter (if available)
-        Logger.Info("Try loading main from pool = ", assetReference.AssetGUID);
-        handlerResult = _addressableGetter.Get(assetReference.AssetGUID);
-        if (handlerResult != null && handlerResult.ToString() != "null")
-        {
-            onLoaded?.Invoke((GameObject)handlerResult);
-            yield break;
-        }
-
-        if ((bool)!assetReference?.RuntimeKeyIsValid())
+        if (assetReference == null || !assetReference.RuntimeKeyIsValid())
         {
             yield break;
         }
 
-        // Load main asset
-        Logger.Info("Loading main = ", assetReference.AssetGUID);
+        Logger.Info("Instantiating prefab ref = ", assetReference.AssetGUID);
         var handler = assetReference.InstantiateAsync(parent);
         yield return handler;
 
-        if (handler.Status != AsyncOperationStatus.Succeeded)
+        if (!handler.IsValid() || handler.Status != AsyncOperationStatus.Succeeded || handler.Result == null)
         {
-            Addressables.Release(handler);
+            if (handler.IsValid()) Addressables.ReleaseInstance(handler);
             yield break;
         }
 
-        _addressableGetter.Set(assetReference.AssetGUID, handler);
+        AssetService.Instance.TrackExternalInstance(handler.Result, assetReference.AssetGUID, AssetLifetimeScope.Scene, usesAddressablesRelease: true);
         onLoaded?.Invoke(handler.Result);
     }
+
     //khoa add
     public static IEnumerator SpawnPrefab(string path, Action<GameObject> onLoaded = null)
     {
         if (string.IsNullOrEmpty(path)) yield break;
-        var handler = Addressables.LoadAssetAsync<GameObject>(path);
-        yield return handler;
-        if (handler.Status != AsyncOperationStatus.Succeeded)
+
+        GameObject prefab = null;
+        yield return AssetService.Instance.LoadAssetCoroutine<GameObject>(path, AssetLifetimeScope.Scene, res => prefab = res);
+        if (prefab != null)
         {
-            Addressables.Release(handler);
-            yield break;
+            onLoaded?.Invoke(prefab);
         }
-        onLoaded?.Invoke(handler.Result);
     }
 
 
@@ -277,35 +202,58 @@ public partial class Common
 
     public static Texture2D resizeTexture(Texture2D texture2D, int targetWidth, int targetHeight)
     {
-        var rt = new RenderTexture(targetWidth, targetHeight, 24);
-        RenderTexture.active = rt;
-        Graphics.Blit(texture2D, rt);
-        var result = new Texture2D(targetWidth, targetHeight, TextureFormat.ARGB32, false);
-        result.ReadPixels(new Rect(0, 0, targetWidth, targetHeight), 0, 0);
-        result.Apply();
-        result.name = texture2D.name;
-        return result;
+        if (texture2D == null) return null;
+
+        var previousActive = RenderTexture.active;
+        var rt = RenderTexture.GetTemporary(targetWidth, targetHeight, 24);
+        try
+        {
+            RenderTexture.active = rt;
+            Graphics.Blit(texture2D, rt);
+            var result = new Texture2D(targetWidth, targetHeight, TextureFormat.ARGB32, false);
+            result.ReadPixels(new Rect(0, 0, targetWidth, targetHeight), 0, 0);
+            result.Apply();
+            result.name = texture2D.name;
+            return result;
+        }
+        finally
+        {
+            RenderTexture.active = previousActive;
+            RenderTexture.ReleaseTemporary(rt);
+        }
     }
 
     public static SkeletonDataAsset resizeDataAsset(SkeletonDataAsset dataAsset, int maxSize)
     {
-        var newJson = dataAsset.skeletonJSON;
-        var atlasAsset = (SpineAtlasAsset)dataAsset.atlasAssets[0];
-        var newAtlas = atlasAsset.atlasFile;
+        if (dataAsset == null || dataAsset.atlasAssets == null || dataAsset.atlasAssets.Length == 0)
+        {
+            return dataAsset;
+        }
 
-        var mainMaterial = atlasAsset.PrimaryMaterial;
-        var newTextures = new Texture2D[atlasAsset.MaterialCount];
+        var newJson = dataAsset.skeletonJSON;
+        var atlasAsset = dataAsset.atlasAssets[0] as SpineAtlasAsset;
+        if (atlasAsset == null || atlasAsset.materials == null)
+        {
+            return dataAsset;
+        }
+
+        var newAtlas = atlasAsset.atlasFile;
         var newMaterials = new Material[atlasAsset.MaterialCount];
 
         for (var i = 0; i < atlasAsset.MaterialCount; i++)
         {
             var matTemp = atlasAsset.materials[i];
-            var textureTemp = (Texture2D)matTemp.GetTexture("_MainTex");
-            var newTexture = resizeTexture(textureTemp, maxSize, maxSize);
-            newTexture.name = textureTemp.name;
-            newTextures[i] = textureTemp;
+            if (matTemp == null || matTemp.shader == null) continue;
 
-            var newMaterial = new Material(Shader.Find(matTemp.shader.name));
+            var textureTemp = matTemp.GetTexture("_MainTex") as Texture2D;
+            if (textureTemp == null) continue;
+
+            var newTexture = resizeTexture(textureTemp, maxSize, maxSize);
+            if (newTexture == null) continue;
+            newTexture.name = textureTemp.name;
+
+            var shader = Shader.Find(matTemp.shader.name) ?? matTemp.shader;
+            var newMaterial = new Material(shader);
             newMaterial.SetTexture("_MainTex", newTexture);
             newMaterial.name = matTemp.name;
             newMaterials[i] = newMaterial;
@@ -642,12 +590,12 @@ public partial class Common
             }
             else
             {
-                Debug.LogWarning("Sprite not found in the sprite atlas: " + spriteName);
+                if (Logger.EnableVerboseLogs) Debug.LogWarning("Sprite not found in the sprite atlas: " + spriteName);
             }
         }
         else
         {
-            Debug.LogWarning("Sprite atlas or sprite name is not assigned.");
+            if (Logger.EnableVerboseLogs) Debug.LogWarning("Sprite atlas or sprite name is not assigned.");
         }
 
         return null;
@@ -663,15 +611,21 @@ public partial class Common
     /// <param name="onLoaded">Hàm callback được gọi khi asset tải thành công</param>
     public static void LoadObject(AssetReference modalReference, System.Action<GameObject> onLoaded)
     {
+        if (modalReference == null || !modalReference.RuntimeKeyIsValid())
+        {
+            return;
+        }
+
         modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
         {
-            if (handle.Status == AsyncOperationStatus.Succeeded)
+            if (handle.IsValid() && handle.Status == AsyncOperationStatus.Succeeded)
             {
                 onLoaded?.Invoke(handle.Result);
                 if (Logger.EnableVerboseLogs) Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
             }
             else
             {
+                if (handle.IsValid()) Addressables.Release(handle);
                 Debug.LogError($"Failed to load {modalReference.RuntimeKey}.");
             }
         };

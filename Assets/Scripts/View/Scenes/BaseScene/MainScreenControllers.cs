@@ -180,12 +180,30 @@ public class MainScreenControllers : MonoBehaviour
     [Button()]
     public void OpenInventoryModel()
     {
-        if (inventoryModal != null) ModalController.Instance?.OpenModal(inventoryModal);
+        if (inventoryModal != null)
+        {
+            ModalController.Instance?.OpenModal(inventoryModal);
+            return;
+        }
+        LoadModal(InventoryModalReference, (modal) =>
+        {
+            inventoryModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
     [Button]
     public void OpenBrokkForgeModal()
     {
-        if (brokkModal != null) ModalController.Instance?.OpenModal(brokkModal);
+        if (brokkModal != null)
+        {
+            ModalController.Instance?.OpenModal(brokkModal);
+            return;
+        }
+        LoadModal(BrokkModalReference, (modal) =>
+        {
+            brokkModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
     [Button]
     public void OpenBattlePassModal()
@@ -204,19 +222,48 @@ public class MainScreenControllers : MonoBehaviour
     public void OpenFriendListModal() {
         OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenFriendListModal", "Friends/Chat disabled offline");
     }
-    public void OpenGameSettingsModal() {
-        if (generalSettingModal != null) ModalController.Instance?.OpenModal(generalSettingModal);
+    public void OpenGameSettingsModal()
+    {
+        if (generalSettingModal != null)
+        {
+            ModalController.Instance?.OpenModal(generalSettingModal);
+            return;
+        }
+        LoadModal(GeneralSettingModalReference, (modal) =>
+        {
+            generalSettingModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
     public void OpenGameLeaderBoardModal() {
         OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenGameLeaderBoardModal", "Leaderboard disabled offline");
     }
-    public void OpenGameProfileModal() {
-        if (profileModal != null) ModalController.Instance?.OpenModal(profileModal);
+    public void OpenGameProfileModal()
+    {
+        if (profileModal != null)
+        {
+            ModalController.Instance?.OpenModal(profileModal);
+            return;
+        }
+        LoadModal(ProfileModalReference, (modal) =>
+        {
+            profileModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
 
     public void OpenLibraryModal()
     {
-        if (libraryModal != null) ModalController.Instance?.OpenModal(libraryModal);
+        if (libraryModal != null)
+        {
+            ModalController.Instance?.OpenModal(libraryModal);
+            return;
+        }
+        LoadModal(LibraryModalReference, (modal) =>
+        {
+            libraryModal = modal;
+            if (modal != null) ModalController.Instance?.OpenModal(modal);
+        });
     }
     public void OpenMarketPlayModal()
     {
@@ -320,7 +367,6 @@ public class MainScreenControllers : MonoBehaviour
         AssignHUDButtonEvent();
         SceneLoader.OnSceneLoaded += HandleOnSceneLoaded;
         
-        LoadModals();
         GameStorage.AddRefreshEvent(RefreshDataEvent);
     }
 
@@ -354,7 +400,7 @@ public class MainScreenControllers : MonoBehaviour
             MouseMgr.Instance.setVisible(true);
         }
         UnityThread.initUnityThread();
-        if (GQLController.Instance != null)
+        if (GQLController.Instance != null && !GQLController.Instance.IsUserDataLoaded)
         {
             var isLoggedIn = await GQLController.Instance.InitAuth();
             if (!isLoggedIn)
@@ -362,8 +408,6 @@ public class MainScreenControllers : MonoBehaviour
                 Logger.Warning("MainScreenControllers", "Offline InitAuth returned false; staying on BaseScene.");
             }
         }
-        
-        StartCoroutine(RecheckUI());
         
         GameStorage.AddQuestNotifyEvent(SetQuestButtonBehavior);
 
@@ -497,14 +541,6 @@ public class MainScreenControllers : MonoBehaviour
         
     }
     
-    private IEnumerator RecheckUI()
-    {
-        while (true)
-        {
-            yield return new WaitForSeconds(30);
-        }
-    }
-
     private Task PingIfAvailable()
     {
         if (chatBtn != null)
@@ -612,20 +648,38 @@ public class MainScreenControllers : MonoBehaviour
                 building.ResourceId == "BD-11");
         
         if (rpcResource == null) return;
-        
-        ModalController.Instance.OpenModal(
-            artworkConstructionModal,
-            backdropType: ModalBackdropType.Blur,
-            onBeforeModalSpawn: modal =>
-            {
-                modal.TryGetComponent<ArtworkConstructionController>(out var modalController);
-                modalController.BuildingInstanceId = rpcResource.Id;
-            },
-            isOverlap: false,
-            isActionPopup: false,
-            showPopupAnimation: true,
-            canDismissByClickingBackdrop: true
-        );
+
+        Action<GameObject> openModal = (modalPrefab) =>
+        {
+            if (modalPrefab == null) return;
+            ModalController.Instance?.OpenModal(
+                modalPrefab,
+                backdropType: ModalBackdropType.Blur,
+                onBeforeModalSpawn: modal =>
+                {
+                    if (modal.TryGetComponent<ArtworkConstructionController>(out var modalController))
+                    {
+                        modalController.BuildingInstanceId = rpcResource.Id;
+                    }
+                },
+                isOverlap: false,
+                isActionPopup: false,
+                showPopupAnimation: true,
+                canDismissByClickingBackdrop: true
+            );
+        };
+
+        if (artworkConstructionModal != null)
+        {
+            openModal(artworkConstructionModal);
+            return;
+        }
+
+        LoadModal(ArtworkConstructionModal, (modal) =>
+        {
+            artworkConstructionModal = modal;
+            openModal(modal);
+        });
     }
 
     public void GoToPrediction()
@@ -823,7 +877,10 @@ public class MainScreenControllers : MonoBehaviour
     
     private void HandleOnNewSignal(TutorialSignalData signalData)
     {
-        print("niu signal loaded " + JsonConvert.SerializeObject(signalData));
+        if (Logger.EnableVerboseLogs)
+        {
+            print("niu signal loaded " + JsonConvert.SerializeObject(signalData));
+        }
         
         // Reset
         ValidateGameFeatureNotify(new List<string>(){""});
@@ -877,7 +934,10 @@ public class MainScreenControllers : MonoBehaviour
 
     private void CheckGameFeatureNotifyStatus()
     {
-        Logger.Info("current mission ", JsonConvert.SerializeObject(Common.gameConfig.Tutorial.Data.Progress));
+        if (Logger.EnableVerboseLogs)
+        {
+            Logger.Info("current mission ", JsonConvert.SerializeObject(Common.gameConfig.Tutorial.Data.Progress));
+        }
 
         var progress = Common.gameConfig.Tutorial.Data.Progress.FirstOrDefault(progress =>
             progress.Id == Common.gameConfig.Tutorial.Data.CurrentMissionId);
@@ -907,8 +967,11 @@ public class MainScreenControllers : MonoBehaviour
         GameFeaturesNeedNotify.ForEach(gameFeature =>
         {
             if (gameFeature == null || !gameFeature.gameObject.activeInHierarchy) return;
-            print("needNotifyGameObjects " + JsonConvert.SerializeObject(needNotifyGameObjects));
-            print("gameFeature.gameObject.name " + gameFeature.gameObject.name);
+            if (Logger.EnableVerboseLogs)
+            {
+                print("needNotifyGameObjects " + JsonConvert.SerializeObject(needNotifyGameObjects));
+                print("gameFeature.gameObject.name " + gameFeature.gameObject.name);
+            }
                
             gameFeature.SetNotifier(needNotifyGameObjects.Contains(gameFeature.gameObject.name));
         });
@@ -923,7 +986,7 @@ public class MainScreenControllers : MonoBehaviour
     { 
         if (categories.Contains(ResourceCategories.Feature))
         {
-            print("RefreshDataEvent >>>");
+            if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>>");
             ValidateGameFeature();
         }
 
@@ -1060,7 +1123,7 @@ public class MainScreenControllers : MonoBehaviour
                     }
                 }
             }
-            Debug.Log($"{key} loaded successfully.");
+            if (Logger.EnableVerboseLogs) Debug.Log($"{key} loaded successfully.");
         }
         else
         {
@@ -1109,12 +1172,12 @@ public class MainScreenControllers : MonoBehaviour
                 Addressables.Release(entry.Handle);
             }
             _modalCache.Remove(key);
-            Debug.Log($"{key} released successfully.");
+            if (Logger.EnableVerboseLogs) Debug.Log($"{key} released successfully.");
         }
         else if (modalReference.IsValid())
         {
             modalReference.ReleaseAsset();
-            Debug.Log($"{key} released successfully.");
+            if (Logger.EnableVerboseLogs) Debug.Log($"{key} released successfully.");
         }
     }
     

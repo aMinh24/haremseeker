@@ -17,6 +17,11 @@ public class SpineAnimator
 {
 
 	private bool _isLoadedFromAddressable = false;
+	private bool _ownsResizedSkeletonData = false;
+	private IDisposable _assetLease;
+	private readonly List<Texture2D> _runtimeTextures = new List<Texture2D>();
+	private readonly List<Material> _runtimeMaterials = new List<Material>();
+	private readonly List<SpineAtlasAsset> _runtimeAtlasAssets = new List<SpineAtlasAsset>();
 	private SkeletonDataAsset _skeletonDataAsset;
 	public SkeletonDataAsset skeletonDataAsset
 	{
@@ -56,8 +61,12 @@ public class SpineAnimator
 		get
 		{
 			if (skeletonDataAsset == null) return null;
-			if (_spineAnimations == null) _spineAnimations =
-			 skeletonDataAsset.GetSkeletonData(false).Animations.ToList();
+			if (_spineAnimations == null)
+			{
+				var data = skeletonDataAsset.GetSkeletonData(false);
+				if (data == null) return null;
+				_spineAnimations = data.Animations.ToList();
+			}
 			return _spineAnimations;
 		}
 	}
@@ -79,8 +88,13 @@ public class SpineAnimator
 	{
 		get
 		{
-			if (_spineSkins == null) _spineSkins =
-			 skeletonDataAsset.GetSkeletonData(false).Skins.ToList();
+			if (skeletonDataAsset == null) return null;
+			if (_spineSkins == null)
+			{
+				var data = skeletonDataAsset.GetSkeletonData(false);
+				if (data == null) return null;
+				_spineSkins = data.Skins.ToList();
+			}
 			return _spineSkins;
 		}
 	}
@@ -120,8 +134,21 @@ public class SpineAnimator
 	public SpineAnimator(SkeletonDataAsset sDAsset, Transform parentTransform, int maxSize, bool isLoadedFromAddressable = false)
 	{
 		_isLoadedFromAddressable = isLoadedFromAddressable;
-		_skeletonDataAsset = maxSize > 0 ? Common.resizeDataAsset(sDAsset, maxSize) : sDAsset;
-		// _skeletonDataAsset = sDAsset;
+		if (maxSize > 0 && sDAsset != null)
+		{
+			_skeletonDataAsset = Common.resizeDataAsset(sDAsset, maxSize);
+			if (_skeletonDataAsset != null && !ReferenceEquals(_skeletonDataAsset, sDAsset))
+			{
+				_ownsResizedSkeletonData = true;
+				TrackResizedAssets(_skeletonDataAsset);
+			}
+		}
+		else
+		{
+			_skeletonDataAsset = sDAsset;
+		}
+
+		if (_skeletonDataAsset == null) return;
 		_skeletonDataAsset.GetSkeletonData(false);
 		_skeletonAnimationObj = SkeletonAnimation.NewSkeletonAnimationGameObject(skeletonDataAsset);
 		skeletonAnimation.gameObject.transform.localPosition = new Vector3(0, 0);
@@ -132,8 +159,54 @@ public class SpineAnimator
 
 	public SpineAnimator(SkeletonAnimation skAnimation)
 	{
-		_skeletonDataAsset = skAnimation.skeletonDataAsset;
+		_skeletonDataAsset = skAnimation != null ? skAnimation.skeletonDataAsset : null;
 		_skeletonAnimationObj = skAnimation;
+	}
+
+	public void AttachAssetLease(IDisposable lease)
+	{
+		if (ReferenceEquals(_assetLease, lease)) return;
+		_assetLease?.Dispose();
+		_assetLease = lease;
+	}
+
+	public void TrackRuntimeTexture(Texture2D tex)
+	{
+		if (tex != null && !_runtimeTextures.Contains(tex))
+		{
+			_runtimeTextures.Add(tex);
+		}
+	}
+
+	public void TrackRuntimeMaterial(Material mat)
+	{
+		if (mat != null && !_runtimeMaterials.Contains(mat))
+		{
+			_runtimeMaterials.Add(mat);
+		}
+	}
+
+	private void TrackResizedAssets(SkeletonDataAsset resizedDataAsset)
+	{
+		if (resizedDataAsset == null || resizedDataAsset.atlasAssets == null) return;
+		foreach (var atlas in resizedDataAsset.atlasAssets)
+		{
+			if (atlas is SpineAtlasAsset spineAtlas)
+			{
+				if (!_runtimeAtlasAssets.Contains(spineAtlas))
+				{
+					_runtimeAtlasAssets.Add(spineAtlas);
+				}
+
+				if (spineAtlas.materials == null) continue;
+				foreach (var mat in spineAtlas.materials)
+				{
+					if (mat == null) continue;
+					TrackRuntimeMaterial(mat);
+					TrackRuntimeTexture(mat.GetTexture("_MainTex") as Texture2D);
+				}
+			}
+		}
 	}
 
 	public float alpha
@@ -181,13 +254,17 @@ public class SpineAnimator
 	}
 	public void SetAnimation(String animationName, int animationIndex, bool loop = true)
 	{
-		if (spineAnimations == null) return;
+		if (skeletonAnimation == null || spineAnimations == null || spineAnimations.Count == 0) return;
 
 		_selectedAnimation = searchAnimation(animationName, animationIndex);
+		if (_selectedAnimation == null) return;
 
 		skeletonAnimation.loop = loop;
 		skeletonAnimation.Initialize(false);
-		skeletonAnimation.AnimationState.SetAnimation(0, _selectedAnimation, loop);
+		if (skeletonAnimation.AnimationState != null)
+		{
+			skeletonAnimation.AnimationState.SetAnimation(0, _selectedAnimation, loop);
+		}
 	}
 
 	public void addAnimation(int animationIndex, bool loop = true)
@@ -200,18 +277,20 @@ public class SpineAnimator
 	}
 	public void addAnimation(String similarName, int animationIndex, bool loop = true)
 	{
-		if (spineAnimations == null) return;
+		if (skeletonAnimation == null || spineAnimations == null || spineAnimations.Count == 0) return;
 
 		_selectedAnimation = searchAnimation(similarName, animationIndex);
+		if (_selectedAnimation == null || skeletonAnimation.AnimationState == null) return;
 
 		skeletonAnimation.AnimationState.AddAnimation(0, _selectedAnimation, loop, 0);
 	}
 
 	private Animation searchAnimation(String similarName, int animationIndex)
 	{
-		if (spineAnimations == null) return null;
+		if (spineAnimations == null || spineAnimations.Count == 0) return null;
 
-		Animation anim = spineAnimations[animationIndex >= 0 ? animationIndex : 0];
+		var safeIndex = Mathf.Clamp(animationIndex, 0, spineAnimations.Count - 1);
+		Animation anim = spineAnimations[safeIndex];
 
 		if (similarName != null && similarName.Length > 0)
 		{
@@ -230,13 +309,12 @@ public class SpineAnimator
 
 	public void StopAnimation()
 	{
-		if (skeletonAnimation.AnimationState != null) skeletonAnimation.AnimationState.TimeScale = 0;
+		if (skeletonAnimation != null && skeletonAnimation.AnimationState != null) skeletonAnimation.AnimationState.TimeScale = 0;
 	}
 
 	public void ResumeAnimation()
 	{
-		if (skeletonAnimation.AnimationState != null)skeletonAnimation.AnimationState.TimeScale = 1;
-		
+		if (skeletonAnimation != null && skeletonAnimation.AnimationState != null) skeletonAnimation.AnimationState.TimeScale = 1;
 	}
 
 	public void setSkin(int skinIndex)
@@ -249,7 +327,10 @@ public class SpineAnimator
 	}
 	public void setSkin(String similarName, int skinIndex)
 	{
-		_selectedSkin = spineSkins[skinIndex >= 0 ? skinIndex : 0];
+		if (skeletonAnimation == null || skeletonAnimation.skeleton == null || spineSkins == null || spineSkins.Count == 0) return;
+
+		var safeIndex = Mathf.Clamp(skinIndex, 0, spineSkins.Count - 1);
+		_selectedSkin = spineSkins[safeIndex];
 
 		if (similarName != null && similarName.Length > 0)
 		{
@@ -262,6 +343,7 @@ public class SpineAnimator
 				}
 			}
 		}
+		if (_selectedSkin == null) return;
 		skeletonAnimation.initialSkinName = _selectedSkin.Name;
 		skeletonAnimation.skeleton.SetSkin(_selectedSkin.Name);
 	}
@@ -335,16 +417,32 @@ public class SpineAnimator
 
 	public void removeBg(string slotName, bool isReplace = true)
 	{
-		initSlot();
+		if (skeletonDataAsset == null || skeletonAnimation == null || skeletonAnimation.Skeleton == null || selectedSkin == null || meshRenderer == null)
+		{
+			return;
+		}
 
 		var skeletonData = skeletonDataAsset.GetSkeletonData(true);
-		var slotIndex = skeletonData.FindSlot(slotName).Index;
+		var slot = skeletonData?.FindSlot(slotName);
+		if (slot == null)
+		{
+			return;
+		}
+
+		var templateAttachment = selectedSkin.GetAttachment(slot.Index, slotName);
+		if (templateAttachment == null)
+		{
+			return;
+		}
+
+		initSlot();
+
 		var texture2D = new Texture2D(1, 1);
+		TrackRuntimeTexture(texture2D);
 		var newSp = Sprite.Create(texture2D, new Rect(0, 0, texture2D.width, texture2D.height), new Vector2(0.5f, 0.5f));
-		var templateAttachment = selectedSkin.GetAttachment(slotIndex, slotName);
 		var attachment = templateAttachment.GetRemappedClone(newSp, meshRenderer.material, premultiplyAlpha: true);
 
-		equipsSkin.SetAttachment(slotIndex, slotName, isReplace ? attachment : templateAttachment);
+		equipsSkin.SetAttachment(slot.Index, slotName, isReplace ? attachment : templateAttachment);
 		skeletonAnimation.Skeleton.SetSkin(equipsSkin);
 
 		Reload();
@@ -352,22 +450,61 @@ public class SpineAnimator
 
 	public void Destroy()
 	{
-		if (skeletonAnimation != null) Object.Destroy(skeletonAnimation.gameObject);
+		if (skeletonAnimation != null)
+		{
+			Object.Destroy(skeletonAnimation.gameObject);
+			_skeletonAnimationObj = null;
+		}
+
+		for (var i = 0; i < _runtimeMaterials.Count; i++)
+		{
+			if (_runtimeMaterials[i] != null) Object.Destroy(_runtimeMaterials[i]);
+		}
+		_runtimeMaterials.Clear();
+
+		for (var i = 0; i < _runtimeTextures.Count; i++)
+		{
+			if (_runtimeTextures[i] != null) Object.Destroy(_runtimeTextures[i]);
+		}
+		_runtimeTextures.Clear();
+
+		for (var i = 0; i < _runtimeAtlasAssets.Count; i++)
+		{
+			if (_runtimeAtlasAssets[i] != null) Object.Destroy(_runtimeAtlasAssets[i]);
+		}
+		_runtimeAtlasAssets.Clear();
+
+		if (_ownsResizedSkeletonData && _skeletonDataAsset != null)
+		{
+			Object.Destroy(_skeletonDataAsset);
+			_ownsResizedSkeletonData = false;
+		}
+
+		_assetLease?.Dispose();
+		_assetLease = null;
+
 		_selectedAnimation = null;
 		_selectedSkin = null;
-		_selectedAnimation = null;
 		_skeletonDataAsset = null;
 		_spineAnimations = null;
+		_spineSkins = null;
 		_meshRenderer = null;
-		Resources.UnloadAsset(skeletonDataAsset);
+		equipsSkin = null;
 	}
 
 	public void setFillShader(string shaderName = "Spine/Skeleton Fill Color")
 	{
-		foreach (var t in meshRenderer.materials)
+		if (meshRenderer == null) return;
+		var materials = meshRenderer.materials;
+		if (materials == null) return;
+
+		Shader foundShader = null;
+		foreach (var t in materials)
 		{
+			if (t == null || t.shader == null) continue;
 			if (t.shader.name == shaderName) continue;
-			t.shader = Shader.Find(shaderName);
+			if (foundShader == null) foundShader = Shader.Find(shaderName);
+			if (foundShader != null) t.shader = foundShader;
 		}
 	}
 

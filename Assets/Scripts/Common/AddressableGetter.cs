@@ -15,6 +15,8 @@ public class AddressableGetter
         private Dictionary<string, AddressableGetData> _assets =
                 new Dictionary<string, AddressableGetData>();
 
+        public int ActiveHandleCount => _assets.Count;
+
         public object Get(string address)
         {
                 var data = _assets.GetValueOrDefault(address);
@@ -28,12 +30,22 @@ public class AddressableGetter
         public void Set(string address, AsyncOperationHandle handler, bool shouldPersistent = false)
         {
                 Common.print($"Addressable set {address} {handler} {shouldPersistent}");
-                if (_assets.ContainsKey(address))
+                if (_assets.TryGetValue(address, out var existing))
                 {
-                        Common.print($"Addressable duplicated {address} {handler} {shouldPersistent}");
-                        Release(handler);
+                        if (existing != null && existing.handler.Equals(handler))
+                        {
+                                existing.isPersistent |= shouldPersistent;
+                                return;
+                        }
+
+                        Common.print($"Addressable duplicated {address} replacing old handle {existing?.handler} with {handler} {shouldPersistent}");
+                        if (existing != null && existing.handler.IsValid())
+                        {
+                                Addressables.Release(existing.handler);
+                        }
+                        _assets.Remove(address);
                 }
-                _assets.ForceAdd(address, new AddressableGetData() {handler = handler, isPersistent = shouldPersistent});
+                _assets[address] = new AddressableGetData() { handler = handler, isPersistent = shouldPersistent };
         }
         
         public void Release(AsyncOperationHandle handler)

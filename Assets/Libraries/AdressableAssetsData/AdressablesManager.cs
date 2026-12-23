@@ -37,7 +37,6 @@ public class AdressablesManager : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        Debug.Log(opHandle);
         //if (elementFireReference.Asset != null && imgElementFire != null)
         //{
         //    Texture2D texture = elementFireReference.Asset as Texture2D;
@@ -53,6 +52,9 @@ public class AdressablesManager : MonoBehaviour
 
     void OnDestroy()
     {
-        Addressables.Release(opHandle);
+        if (opHandle.IsValid())
+        {
+            Addressables.Release(opHandle);
+        }
     }
 }

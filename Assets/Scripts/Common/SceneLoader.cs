@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Constants;
+using HaremSeeker.Core.Assets;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
@@ -17,6 +19,8 @@ public class SceneLoader
 
     public static event Action OnSceneLoaded; 
     public bool IsLoadingScene => _isLoadingScene;
+    public GameScenes? CurrentScene => _currentScene;
+    public float LastSceneLoadDurationMs { get; private set; }
 
     public SceneLoader()
     {
@@ -122,14 +126,16 @@ public class SceneLoader
             try
             {
                 SceneData = data;
+                var fromScene = _currentScene;
                 if (_currentScene != scene)
                 {
                     _previousScene = _currentScene;
                 }
                 _currentScene = scene;
                 NotifyGameFlowTransition(scene);
-            
+
                 onBeforeLoad?.Invoke(_currentScene.Value);
+                AssetService.Instance.OnBeforeSceneUnload(fromScene, scene);
                 
                 
                 if (context is not null && onLoading is not  null)
@@ -161,14 +167,19 @@ public class SceneLoader
             return null;
         }
 
+        var sw = Stopwatch.StartNew();
         var op = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
         if (op == null)
         {
+            sw.Stop();
             return null;
         }
 
         op.completed += (_) =>
         {
+            sw.Stop();
+            LastSceneLoadDurationMs = (float)sw.Elapsed.TotalMilliseconds;
+            AssetService.Instance.OnAfterSceneLoaded(scene);
             onAfterLoad?.Invoke(scene);
             OnSceneLoaded?.Invoke();
             _isLoadingScene = false;
@@ -199,10 +210,10 @@ public class SceneLoader
         while (!loadSceneOp.IsDone)
         {
             var percent = loadSceneOp.PercentComplete;
-            onLoading.Invoke(percent);
+            onLoading?.Invoke(percent);
             yield return null;
         }
-        onLoading.Invoke(1f);
+        onLoading?.Invoke(1f);
     }
 
 
@@ -231,15 +242,19 @@ public class SceneLoader
         Action onComplete = null
         )
     {
+        var sw = Stopwatch.StartNew();
         var loadSceneOp = Addressables.LoadSceneAsync(_currentScene.ToString());
         loadSceneOp.Completed += (opHandler) =>
         {
+            sw.Stop();
+            LastSceneLoadDurationMs = (float)sw.Elapsed.TotalMilliseconds;
             if (opHandler.Status != AsyncOperationStatus.Succeeded)
             {
                 _isLoadingScene = false;
                 Logger.Warning("SceneLoader", $"Addressables.LoadSceneAsync failed for {_currentScene}: {opHandler.OperationException?.Message}");
                 return;
             }
+            AssetService.Instance.OnAfterSceneLoaded(scene);
             onAfterLoad?.Invoke(scene);
             OnSceneLoaded?.Invoke();
             _isLoadingScene = false;

@@ -490,13 +490,13 @@ namespace Game
             if (_cellSA != null && !_isCached)
             {
                 _cellSA.Destroy();
-                print("Destroying");
+                if (Logger.EnableVerboseLogs) print("Destroying");
             }
             // if (_cellSA != null) _cellSA.DestroyInGame();
 
             if (_isCached)
             {
-                print("Changing info (cached)");
+                if (Logger.EnableVerboseLogs) print("Changing info (cached)");
 
                 _baseSA.setSkin(baseSkin);
                 _baseSA.SetLayerSortingOrder(LayerName, 0);
@@ -507,7 +507,7 @@ namespace Game
             }
             else
             {
-                print("Changing info");
+                if (Logger.EnableVerboseLogs) print("Changing info");
                 Info = info;
                 
             }
@@ -630,7 +630,7 @@ namespace Game
                 case CellEffectType.Speed:
 
                     if (unitEffect.percent) value = Common.round(unitEffect.value * oneUnit.SPD / 100.0f);
-                    print($"{unitEffect.value} {oneUnit.SPD} ==> {unitEffect.value * oneUnit.SPD / 100.0f}");
+                    if (Logger.EnableVerboseLogs) print($"{unitEffect.value} {oneUnit.SPD} ==> {unitEffect.value * oneUnit.SPD / 100.0f}");
                     result.spd += value * multipleTimes;
                     result.note += $" > SPD {unitEffect.value}{(unitEffect.percent ? "%" : "")} => " +
                                    (value * multipleTimes);

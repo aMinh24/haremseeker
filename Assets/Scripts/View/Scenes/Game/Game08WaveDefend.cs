@@ -204,10 +204,8 @@ namespace Game
 
         private IEnumerator ClearCachedAssets()
         {
-            var handler = Resources.UnloadUnusedAssets();
-            GC.Collect();
-            yield return handler;
-            yield return null;
+            // Removed synchronous Resources.UnloadUnusedAssets() / GC.Collect() mid-wave to avoid stalls.
+            yield break;
         }
 
         private IEnumerator ShowWaveIntro()

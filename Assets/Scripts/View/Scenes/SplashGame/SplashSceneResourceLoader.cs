@@ -42,29 +42,70 @@ public partial class SplashScene : MonoBehaviour
         "Prefabs/Roguelike/Trap Bear"
     };
 
+    private readonly List<AsyncOperationHandle<object>> _preloadHandles = new List<AsyncOperationHandle<object>>();
     private int _loadedEntryCounter = 0;
     private int _successEntryCounter = 0;
     private int _retryCounter = 0;
+    private SplashPreloadCleanup _preloadCleanupHook;
+
+    [DisallowMultipleComponent]
+    private sealed class SplashPreloadCleanup : MonoBehaviour
+    {
+        public SplashScene Owner;
+
+        private void OnDestroy()
+        {
+            Owner?.ReleasePreloadHandles();
+            Owner = null;
+        }
+    }
+
+    public void ReleasePreloadHandles()
+    {
+        for (var i = _preloadHandles.Count - 1; i >= 0; i--)
+        {
+            var handle = _preloadHandles[i];
+            if (!handle.IsValid()) continue;
+            handle.Completed -= OnAssetLoaded;
+            Addressables.Release(handle);
+        }
+        _preloadHandles.Clear();
+    }
+
+    private void EnsurePreloadCleanupHook()
+    {
+        if (_preloadCleanupHook != null) return;
+        _preloadCleanupHook = GetComponent<SplashPreloadCleanup>();
+        if (_preloadCleanupHook == null)
+        {
+            _preloadCleanupHook = gameObject.AddComponent<SplashPreloadCleanup>();
+        }
+        _preloadCleanupHook.Owner = this;
+    }
 
     // Hoai Nam: Load Asset Async to memory = 0% to 50% progress
     void OnAssetLoaded(AsyncOperationHandle<object> handle)
     {
+        if (this == null) return;
+
         _loadedEntryCounter++;
-        
+
         if (handle.Status == AsyncOperationStatus.Succeeded)
         {
-            print($"Asset loaded: {handle.Result}");
+            if (Logger.EnableVerboseLogs) print($"Asset loaded: {handle.Result}");
             _successEntryCounter++;
         }
         else
         {
-            print("Failed to load sprite: " + handle.OperationException);
+            if (Logger.EnableVerboseLogs) print("Failed to load sprite: " + handle.OperationException);
         }
+
+        if (_addressableEntries.Count == 0) return;
 
         var percentage = (float)_loadedEntryCounter / (float)_addressableEntries.Count * 0.5f;
         AuthenticateProgress(value: percentage, duration: .5f);
         if (_loadedEntryCounter != _addressableEntries.Count) return;
-        
+
         if (_successEntryCounter == _loadedEntryCounter)
         {
             CheckForUpdate();
@@ -72,7 +113,7 @@ public partial class SplashScene : MonoBehaviour
         else
         {
             _retryCounter++;
-                
+
             if (_retryCounter > 3)
             {
                 ShowRetryDialog();
@@ -82,20 +123,25 @@ public partial class SplashScene : MonoBehaviour
                 _loadedEntryCounter = 0;
                 _successEntryCounter = 0;
                 ListAllAddressableGroups();
-                print($"Retry loaded addressable ({_retryCounter})");
+                if (Logger.EnableVerboseLogs) print($"Retry loaded addressable ({_retryCounter})");
             }
         }
     }
 
     void ListAllAddressableGroups()
     {
+        ReleasePreloadHandles();
+        EnsurePreloadCleanupHook();
+
         LoadingSenceGame.Reset();
 
         LoadingSenceGame.loadingPrefix = $"{LanguageKeys.SplashSceneLoadingResourceTitle.Text()} ({_retryCounter+1}/3)";
-        
+
         foreach (var address in _addressableEntries)
         {
-            Addressables.LoadAssetAsync<object>(address).Completed += OnAssetLoaded;
+            var handle = Addressables.LoadAssetAsync<object>(address);
+            _preloadHandles.Add(handle);
+            handle.Completed += OnAssetLoaded;
         }
     }
 }

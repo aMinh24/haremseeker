@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using HaremSeeker.Core.Assets;
 using Newtonsoft.Json;
 using Spine.Unity;
 using Unity.VisualScripting;
@@ -292,7 +293,7 @@ namespace Game
                 loadedEffectDataAssets[addressable] = result;
             }
             
-            print($"return result >> {loadedEffectDataAssets[addressable]}");
+            if (Logger.EnableVerboseLogs) print($"return result >> {loadedEffectDataAssets[addressable]}");
             yield return loadedEffectDataAssets[addressable];
         }
         
@@ -1008,11 +1009,11 @@ namespace Game
         
         public IEnumerator PreloadGameBattleEffect(List<string> unitIds = null)
         {
-            print($"PreloadGameBattleEffect { (unitIds is null ? "" : string.Join(",", unitIds)) }");
+            if (Logger.EnableVerboseLogs) print($"PreloadGameBattleEffect { (unitIds is null ? "" : string.Join(",", unitIds)) }");
             
             if (unitIds is not null && unitIds.Count == 0)
             {
-                print($"PreloadGameBattleEffect => load nothing");
+                if (Logger.EnableVerboseLogs) print($"PreloadGameBattleEffect => load nothing");
                 yield break;
             }
             
@@ -1045,7 +1046,7 @@ namespace Game
                     if (!isValid) continue;
                 }
                 
-                print($"Loading {item.Key} {item.Value}");
+                if (Logger.EnableVerboseLogs) print($"Loading {item.Key} {item.Value}");
 
                 GameObject result = null;
                 yield return Common.Run<GameObject>(Common.loadGameObject(item.Value), (output) => result = output);
@@ -1136,7 +1137,7 @@ namespace Game
 
             IsLoaded = true;
             
-            print("LoadGameResources end");
+            if (Logger.EnableVerboseLogs) print("LoadGameResources end");
         }
 
         public IEnumerator LoadGameMap(InGameMap map)
@@ -1199,10 +1200,13 @@ namespace Game
         
         public IEnumerator LoadGameResources( List<string> unitIds = null, List<string> unitShardIds = null, List<string> terrainShardIds = null)
         {
-            print("LoadGameResources start");
-            print($"unitIds: { (unitIds is null ? "null" : string.Join(",", unitIds ?? new List<string>())) }");
-            print($"unitShardIds: { (unitShardIds is null ? "null" : string.Join(",", unitShardIds ?? new List<string>()))}");
-            print($"terrainShardIds: { (terrainShardIds is null ? "null" : string.Join(",", terrainShardIds ?? new List<string>()))}");
+            if (Logger.EnableVerboseLogs)
+            {
+                print("LoadGameResources start");
+                print($"unitIds: { (unitIds is null ? "null" : string.Join(",", unitIds ?? new List<string>())) }");
+                print($"unitShardIds: { (unitShardIds is null ? "null" : string.Join(",", unitShardIds ?? new List<string>()))}");
+                print($"terrainShardIds: { (terrainShardIds is null ? "null" : string.Join(",", terrainShardIds ?? new List<string>()))}");
+            }
 
             StartCoroutine(PreloadEffectDataAsset(unitShardIds));
             StartCoroutine(PreloadDamageEffectDataAsset());
@@ -1228,6 +1232,34 @@ namespace Game
             }
 
             // StartCoroutine(LoadGameResources());
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+
+            loadedFxPrefabs?.Clear();
+            loadedFxPrefabs = null;
+            loadedEffectDataAssets?.Clear();
+            loadedEffectDataAssets = null;
+            loadedDamageEffectDataAssets?.Clear();
+            loadedDamageEffectDataAssets = null;
+            loadedSubUnitFx?.Clear();
+            loadedSubUnitFx = null;
+            loadedCellSpawnable?.Clear();
+            loadedCellSpawnable = null;
+            loadedCellSkeletons?.Clear();
+            loadedCellSkeletons = null;
+            loadedGameBattleEffects?.Clear();
+            loadedGameBattleEffects = null;
+            mapBg = null;
+            mapFx = null;
+            IsLoaded = false;
+
+            AssetService.Instance.ReleaseSceneScope();
         }
 
         public void Cleanup()
