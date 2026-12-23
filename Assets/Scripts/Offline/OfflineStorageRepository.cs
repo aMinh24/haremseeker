@@ -115,6 +115,8 @@ namespace HaremSeeker.Offline
         public static OfflineStorageRepository Default => _default.Value;
 
         private static readonly object _instancesLock = new object();
+        private static readonly Dictionary<string, object> _fileWriteLocks =
+            new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         private static readonly List<WeakReference<OfflineStorageRepository>> _instances =
             new List<WeakReference<OfflineStorageRepository>>();
         private static bool _lifecycleHooksRegistered;
@@ -179,9 +181,64 @@ namespace HaremSeeker.Offline
             }
             BaseDirectory = baseDirectory;
             EnableAsyncFlush = SafeIsApplicationPlaying();
+            FlushPendingWritesForDirectory(BaseDirectory);
             Directory.CreateDirectory(BaseDirectory);
             SeedDefaultsIfMissing();
             RegisterInstance(this);
+        }
+
+        public static void FlushPendingWritesForDirectory(string directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory)) return;
+            string normalizedTarget;
+            try
+            {
+                normalizedTarget = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                return;
+            }
+
+            List<OfflineStorageRepository> matching = null;
+            lock (_instancesLock)
+            {
+                for (int i = _instances.Count - 1; i >= 0; i--)
+                {
+                    if (_instances[i].TryGetTarget(out var inst) && inst != null)
+                    {
+                        try
+                        {
+                            var norm = Path.GetFullPath(inst.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                            if (string.Equals(norm, normalizedTarget, StringComparison.OrdinalIgnoreCase))
+                            {
+                                (matching ??= new List<OfflineStorageRepository>()).Add(inst);
+                            }
+                        }
+                        catch
+                        {
+                            // Ignore malformed paths.
+                        }
+                    }
+                    else
+                    {
+                        _instances.RemoveAt(i);
+                    }
+                }
+            }
+
+            if (matching == null) return;
+            for (int i = 0; i < matching.Count; i++)
+            {
+                try
+                {
+                    matching[i].FlushPendingWrites();
+                }
+                catch (Exception e)
+                {
+                    SafeLogWarning($"[OfflineStorageRepository] FlushPendingWritesForDirectory error: {e.Message}");
+                }
+            }
         }
 
         private static bool SafeIsApplicationPlaying()
@@ -1252,29 +1309,64 @@ namespace HaremSeeker.Offline
             JToken.Parse(json);
         }
 
+        private static object GetFileWriteLock(string fullPath)
+        {
+            var normalized = Path.GetFullPath(fullPath);
+            lock (_fileWriteLocks)
+            {
+                if (!_fileWriteLocks.TryGetValue(normalized, out var gate))
+                {
+                    gate = new object();
+                    _fileWriteLocks[normalized] = gate;
+                }
+                return gate;
+            }
+        }
+
         private static void WriteAtomic(string fullPath, string content)
         {
             var dir = Path.GetDirectoryName(fullPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
-            var tmpPath = fullPath + ".tmp";
-            File.WriteAllText(tmpPath, content, new UTF8Encoding(false));
-
-            if (File.Exists(fullPath))
+            var gate = GetFileWriteLock(fullPath);
+            lock (gate)
             {
+                var tmpPath = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    File.Replace(tmpPath, fullPath, null);
+                    File.WriteAllText(tmpPath, content, new UTF8Encoding(false));
+
+                    if (File.Exists(fullPath))
+                    {
+                        try
+                        {
+                            File.Replace(tmpPath, fullPath, null);
+                        }
+                        catch
+                        {
+                            File.Delete(fullPath);
+                            File.Move(tmpPath, fullPath);
+                        }
+                    }
+                    else
+                    {
+                        File.Move(tmpPath, fullPath);
+                    }
                 }
-                catch
+                finally
                 {
-                    File.Delete(fullPath);
-                    File.Move(tmpPath, fullPath);
+                    if (File.Exists(tmpPath))
+                    {
+                        try
+                        {
+                            File.Delete(tmpPath);
+                        }
+                        catch
+                        {
+                            // Best-effort temp cleanup.
+                        }
+                    }
                 }
-            }
-            else
-            {
-                File.Move(tmpPath, fullPath);
             }
         }
 
