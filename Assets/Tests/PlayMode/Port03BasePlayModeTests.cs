@@ -316,10 +316,36 @@ namespace HaremSeeker.PlayModeTests
 
                     object onMap = null;
                     yield return InvokeRpcAndCapture(router1, "ListResourceOnMap", new object[] { session1, null }, r => onMap = r);
+                    var freshOnMapList = (onMap as IEnumerable)?.Cast<object>().ToList() ?? new List<object>();
+                    Assert.AreEqual(1, freshOnMapList.Count, "Fresh save must place only CivicCentre (bld-000 / BD-14) on map.");
+                    Assert.IsNotNull(FindResourceById(freshOnMapList, "bld-000"), "Expected seeded CivicCentre bld-000 (BD-14) on map.");
+                    var freshSlots = (PlayModeTestHarness.GetMemberValue(castle, "Slots") as IEnumerable)?.Cast<object>().ToList() ?? new List<object>();
+                    Assert.AreEqual(0, freshSlots.Count, "Fresh save must unlock 0 buildable slots.");
+
+                    // Seed buildings locally into isolated tempDir for production/artwork/merge/restart assertions.
+                    object seedState = PlayModeTestHarness.InvokeMethod(storage1, "LoadOrCreateState");
+                    IList seedResources = PlayModeTestHarness.GetMemberValue(seedState, "Resources") as IList;
+                    object seedCastle = PlayModeTestHarness.GetMemberValue(seedState, "Castle");
+                    IList seedSlots = PlayModeTestHarness.GetMemberValue(seedCastle, "Slots") as IList;
+                    Assert.IsNotNull(seedResources, "seedState.Resources was null.");
+                    Assert.IsNotNull(seedSlots, "seedState.Castle.Slots was null.");
+                    string seedNow = DateTime.UtcNow.ToString("O");
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-002", "BD-02", "-2,1", seedNow));
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-007", "BD-10", "0,-1", seedNow));
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-008", "BD-11", "2,-1", seedNow));
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-009", "BD-02", string.Empty, seedNow));
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-010", "BD-02", string.Empty, seedNow));
+                    foreach (string s in new[] { "-2,1", "0,-1", "2,-1" })
+                    {
+                        if (!seedSlots.Contains(s)) seedSlots.Add(s);
+                    }
+                    PlayModeTestHarness.InvokeMethod(storage1, "SaveState", seedState);
+
+                    yield return InvokeRpcAndCapture(router1, "ListResourceOnMap", new object[] { session1, null }, r => onMap = r);
                     Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-000"), "Expected seeded CivicCentre bld-000 (BD-14) on map.");
-                    Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-002"), "Expected seeded Gold Mine bld-002 (BD-02) on map.");
-                    Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-007"), "Expected seeded Produce building bld-007 (BD-10) on map.");
-                    Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-008"), "Expected seeded ArtworkConstruction bld-008 (BD-11) on map.");
+                    Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-002"), "Expected locally seeded Gold Mine bld-002 (BD-02) on map.");
+                    Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-007"), "Expected locally seeded Produce building bld-007 (BD-10) on map.");
+                    Assert.IsNotNull(FindResourceById(onMap as IEnumerable, "bld-008"), "Expected locally seeded ArtworkConstruction bld-008 (BD-11) on map.");
 
                     // Record baseline resources.
                     int r02Before = 0;

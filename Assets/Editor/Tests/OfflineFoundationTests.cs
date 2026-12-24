@@ -325,12 +325,18 @@ namespace HaremSeeker.Editor.Tests
             Assert.IsNotNull(castle.Locations);
             Assert.IsNotNull(castle.Slots);
             Assert.IsNotEmpty(castle.Locations.ToList());
-            Assert.IsNotEmpty(castle.Slots.ToList());
+            Assert.AreEqual(0, castle.Slots.Count, "Fresh save must start with 0 unlocked buildable slots.");
         }
 
         [Test]
         public void Rpc_CategoryA_CollectResources_AddsPendingAndBaselineYield()
         {
+            var state = _storage.LoadOrCreateState();
+            state.Castle.Slots ??= new List<string>();
+            if (!state.Castle.Slots.Contains("-2,1")) state.Castle.Slots.Add("-2,1");
+            state.Resources.Add(OfflineStorageRepository.CreateBuildingInstance("bld-002", "BD-02", "-2,1", DateTime.UtcNow.ToString("O")));
+            _storage.SaveState(state);
+
             var goldBefore = GetResourceCount("R-01");
 
             // Instant production puts 250 R-01 into pending resources on bld-002

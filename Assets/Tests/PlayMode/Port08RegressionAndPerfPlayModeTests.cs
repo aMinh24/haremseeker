@@ -864,6 +864,18 @@ namespace HaremSeeker.PlayModeTests
                     object router1 = CreateIsolatedBackend(storageType, authType, guardType, routerType, tempDir, out object storage1, out object session1);
                     Assert.IsNotNull(storage1, "Isolated OfflineStorageRepository instance was null.");
 
+                    // Seed required buildings locally (fresh save starts with BD-14 only).
+                    object seedState = PlayModeTestHarness.InvokeMethod(storage1, "LoadOrCreateState");
+                    IList seedResources = PlayModeTestHarness.GetMemberValue(seedState, "Resources") as IList;
+                    object seedCastle = PlayModeTestHarness.GetMemberValue(seedState, "Castle");
+                    IList seedSlots = PlayModeTestHarness.GetMemberValue(seedCastle, "Slots") as IList;
+                    Assert.IsNotNull(seedResources, "seedState.Resources was null.");
+                    string seedNow = DateTime.UtcNow.ToString("O");
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-002", "BD-02", "-2,1", seedNow));
+                    seedResources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", "bld-009", "BD-02", string.Empty, seedNow));
+                    if (seedSlots != null && !seedSlots.Contains("-2,1")) seedSlots.Add("-2,1");
+                    PlayModeTestHarness.InvokeMethod(storage1, "SaveState", seedState);
+
                     int r01Start = 0, r02Start = 0, r11Start = 0;
                     yield return InvokeRpcAndCapture(router1, "CountUserResource", new object[] { session1, "R-01" }, r => r01Start = Convert.ToInt32(r));
                     yield return InvokeRpcAndCapture(router1, "CountUserResource", new object[] { session1, "R-02" }, r => r02Start = Convert.ToInt32(r));

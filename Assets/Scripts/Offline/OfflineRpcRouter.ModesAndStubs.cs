@@ -526,6 +526,7 @@ namespace HaremSeeker.Offline
         public Task<IEnumerable<RpcClaimAchievement>> ClaimAchievement(ISession session, string achievementId)
         {
             var granted = new List<RpcClaimAchievement>();
+            var notifyBase = false;
             if (string.IsNullOrWhiteSpace(achievementId))
             {
                 return Task.FromResult<IEnumerable<RpcClaimAchievement>>(granted);
@@ -567,13 +568,24 @@ namespace HaremSeeker.Offline
                     if (GrantLocalReward(state, rw.ResourceId, rw.Quantity))
                     {
                         granted.Add(new RpcClaimAchievement { ResourceId = rw.ResourceId, Count = rw.Quantity });
+                        var rwUpper = (rw.ResourceId ?? string.Empty).Trim().ToUpperInvariant();
+                        if (rwUpper.StartsWith("BD-", StringComparison.Ordinal) ||
+                            rwUpper.StartsWith("MSLT", StringComparison.Ordinal) ||
+                            rwUpper.StartsWith("GFTE-", StringComparison.Ordinal))
+                        {
+                            notifyBase = true;
+                        }
                     }
                 }
 
                 _storage.SaveState(state);
             }
 
-            if (granted.Count > 0) NotifyDomain("quest", "ClaimAchievement");
+            if (granted.Count > 0)
+            {
+                NotifyDomain("quest", "ClaimAchievement");
+                if (notifyBase) NotifyDomain("base", "ClaimAchievement");
+            }
             return Task.FromResult<IEnumerable<RpcClaimAchievement>>(granted);
         }
 
@@ -1367,15 +1379,15 @@ namespace HaremSeeker.Offline
         {
             var rewardTable = new Dictionary<string, List<LocalRewardEntry>>(StringComparer.OrdinalIgnoreCase)
             {
-                ["NV1"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-01", Quantity = 500 }, new LocalRewardEntry { ResourceId = "R-11", Quantity = 5 } },
-                ["NV2"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-01", Quantity = 750 }, new LocalRewardEntry { ResourceId = "R-02", Quantity = 20 } },
-                ["NV3"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-29", Quantity = 1 }, new LocalRewardEntry { ResourceId = "R-01", Quantity = 1000 } },
-                ["NV4"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-31", Quantity = 2 }, new LocalRewardEntry { ResourceId = "R-01", Quantity = 1000 } },
-                ["NV5"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-11", Quantity = 10 }, new LocalRewardEntry { ResourceId = "R-02", Quantity = 30 } },
-                ["NV6"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-01", Quantity = 1500 }, new LocalRewardEntry { ResourceId = "R-02", Quantity = 50 } },
-                ["NV7"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-01", Quantity = 2000 }, new LocalRewardEntry { ResourceId = "R-31", Quantity = 3 } },
+                ["NV1"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "MSLT-01", Quantity = 1 }, new LocalRewardEntry { ResourceId = "BD-15", Quantity = 1 } },
+                ["NV2"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "MSLT-02", Quantity = 1 }, new LocalRewardEntry { ResourceId = "BD-08", Quantity = 1 }, new LocalRewardEntry { ResourceId = "R-29", Quantity = 1 } },
+                ["NV3"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-29", Quantity = 1 }, new LocalRewardEntry { ResourceId = "R-01", Quantity = 5000 } },
+                ["NV4"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "MSLT-03", Quantity = 1 }, new LocalRewardEntry { ResourceId = "BD-02", Quantity = 1 } },
+                ["NV5"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "MSLT-04", Quantity = 1 }, new LocalRewardEntry { ResourceId = "GFTE-06", Quantity = 1 } },
+                ["NV6"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-11", Quantity = 10 }, new LocalRewardEntry { ResourceId = "BD-06", Quantity = 1 } },
+                ["NV7"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-01", Quantity = 2000 }, new LocalRewardEntry { ResourceId = "R-31", Quantity = 3 }, new LocalRewardEntry { ResourceId = "GFTE-07", Quantity = 1 }, new LocalRewardEntry { ResourceId = "GFTE-03", Quantity = 1 } },
                 ["NV8"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-02", Quantity = 50 }, new LocalRewardEntry { ResourceId = "R-30", Quantity = 1 } },
-                ["NV9"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-11", Quantity = 20 }, new LocalRewardEntry { ResourceId = "R-01", Quantity = 2500 } },
+                ["NV9"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "GFTE-05", Quantity = 1 }, new LocalRewardEntry { ResourceId = "GFTE-04", Quantity = 1 } },
                 ["NV10"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-29", Quantity = 1 }, new LocalRewardEntry { ResourceId = "R-02", Quantity = 100 } },
                 ["NV11"] = new List<LocalRewardEntry> { new LocalRewardEntry { ResourceId = "R-31", Quantity = 5 }, new LocalRewardEntry { ResourceId = "R-02", Quantity = 100 } }
             };
@@ -1683,7 +1695,13 @@ namespace HaremSeeker.Offline
                 switch (id.ToUpperInvariant())
                 {
                     case "NV1": computed = HasClearedCampaignStage(state, "MS-01") ? 1 : 0; break;
-                    case "NV2": computed = state.TotalRunesAcquired > 0 ? 1 : 0; break;
+                    case "NV2":
+                        computed = state.TotalRunesAcquired > 0 &&
+                                   state.Resources.Any(r =>
+                                       r != null &&
+                                       string.Equals(r.ResourceId, "BD-15", StringComparison.OrdinalIgnoreCase) &&
+                                       !string.IsNullOrEmpty(r.Slot)) ? 1 : 0;
+                        break;
                     case "NV3": computed = state.TotalEggsClaimed > 0 ? 1 : 0; break;
                     case "NV4": computed = HasClearedCampaignStage(state, "MS-03") ? 1 : 0; break;
                     case "NV5":
@@ -1992,8 +2010,112 @@ namespace HaremSeeker.Offline
                 return true;
             }
 
+            var upperId = resourceId.Trim().ToUpperInvariant();
+            if (upperId.StartsWith("MSLT", StringComparison.Ordinal))
+            {
+                state.Castle ??= new RpcCastle { Level = 1, HeroLevel = state.Hero?.Level ?? 1, Locations = new List<string>(), Slots = new List<string>() };
+                state.Castle.Slots ??= new List<string>();
+                var unlocked = 0;
+                foreach (var slot in OfflineStorageRepository.CanonicalLevel1Slots)
+                {
+                    if (unlocked >= quantity) break;
+                    if (!state.Castle.Slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        state.Castle.Slots.Add(slot);
+                        unlocked++;
+                    }
+                }
+                return true;
+            }
+
+            if (upperId.StartsWith("BD-", StringComparison.Ordinal))
+            {
+                var normalizedId = OfflineStorageRepository.NormalizeBuildingResourceId(upperId);
+                var now = DateTime.UtcNow.ToString("O");
+                for (int i = 0; i < quantity; i++)
+                {
+                    var uniqueId = NextUniqueResourceId(state, "bld");
+                    state.Resources.Add(OfflineStorageRepository.CreateBuildingInstance(uniqueId, normalizedId, string.Empty, now));
+                }
+                return true;
+            }
+
+            if (upperId.StartsWith("GFTE-", StringComparison.Ordinal))
+            {
+                var now = DateTime.UtcNow.ToString("O");
+                if (!state.Resources.Any(r =>
+                    r != null &&
+                    string.Equals(r.Category, "feature", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(r.ResourceId, upperId, StringComparison.OrdinalIgnoreCase)))
+                {
+                    var uniqueId = NextUniqueResourceId(state, "feat");
+                    state.Resources.Add(new RpcResource
+                    {
+                        Id = uniqueId,
+                        ResourceId = upperId,
+                        Name = upperId,
+                        Category = "feature",
+                        Count = 1,
+                        Star = 1,
+                        Rarity = 1,
+                        Properties = "{}",
+                        Units = new List<string>(),
+                        ItemSets = new List<string>(),
+                        Resources = new Dictionary<string, RpcResourceOnTask>(),
+                        PendingResources = new Dictionary<string, int>(),
+                        PendingFailResources = new Dictionary<string, int>(),
+                        StartTime = now,
+                        UpdateTime = now
+                    });
+                }
+
+                state.Castle ??= new RpcCastle { Level = 1, HeroLevel = state.Hero?.Level ?? 1, Locations = new List<string>(), Slots = new List<string>() };
+                state.Castle.Slots ??= new List<string>();
+
+                if (string.Equals(upperId, "GFTE-06", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!state.Castle.Slots.Any(s => string.Equals(s, "2,-1", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        state.Castle.Slots.Add("2,-1");
+                    }
+                    if (!state.Resources.Any(r =>
+                        r != null &&
+                        string.Equals(r.Category, "building", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(r.ResourceId, "BD-11", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var uniqueBldId = NextUniqueResourceId(state, "bld");
+                        state.Resources.Add(OfflineStorageRepository.CreateBuildingInstance(uniqueBldId, "BD-11", "2,-1", now));
+                    }
+                }
+                else if (string.Equals(upperId, "GFTE-04", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(upperId, "GFTE-05", StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var slot in OfflineStorageRepository.CanonicalLevel1Slots)
+                    {
+                        if (!state.Castle.Slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            state.Castle.Slots.Add(slot);
+                        }
+                    }
+                }
+
+                return true;
+            }
+
             AddResource(state, resourceId, quantity);
             return true;
+        }
+
+        private static string NextUniqueResourceId(OfflineBackendState state, string prefix)
+        {
+            string candidate;
+            do
+            {
+                state.NextSequenceId++;
+                candidate = $"{prefix}-{state.NextSequenceId:D3}";
+            }
+            while (state.Resources.Any(r => r != null && string.Equals(r.Id, candidate, StringComparison.OrdinalIgnoreCase)));
+            return candidate;
         }
 
         private static bool IsAchievementDisabled(RpcAchievement ach)

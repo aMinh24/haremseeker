@@ -224,6 +224,10 @@ namespace dnntung.Tutorial
                                 if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
                                 {
                                     await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, achievementId);
+                                    if (Common.gameConfig?.GameStorage != null)
+                                    {
+                                        await GameStorage.ReloadResourceByCategories(new List<ResourceCategories> { ResourceCategories.Quest });
+                                    }
                                 }
                             }
                             catch (Exception ex)
@@ -289,40 +293,51 @@ namespace dnntung.Tutorial
             Dictionary<string, List<ResourceCategories>> reloadResourceByMissionId =
                 new Dictionary<string, List<ResourceCategories>>()
                 {
-                    // {
-                    //     "NV1",
-                    //     new List<ResourceCategories>()
-                    //         { ResourceCategories.Building, ResourceCategories.Map_Slot, ResourceCategories.BuildingOnMap, ResourceCategories.MainHall }
-                    // },
+                    {
+                        "NV1",
+                        new List<ResourceCategories>()
+                            { ResourceCategories.Building, ResourceCategories.Map_Slot, ResourceCategories.BuildingOnMap, ResourceCategories.MainHall, ResourceCategories.Resource }
+                    },
                     {
                         "NV2",
                         new List<ResourceCategories>()
-                            { ResourceCategories.Resource }
+                            { ResourceCategories.Building, ResourceCategories.Map_Slot, ResourceCategories.BuildingOnMap, ResourceCategories.MainHall, ResourceCategories.Resource }
                     },
                     {
                         "NV3",
                         new List<ResourceCategories>()
-                            {ResourceCategories.Resource }
+                            { ResourceCategories.Resource }
                     },
                     {
                         "NV4",
                         new List<ResourceCategories>()
-                            {ResourceCategories.Resource, ResourceCategories.Map_Slot, ResourceCategories.BuildingOnMap, ResourceCategories.MainHall }
+                            { ResourceCategories.Building, ResourceCategories.Map_Slot, ResourceCategories.BuildingOnMap, ResourceCategories.MainHall, ResourceCategories.Resource }
                     },
                     {
                         "NV5",
                         new List<ResourceCategories>()
-                            {ResourceCategories.Feature }
+                            { ResourceCategories.Feature, ResourceCategories.Building, ResourceCategories.Map_Slot, ResourceCategories.BuildingOnMap, ResourceCategories.MainHall }
                     },
                     {
                         "NV6",
                         new List<ResourceCategories>()
                             { ResourceCategories.Resource, ResourceCategories.Building }
                     },
-                    { "NV7", new List<ResourceCategories>() { ResourceCategories.Resource } },
-                    { "NV9", new List<ResourceCategories>() { ResourceCategories.Feature } },
-                    { "NV10", new List<ResourceCategories>() { ResourceCategories.Feature } },
-                    { "NV11", new List<ResourceCategories>() { ResourceCategories.Resource } }
+                    {
+                        "NV7",
+                        new List<ResourceCategories>()
+                            { ResourceCategories.Resource, ResourceCategories.Feature }
+                    },
+                    {
+                        "NV8",
+                        new List<ResourceCategories>()
+                            { ResourceCategories.Resource }
+                    },
+                    {
+                        "NV9",
+                        new List<ResourceCategories>()
+                            { ResourceCategories.Feature, ResourceCategories.Map_Slot, ResourceCategories.MainHall }
+                    }
                 };
 
             

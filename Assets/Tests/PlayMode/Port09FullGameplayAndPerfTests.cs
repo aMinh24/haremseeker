@@ -247,6 +247,71 @@ namespace HaremSeeker.PlayModeTests
             }
         }
 
+        private static void SeedBuildingInStorage(Type storageType, object storage, string id, string resourceId, string slot)
+        {
+            object state = PlayModeTestHarness.InvokeMethod(storage, "LoadOrCreateState");
+            IList resources = PlayModeTestHarness.GetMemberValue(state, "Resources") as IList;
+            Assert.IsNotNull(resources, "state.Resources was null.");
+            for (int i = resources.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(PlayModeTestHarness.GetMemberValue(resources[i], "Id")?.ToString(), id, StringComparison.OrdinalIgnoreCase))
+                {
+                    resources.RemoveAt(i);
+                }
+            }
+            resources.Add(PlayModeTestHarness.InvokeStaticMethod(storageType, "CreateBuildingInstance", id, resourceId, slot ?? string.Empty, DateTime.UtcNow.ToString("O")));
+            if (!string.IsNullOrEmpty(slot))
+            {
+                object castle = PlayModeTestHarness.GetMemberValue(state, "Castle");
+                IList slots = PlayModeTestHarness.GetMemberValue(castle, "Slots") as IList;
+                if (slots != null && !slots.Contains(slot)) slots.Add(slot);
+            }
+            PlayModeTestHarness.InvokeMethod(storage, "SaveState", state);
+        }
+
+        private static Dictionary<object, object> SnapshotBuildingsOnMap()
+        {
+            Type commonType = PlayModeTestHarness.FindType("Common");
+            object gameConfig = commonType != null ? PlayModeTestHarness.GetStaticMemberValue(commonType, "gameConfig") : null;
+            object gameStorage = gameConfig != null ? PlayModeTestHarness.GetMemberValue(gameConfig, "GameStorage") : null;
+            IDictionary buildingsOnMap = gameStorage != null ? PlayModeTestHarness.GetMemberValue(gameStorage, "BuildingsOnMap") as IDictionary : null;
+            if (buildingsOnMap == null) return null;
+            var snapshot = new Dictionary<object, object>(buildingsOnMap.Count);
+            foreach (DictionaryEntry entry in buildingsOnMap)
+            {
+                snapshot[entry.Key] = entry.Value;
+            }
+            return snapshot;
+        }
+
+        private static void RestoreBuildingsOnMap(Dictionary<object, object> snapshot)
+        {
+            if (snapshot == null) return;
+            Type commonType = PlayModeTestHarness.FindType("Common");
+            object gameConfig = commonType != null ? PlayModeTestHarness.GetStaticMemberValue(commonType, "gameConfig") : null;
+            object gameStorage = gameConfig != null ? PlayModeTestHarness.GetMemberValue(gameConfig, "GameStorage") : null;
+            IDictionary buildingsOnMap = gameStorage != null ? PlayModeTestHarness.GetMemberValue(gameStorage, "BuildingsOnMap") as IDictionary : null;
+            if (buildingsOnMap == null) return;
+            buildingsOnMap.Clear();
+            foreach (var kv in snapshot)
+            {
+                buildingsOnMap[kv.Key] = kv.Value;
+            }
+        }
+
+        private static IEnumerator ReloadBuildingsOnMapFromStorage()
+        {
+            Type gameStorageType = PlayModeTestHarness.FindType("GameStorage");
+            Type resCatType = PlayModeTestHarness.FindType("ResourceCategories");
+            Assert.IsNotNull(gameStorageType, "GameStorage type not found.");
+            Assert.IsNotNull(resCatType, "ResourceCategories type not found.");
+            object buildingOnMapCat = Enum.Parse(resCatType, "BuildingOnMap");
+            object reloadTask = PlayModeTestHarness.InvokeStaticMethod(gameStorageType, "ReloadResourceByCategory", buildingOnMapCat);
+            bool reloadOk = false;
+            yield return PlayModeTestHarness.AwaitTask(reloadTask, 10f, res => reloadOk = res is bool b && b);
+            Assert.IsTrue(reloadOk, "GameStorage.ReloadResourceByCategory(BuildingOnMap) must succeed after seeding bld-006.");
+        }
+
         private static IEnumerator InvokeRpcAndCapture(object router, string methodName, object[] args, Action<object> onResult)
         {
             object task = PlayModeTestHarness.InvokeMethod(router, methodName, args);
@@ -1113,6 +1178,7 @@ namespace HaremSeeker.PlayModeTests
 
             string tempDir = Path.Combine(Path.GetTempPath(), "HaremSeeker_Port09_Hatch_" + Guid.NewGuid().ToString("N"));
             Dictionary<string, byte[]> realSaveBackup = null;
+            Dictionary<object, object> buildingsOnMapBackup = null;
             GameObject tempEndRoot = null;
 
             using (var logs = new LogCaptureScope())
@@ -1247,6 +1313,13 @@ namespace HaremSeeker.PlayModeTests
                     AuditAndCaptureScreen("CivicCentreUI", CaptureCivicCentrePath);
 
                     // 3. Load HatchingEggUI + verify OfflineRpcRouter real egg hatch (UNIT-0 -> Skip -> Collect -> U-xx Hero).
+                    object defaultStorage = PlayModeTestHarness.GetStaticMemberValue(storageType, "Default");
+                    Assert.IsNotNull(defaultStorage, "OfflineStorageRepository.Default was null.");
+                    buildingsOnMapBackup = SnapshotBuildingsOnMap();
+                    SeedBuildingInStorage(storageType, defaultStorage, "bld-006", "BD-08", "-2,-1");
+                    PlayModeTestHarness.InvokeMethod(defaultStorage, "FlushPendingWrites");
+                    yield return ReloadBuildingsOnMapFromStorage();
+
                     AsyncOperation eggOp = SceneManager.LoadSceneAsync(HatchingEggSceneName, LoadSceneMode.Single);
                     Assert.IsNotNull(eggOp, $"Failed to start loading '{HatchingEggSceneName}'.");
                     while (!eggOp.isDone)
@@ -1274,7 +1347,8 @@ namespace HaremSeeker.PlayModeTests
                         "HatchingEggUI must not display an 'Unknown Error' alert popup.");
                     AuditAndCaptureScreen("HatchingAltar", CaptureHatchingAltarPath);
 
-                    object router = CreateIsolatedBackend(storageType, authType, guardType, routerType, tempDir, out _, out object session);
+                    object router = CreateIsolatedBackend(storageType, authType, guardType, routerType, tempDir, out object isolatedStorage, out object session);
+                    SeedBuildingInStorage(storageType, isolatedStorage, "bld-006", "BD-08", "-2,-1");
                     object unitsBeforeObj = null;
                     yield return InvokeRpcAndCapture(router, "ListResource", new object[] { session, "unit", "" }, r => unitsBeforeObj = r);
                     var unitsBefore = (unitsBeforeObj as IEnumerable)?.Cast<object>().ToList() ?? new List<object>();
@@ -1328,7 +1402,10 @@ namespace HaremSeeker.PlayModeTests
                         UnityEngine.Object.Destroy(tempEndRoot);
                     }
                     Time.timeScale = 1f;
+                    object cleanupDefault = PlayModeTestHarness.GetStaticMemberValue(storageType, "Default");
+                    if (cleanupDefault != null) PlayModeTestHarness.InvokeMethod(cleanupDefault, "FlushPendingWrites");
                     RestoreFiles(realSaveBackup);
+                    RestoreBuildingsOnMap(buildingsOnMapBackup);
                     DeleteTempDirBestEffort(tempDir);
                 }
             }

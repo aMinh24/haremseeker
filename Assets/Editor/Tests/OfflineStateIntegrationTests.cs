@@ -63,6 +63,13 @@ namespace HaremSeeker.Editor.Tests
         [Test]
         public void OfflineRpcRouter_AllSixDomains_FireNotificationsAndMatchReadOnlySnapshot()
         {
+            // Seed local buildings required by this integration test (fresh save starts with BD-14 only).
+            var initState = _storage.LoadOrCreateState();
+            var initNow = DateTime.UtcNow.ToString("O");
+            initState.Resources.Add(OfflineStorageRepository.CreateBuildingInstance("bld-001", "BD-01", "-4,1", initNow));
+            initState.Resources.Add(OfflineStorageRepository.CreateBuildingInstance("bld-009", "BD-02", string.Empty, initNow));
+            _storage.SaveState(initState);
+
             // 1. base
             var placed = _router.AddResourceToMap(_session, "bld-009", "4,1", null).GetAwaiter().GetResult();
             Assert.IsTrue(placed);
@@ -158,9 +165,9 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(persistedBackend.Resources.Count(r => r != null && r.Category == "card"), snapshot1.Roster.CardCount);
             Assert.AreEqual(4, snapshot1.Roster.DeckAssignedCount);
 
-            // Base slice matches offline_state.json
-            Assert.AreEqual(11, snapshot1.Base.BuildingCount);
-            Assert.AreEqual(10, snapshot1.Base.PlacedBuildingCount);
+            // Base slice matches offline_state.json (bld-000 + seeded bld-001 + placed bld-009)
+            Assert.AreEqual(3, snapshot1.Base.BuildingCount);
+            Assert.AreEqual(3, snapshot1.Base.PlacedBuildingCount);
             Assert.AreEqual(persistedBackend.Castle.Level, snapshot1.Base.CivicCentreLevel);
 
             // Campaign slice matches campaign_data.json
@@ -209,6 +216,10 @@ namespace HaremSeeker.Editor.Tests
         [Test]
         public void OfflineRpcRouter_NonMutatingCalls_DoNotEmitSpuriousDomainEvents()
         {
+            var initState = _storage.LoadOrCreateState();
+            initState.Resources.Add(OfflineStorageRepository.CreateBuildingInstance("bld-001", "BD-01", "-4,1", DateTime.UtcNow.ToString("O")));
+            _storage.SaveState(initState);
+
             Assert.IsFalse(_router.AddResourceToMap(_session, "missing-bld", "4,1", null).GetAwaiter().GetResult());
             Assert.IsFalse(_router.MergeBuilding(_session, "bld-001", "bld-001").GetAwaiter().GetResult());
             _router.CampaignReward(_session, "camp-1", "MS-01", "easy", claim: false).GetAwaiter().GetResult();

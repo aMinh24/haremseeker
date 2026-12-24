@@ -261,10 +261,45 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
         var statusTask = mission?.Tasks?.Select(i => i ? StatusTask.complete : StatusTask.UnComplete).ToList();
         RenderTask(statusTask);
         
-        yield return new WaitForEndOfFrame();
+        yield return null;
         RefreshLayout();
         
         onComplete?.Invoke();
+    }
+
+    public void RefreshCurrentMissionState()
+    {
+        if (!isActiveAndEnabled) return;
+        var tutorial = Common.gameConfig?.Tutorial;
+        if (tutorial?.Data == null) return;
+
+        _currentMission = tutorial.Data.CompletedAt != null || string.IsNullOrEmpty(tutorial.Data.CurrentMissionId)
+            ? null
+            : GetMissonById(tutorial.Data.CurrentMissionId);
+
+        if (_containerTf != null)
+        {
+            _containerTf.gameObject.SetActive(_currentMission != null);
+        }
+
+        if (_currentMission != null)
+        {
+            if (_renderer != null)
+            {
+                StopCoroutine(_renderer);
+                _renderer = null;
+            }
+            RenderUI(reRender: true);
+        }
+
+        var progress = tutorial.Data.Progress?.FirstOrDefault(p =>
+            p != null && p.Id == tutorial.Data.CurrentMissionId);
+        if (ClaimBtn != null)
+        {
+            ClaimBtn.gameObject.SetActive(_currentMission != null && (progress?.IsCompleted ?? false));
+        }
+
+        tutorial.BroadcastLatestSignal();
     }
 
     [Button]

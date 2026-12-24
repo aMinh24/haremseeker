@@ -41,10 +41,12 @@ namespace HaremSeeker.Offline
                         {
                             foreach (var b in arr)
                             {
+                                var normalizedId = OfflineStorageRepository.NormalizeBuildingResourceId(b["id"]?.ToString());
+                                if (string.IsNullOrEmpty(normalizedId)) continue;
                                 list.Add(new RpcResource
                                 {
-                                    Id = b["id"]?.ToString() ?? string.Empty,
-                                    ResourceId = b["id"]?.ToString() ?? string.Empty,
+                                    Id = normalizedId,
+                                    ResourceId = normalizedId,
                                     Name = b["name"]?.ToString() ?? string.Empty,
                                     Description = b["desc"]?.ToString() ?? string.Empty,
                                     Category = "building",
@@ -58,6 +60,20 @@ namespace HaremSeeker.Offline
                         }
                     }
                     catch { /* Fallback to state below */ }
+                }
+
+                var canonicalBuildingIds = new[]
+                {
+                    "BD-01", "BD-02", "BD-06", "BD-07", "BD-08", "BD-10", "BD-11", "BD-14", "BD-15"
+                };
+                foreach (var canonicalId in canonicalBuildingIds)
+                {
+                    if (!list.Any(b => b != null && string.Equals(b.Id, canonicalId, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var template = OfflineStorageRepository.CreateBuildingInstance(canonicalId, canonicalId, string.Empty, now);
+                        template.Id = canonicalId;
+                        list.Add(template);
+                    }
                 }
             }
 

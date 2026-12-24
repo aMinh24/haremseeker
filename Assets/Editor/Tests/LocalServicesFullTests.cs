@@ -124,6 +124,23 @@ namespace HaremSeeker.Editor.Tests
             return AwaitWithTimeout(_router.CountUserResource(_session, resourceId));
         }
 
+        private void SeedBuilding(string id, string resourceId, string slot)
+        {
+            var state = _storage.LoadOrCreateState();
+            state.Resources.RemoveAll(r => r != null && string.Equals(r.Id, id, StringComparison.OrdinalIgnoreCase));
+            state.Resources.Add(OfflineStorageRepository.CreateBuildingInstance(id, resourceId, slot, DateTime.UtcNow.ToString("O")));
+            if (!string.IsNullOrEmpty(slot))
+            {
+                state.Castle ??= new RpcCastle { Level = 1, HeroLevel = state.Hero?.Level ?? 1, Locations = new List<string>(), Slots = new List<string>() };
+                state.Castle.Slots ??= new List<string>();
+                if (!state.Castle.Slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
+                {
+                    state.Castle.Slots.Add(slot);
+                }
+            }
+            _storage.SaveState(state);
+        }
+
         private static string LoadJsonText(string resourceName)
         {
             var asset = Resources.Load<TextAsset>($"Jsons/{resourceName}");
@@ -183,6 +200,7 @@ namespace HaremSeeker.Editor.Tests
         [Test]
         public void EggHatching_AllEggTypes_RollRealCatalogHeroCollectAndStopIdempotently()
         {
+            SeedBuilding("bld-006", "BD-08", "-2,-1");
             var unitElements = LoadUnitElementCatalog();
 
             // Seed elemental eggs (starter save already has R-29, R-01, R-02)
@@ -261,6 +279,7 @@ namespace HaremSeeker.Editor.Tests
         [Test]
         public void EggHatching_InstantAndTimerElapsedMaterialization_RollRealHeroId()
         {
+            SeedBuilding("bld-006", "BD-08", "-2,-1");
             var unitElements = LoadUnitElementCatalog();
 
             // Instant path
@@ -328,19 +347,33 @@ namespace HaremSeeker.Editor.Tests
                 Assert.AreEqual(0, ach.Values.First().Value, $"Fresh save must not auto-complete tutorial mission '{ach.Id}'.");
             }
 
-            var goldBefore = GetResourceCount("R-01");
-            var ironBefore = GetResourceCount("R-11");
+            var slotsBefore = AwaitWithTimeout(_router.GetCastle(_session)).Slots.Count;
+            var buildingsBefore = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
+            Assert.AreEqual(0, slotsBefore, "Fresh save must start with 0 unlocked buildable slots.");
 
             var uncompletedClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV1")).ToList();
             Assert.IsEmpty(uncompletedClaim, "Uncompleted tutorial mission NV1 must not grant rewards.");
 
-            // Completing NV1 marks it eligible; claim grants rewards once and rejects duplicate claim
+            // Completing NV1 marks it eligible; claim grants MSLT-01 (1 unlocked slot) + unplaced BD-15 once
             Assert.IsTrue(AwaitWithTimeout(_router.MarkTutorialMissionCompleted(_session, "NV1")));
 
             var firstClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV1")).ToList();
             Assert.IsNotEmpty(firstClaim, "Claiming completed tutorial mission NV1 must grant rewards.");
-            Assert.AreEqual(goldBefore + 500, GetResourceCount("R-01"));
-            Assert.AreEqual(ironBefore + 5, GetResourceCount("R-11"));
+            Assert.IsTrue(firstClaim.Any(r => string.Equals(r.ResourceId, "MSLT-01", StringComparison.OrdinalIgnoreCase)));
+            Assert.IsTrue(firstClaim.Any(r => string.Equals(r.ResourceId, "BD-15", StringComparison.OrdinalIgnoreCase)));
+
+            var castleAfterNv1 = AwaitWithTimeout(_router.GetCastle(_session));
+            Assert.AreEqual(1, castleAfterNv1.Slots.Count, "NV1 must unlock 1 buildable slot (MSLT-01).");
+
+            var buildingsAfterNv1 = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
+            Assert.AreEqual(buildingsBefore.Count + 1, buildingsAfterNv1.Count, "NV1 must grant 1 BD-15 building instance.");
+            var bd15 = buildingsAfterNv1.FirstOrDefault(b => string.Equals(b.ResourceId, "BD-15", StringComparison.OrdinalIgnoreCase));
+            Assert.IsNotNull(bd15, "Expected granted BD-15 (Fallen Sacramento) building.");
+            Assert.AreEqual("building", bd15.Category);
+            Assert.IsTrue(string.IsNullOrEmpty(bd15.Slot), "Granted BD-15 must start unplaced.");
+            Assert.IsNotNull(bd15.ItemSets);
+            CollectionAssert.Contains(bd15.ItemSets, "feature");
+            StringAssert.Contains("\"product_recipes\"", bd15.Properties);
 
             var refreshedNv1 = AwaitWithTimeout(_router.ListAchievement(_session, "NV1", "tutorial"))["tutorial"].Achievements.First();
             Assert.AreNotEqual(DateTime.MinValue.Date, DateTime.Parse(refreshedNv1.ClaimTime).Date,
@@ -348,12 +381,68 @@ namespace HaremSeeker.Editor.Tests
 
             var dupClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV1")).ToList();
             Assert.IsEmpty(dupClaim, "Duplicate claim of NV1 must return empty list.");
-            Assert.AreEqual(goldBefore + 500, GetResourceCount("R-01"), "Duplicate claim must not double-grant R-01.");
-            Assert.AreEqual(ironBefore + 5, GetResourceCount("R-11"), "Duplicate claim must not double-grant R-11.");
+            Assert.AreEqual(1, AwaitWithTimeout(_router.GetCastle(_session)).Slots.Count, "Duplicate claim must not unlock another slot.");
+            Assert.AreEqual(buildingsAfterNv1.Count, AwaitWithTimeout(_router.ListResource(_session, "building")).Count(),
+                "Duplicate claim must not grant another BD-15.");
 
-            // Ineligible tutorial mission (NV9 requires Lv2 gear) must be rejected cleanly
+            // Ineligible tutorial mission (NV9) must be rejected cleanly
             var ineligibleClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV9")).ToList();
             Assert.IsEmpty(ineligibleClaim, "Ineligible mission NV9 must not grant rewards.");
+        }
+
+        [Test]
+        public void Onboarding_FreshSave_ProgressesNV1ThroughNV9_AndSkipsOnlineMissions()
+        {
+            var initialCastle = AwaitWithTimeout(_router.GetCastle(_session));
+            var initialBuildings = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
+            var initialOnMap = AwaitWithTimeout(_router.ListResourceOnMap(_session)).ToList();
+
+            Assert.AreEqual(0, initialCastle.Slots.Count, "Fresh save must unlock 0 buildable slots.");
+            Assert.AreEqual(1, initialBuildings.Count, "Fresh save must seed only Civic Centre.");
+            Assert.AreEqual(1, initialOnMap.Count, "Fresh save must place only Civic Centre on map.");
+            Assert.AreEqual("bld-000", initialOnMap[0].Id);
+            Assert.AreEqual("BD-14", initialOnMap[0].ResourceId);
+
+            var grantedIds = new List<string>();
+            for (int i = 1; i <= 9; i++)
+            {
+                var missionId = $"NV{i}";
+                Assert.IsTrue(AwaitWithTimeout(_router.MarkTutorialMissionCompleted(_session, missionId)), $"MarkTutorialMissionCompleted({missionId}) failed.");
+                var claimed = AwaitWithTimeout(_router.ClaimAchievement(_session, missionId)).ToList();
+                Assert.IsNotEmpty(claimed, $"ClaimAchievement({missionId}) must grant rewards.");
+                grantedIds.AddRange(claimed.Select(c => c.ResourceId));
+            }
+
+            var finalCastle = AwaitWithTimeout(_router.GetCastle(_session));
+            Assert.AreEqual(OfflineStorageRepository.CanonicalLevel1Slots.Length, finalCastle.Slots.Count,
+                "All canonical level-1 slots must be unlocked after NV9.");
+            foreach (var slot in OfflineStorageRepository.CanonicalLevel1Slots)
+            {
+                CollectionAssert.Contains(finalCastle.Slots, slot);
+            }
+
+            var finalBuildings = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
+            foreach (var requiredBld in new[] { "BD-14", "BD-15", "BD-08", "BD-02", "BD-11", "BD-06" })
+            {
+                Assert.IsTrue(finalBuildings.Any(b => string.Equals(b.ResourceId, requiredBld, StringComparison.OrdinalIgnoreCase)),
+                    $"Expected building '{requiredBld}' after NV1..NV9.");
+            }
+            var bd11 = finalBuildings.First(b => string.Equals(b.ResourceId, "BD-11", StringComparison.OrdinalIgnoreCase));
+            Assert.AreEqual("2,-1", bd11.Slot, "GFTE-06 must place BD-11 (Artwork Construction) on slot '2,-1'.");
+
+            var features = AwaitWithTimeout(_router.ListResource(_session, "feature")).Select(f => f.ResourceId).ToList();
+            foreach (var requiredFeature in new[] { "GFTE-06", "GFTE-07", "GFTE-03", "GFTE-05", "GFTE-04" })
+            {
+                CollectionAssert.Contains(features, requiredFeature, $"Expected feature '{requiredFeature}' after NV1..NV9.");
+            }
+            CollectionAssert.DoesNotContain(features, "GFTE-02", "Online Arena feature GFTE-02 must not be granted offline.");
+            CollectionAssert.DoesNotContain(features, "GFTE-08", "Online Prediction feature GFTE-08 must not be granted offline.");
+            CollectionAssert.DoesNotContain(grantedIds, "GFTE-02");
+            CollectionAssert.DoesNotContain(grantedIds, "GFTE-08");
+
+            Assert.IsTrue(dnntung.Tutorial.TutorialController.IsMissionSkippedOffline("NV10"));
+            Assert.IsTrue(dnntung.Tutorial.TutorialController.IsMissionSkippedOffline("NV11"));
+            Assert.IsFalse(dnntung.Tutorial.TutorialController.IsMissionSkippedOffline("NV9"));
         }
 
         [Test]
@@ -815,6 +904,7 @@ namespace HaremSeeker.Editor.Tests
         [Test]
         public void ServerTime_GetServerInfo_ReturnsNanosecondsAndEstimateStatMatchesRecipeDuration()
         {
+            SeedBuilding("bld-006", "BD-08", "-2,-1");
             var serverInfo = AwaitWithTimeout(_router.GetServerInfo());
             Assert.IsNotNull(serverInfo);
 

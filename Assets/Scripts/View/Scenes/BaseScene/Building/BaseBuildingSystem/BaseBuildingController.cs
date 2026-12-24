@@ -169,6 +169,10 @@ public class BaseBuildingController : MonoBehaviour
         {
             SetTutorialComponentActive(true);
         }
+        if (modalCurrentMissionTutorial != null && modalCurrentMissionTutorial.isActiveAndEnabled)
+        {
+            modalCurrentMissionTutorial.RefreshCurrentMissionState();
+        }
     }
     
     private const float GameLoadingWaitingTimeout = 3f;

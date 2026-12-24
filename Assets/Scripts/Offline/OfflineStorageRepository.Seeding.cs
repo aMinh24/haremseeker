@@ -9,6 +9,11 @@ namespace HaremSeeker.Offline
 {
     public sealed partial class OfflineStorageRepository
     {
+        public static readonly string[] CanonicalLevel1Slots =
+        {
+            "-4,1", "-2,-1", "-2,1", "0,1", "2,1", "-4,-1", "0,-1", "2,-1"
+        };
+
         public void SeedDefaultsIfMissing()
         {
             lock (_lock)
@@ -145,20 +150,9 @@ namespace HaremSeeker.Offline
             state.UnitCards["unit-002"] = new List<string> { "card-002" };
             state.UnitCards["unit-003"] = new List<string> { "card-003" };
 
-            // Starter buildings matching BuildingConfig.json (BD-XX) + valid ItemSets & BuildingProperty JSON.
-            // Keeps bld-002 on "-2,1" for OfflineFoundationTests compatibility.
-            AddStarterBuilding(state, "bld-000", "BD-14", "Civic Centre", "0,0", now, new List<string> { "feature" }, BuildSimpleRecipeProperties("R-01", 5000));
-            AddStarterBuilding(state, "bld-001", "BD-01", "Coal Mine", "-4,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-05", 1000));
-            AddStarterBuilding(state, "bld-002", "BD-02", "Gold Mine", "-2,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-01", 2000));
-            AddStarterBuilding(state, "bld-003", "BD-03", "Wealth Flow", "0,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-04", 1000));
-            AddStarterBuilding(state, "bld-004", "BD-05", "Stone Mine", "2,1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-06", 1000));
-            AddStarterBuilding(state, "bld-005", "BD-06", "Lumber Mill", "-4,-1", now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-03", 1000));
-            AddStarterBuilding(state, "bld-006", "BD-08", "Sacrificial Altar", "-2,-1", now, new List<string> { "produce", "feature" }, BuildSacrificialAltarProperties());
-            AddStarterBuilding(state, "bld-007", "BD-10", "Steel Manufacture", "0,-1", now, new List<string> { "produce", "feature" }, BuildSimpleRecipeProperties("R-11", 99, "R-05", 10, "R-01", 10));
-            AddStarterBuilding(state, "bld-008", "BD-11", "Artwork Construction", "2,-1", now, new List<string> { "feature" }, BuildArtworkConstructionProperties());
-            // Unplaced duplicates ready for BuildingSelectModal placement & BuildingMergeSection merging
-            AddStarterBuilding(state, "bld-009", "BD-02", "Gold Mine", string.Empty, now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-01", 2000));
-            AddStarterBuilding(state, "bld-010", "BD-02", "Gold Mine", string.Empty, now, new List<string> { "mining" }, BuildSimpleRecipeProperties("R-01", 2000));
+            // Fresh save starts with ONLY Civic Centre (BD-14) on "0,0" and 0 buildable slots unlocked.
+            // Tutorial rewards (NV1..NV9) unlock buildable slots, buildings, and features progressively.
+            state.Resources.Add(CreateBuildingInstance("bld-000", "BD-14", "0,0", now));
 
             // Starter gear levels
             state.GearLevels.Add(new RpcGearLevel { Id = "unit-001", GearId = "E-01", Level = 1, UpgradeTime = now });
@@ -264,7 +258,7 @@ namespace HaremSeeker.Offline
                 Level = 1,
                 HeroLevel = 1,
                 Locations = new List<string> { "-1,0", "-2,0", "0,0", "-1,-1" },
-                Slots = new List<string> { "-4,1", "-2,1", "0,1", "2,1", "-4,-1", "-2,-1", "0,-1", "2,-1" }
+                Slots = new List<string>()
             };
 
             var raw = TryLoadResourceText("Jsons/MainBaseBuilding");
@@ -279,15 +273,16 @@ namespace HaremSeeker.Offline
                     castle.Level = level1["level"]?.Value<int>() ?? 1;
                     castle.HeroLevel = Math.Max(1, level1["hero_level"]?.Value<int>() ?? 1);
                     var locs = level1["locations"]?.ToObject<List<string>>();
-                    var slots = level1["slots"]?.ToObject<List<string>>();
                     if (locs != null && locs.Count > 0) castle.Locations = locs;
-                    if (slots != null && slots.Count > 0) castle.Slots = slots;
                 }
             }
             catch
             {
                 // Keep defaults
             }
+
+            // Fresh saves unlock 0 buildable slots; tutorial/MSLT rewards unlock CanonicalLevel1Slots.
+            castle.Slots = new List<string>();
             return castle;
         }
 
@@ -355,6 +350,149 @@ namespace HaremSeeker.Offline
                 StartTime = now,
                 UpdateTime = now
             });
+        }
+
+        internal static string NormalizeBuildingResourceId(string resourceId)
+        {
+            var trimmed = (resourceId ?? string.Empty).Trim().ToUpperInvariant();
+            if (trimmed.StartsWith("B-", StringComparison.Ordinal))
+            {
+                return "BD-" + trimmed.Substring(2);
+            }
+            return trimmed;
+        }
+
+        public static string BuildFallenSacramentoProperties()
+        {
+            return BuildSimpleRecipeProperties("R-31", 10);
+        }
+
+        public static RpcResource CreateBuildingInstance(string id, string resourceId, string slot, string now)
+        {
+            var normalizedId = NormalizeBuildingResourceId(resourceId);
+            var timestamp = string.IsNullOrEmpty(now) ? DateTime.UtcNow.ToString("O") : now;
+            string name;
+            List<string> itemSets;
+            string propertiesJson;
+
+            switch (normalizedId)
+            {
+                case "BD-01":
+                    name = "Coal Mine";
+                    itemSets = new List<string> { "mining" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-05", 1000);
+                    break;
+                case "BD-02":
+                    name = "Gold Mine";
+                    itemSets = new List<string> { "mining" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-01", 2000);
+                    break;
+                case "BD-03":
+                    name = "Wealth Flow";
+                    itemSets = new List<string> { "mining" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-04", 1000);
+                    break;
+                case "BD-04":
+                    name = "Crystal Quarry";
+                    itemSets = new List<string> { "mining" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-02", 500);
+                    break;
+                case "BD-05":
+                    name = "Stone Mine";
+                    itemSets = new List<string> { "mining" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-06", 1000);
+                    break;
+                case "BD-06":
+                    name = "Lumber Mill";
+                    itemSets = new List<string> { "mining" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-03", 1000);
+                    break;
+                case "BD-07":
+                    name = "Overgeared Blacksmith";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-01", 1000);
+                    break;
+                case "BD-08":
+                    name = "Sacrificial Altar";
+                    itemSets = new List<string> { "produce", "feature" };
+                    propertiesJson = BuildSacrificialAltarProperties();
+                    break;
+                case "BD-09":
+                    name = "Refined Workshop";
+                    itemSets = new List<string> { "produce", "feature" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-12", 99, "R-05", 10, "R-01", 10);
+                    break;
+                case "BD-10":
+                    name = "Steel Manufacture";
+                    itemSets = new List<string> { "produce", "feature" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-11", 99, "R-05", 10, "R-01", 10);
+                    break;
+                case "BD-11":
+                    name = "Artwork Construction";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = BuildArtworkConstructionProperties();
+                    break;
+                case "BD-12":
+                    name = "Warfare Barrack";
+                    itemSets = new List<string> { "produce", "feature" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-07", 99, "R-03", 10, "R-01", 10);
+                    break;
+                case "BD-13":
+                    name = "Arena of Glory";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = "{}";
+                    break;
+                case "BD-14":
+                    name = "Civic Centre";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-01", 5000);
+                    break;
+                case "BD-15":
+                    name = "Fallen Sacramento";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = BuildFallenSacramentoProperties();
+                    break;
+                case "BD-16":
+                    name = "Marketplace";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = "{}";
+                    break;
+                case "BD-17":
+                    name = "Magus Sanctuary";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = "{}";
+                    break;
+                case "BD-18":
+                    name = "Luckyloot Chamber";
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = "{}";
+                    break;
+                default:
+                    name = normalizedId;
+                    itemSets = new List<string> { "feature" };
+                    propertiesJson = BuildSimpleRecipeProperties("R-01", 1000);
+                    break;
+            }
+
+            return new RpcResource
+            {
+                Id = id,
+                ResourceId = normalizedId,
+                Name = name,
+                Category = "building",
+                Slot = slot ?? string.Empty,
+                Count = 1,
+                Star = 1,
+                Rarity = 1,
+                Properties = propertiesJson,
+                Units = new List<string>(),
+                ItemSets = itemSets,
+                Resources = new Dictionary<string, RpcResourceOnTask>(),
+                PendingResources = new Dictionary<string, int>(),
+                PendingFailResources = new Dictionary<string, int>(),
+                StartTime = timestamp,
+                UpdateTime = timestamp
+            };
         }
 
         private static void AddStarterBuilding(
@@ -601,6 +739,12 @@ namespace HaremSeeker.Offline
                     (string.IsNullOrEmpty(r.Properties) || !r.Properties.Contains("\"UNIT-0\"")))
                 {
                     r.Properties = BuildSacrificialAltarProperties();
+                }
+
+                if (string.Equals(r.ResourceId, "BD-15", StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrEmpty(r.Properties) || !r.Properties.Contains("\"product_recipes\"")))
+                {
+                    r.Properties = BuildFallenSacramentoProperties();
                 }
             }
 

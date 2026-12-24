@@ -10,6 +10,17 @@ namespace dnntung.Tutorial
 {
     public class TutorialController
     {
+        private static readonly HashSet<string> OfflineSkippedMissionIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "NV10",
+            "NV11"
+        };
+
+        public static bool IsMissionSkippedOffline(string missionId)
+        {
+            return !string.IsNullOrEmpty(missionId) && OfflineSkippedMissionIds.Contains(missionId);
+        }
+
         public event Action<TutorialSignalData> OnNewSignal;
         
         private Queue<TutorialSignalData> _queue = new();
@@ -49,7 +60,7 @@ namespace dnntung.Tutorial
             }
             foreach (var i in rpcAchievements.Achievements)
             {
-                if (i == null || string.IsNullOrEmpty(i.Id)) continue;
+                if (i == null || string.IsNullOrEmpty(i.Id) || IsMissionSkippedOffline(i.Id)) continue;
 
                 var canClaim = SafeCheckCanClaim(i);
                 var isClaimed = SafeCheckIsClaimed(i);
@@ -143,6 +154,11 @@ namespace dnntung.Tutorial
                 }
 
                 storageData.Progress ??= GetProgressFromJson();
+                storageData.Progress.RemoveAll(p => p == null || IsMissionSkippedOffline(p.Id));
+                if (IsMissionSkippedOffline(storageData.CurrentMissionId))
+                {
+                    storageData.CurrentMissionId = null;
+                }
                 _data = storageData;
             }
             catch (Exception e)
@@ -191,7 +207,7 @@ namespace dnntung.Tutorial
 
             missions.ForEach(i =>
             {
-                if (i == null || string.IsNullOrEmpty(i.Id)) return;
+                if (i == null || string.IsNullOrEmpty(i.Id) || IsMissionSkippedOffline(i.Id)) return;
                 var taskSource = i.Vi?.Tasks ?? i.En?.Tasks;
                 rs.Add(new ()
                 {
@@ -279,13 +295,24 @@ namespace dnntung.Tutorial
         public void GetNextMission(bool shouldBroadcast = false, bool shouldReset = false, bool shouldSave = true)
         {
             if (_data?.Progress == null) return;
-            var missions = Common.BaseTutorialMissionContentData?.Mission;
+            var missions = Common.BaseTutorialMissionContentData?.Mission?
+                .Where(m => m != null && !string.IsNullOrEmpty(m.Id) && !IsMissionSkippedOffline(m.Id))
+                .ToList();
             if (missions == null || missions.Count == 0) return;
 
-            var currentMissionIndex = _data.Progress.FindIndex(i => i != null && i.Id == _data.CurrentMissionId);
-            if (currentMissionIndex > -1 && currentMissionIndex + 1 < _data.Progress.Count && currentMissionIndex + 1 < missions.Count)
+            var currentMissionIndex = missions.FindIndex(m => m.Id == _data.CurrentMissionId);
+            if (currentMissionIndex > -1)
             {
-                _data.CurrentMissionId = missions[currentMissionIndex + 1].Id;
+                if (currentMissionIndex + 1 < missions.Count)
+                {
+                    _data.CurrentMissionId = missions[currentMissionIndex + 1].Id;
+                }
+                else
+                {
+                    _data.CurrentMissionId = null;
+                    if (shouldSave) Save();
+                    return;
+                }
             }
             else if (shouldReset)
             {
