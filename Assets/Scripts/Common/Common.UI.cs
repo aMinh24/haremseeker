@@ -794,6 +794,28 @@ public partial class Common
     {
         var ratio = Common.GetAspectRatio();
         var orgResolution = Common.gameConfig.OriginalResolution;
+        var orgWidth = orgResolution.width;
+        var orgHeight = orgResolution.height;
+#if UNITY_STANDALONE
+        var display = Display.main;
+        if (display != null && display.systemWidth > 0 && display.systemHeight > 0)
+        {
+            orgWidth = display.systemWidth;
+            orgHeight = display.systemHeight;
+        }
+#if UNITY_EDITOR
+        if (orgWidth < 1920 || orgHeight < 1080)
+        {
+            orgWidth = 1920;
+            orgHeight = 1080;
+        }
+#endif
+#endif
+        if (orgWidth <= 0 || orgHeight <= 0)
+        {
+            orgWidth = 1920;
+            orgHeight = 1080;
+        }
         switch (ratio)
         {
             default:
@@ -801,12 +823,12 @@ public partial class Common
             case ScreenAspectRatio.WideRatio195_9:
             case ScreenAspectRatio.StandardRatio16_9:
                 return new List<List<int>>() {
-                    new List<int>(){(int)(orgResolution.width * (1024.0f / 1920.0f)), (int)(orgResolution.height * (1024.0f / 1920.0f))},
-                    new List<int>(){(int)(orgResolution.width * (1152.0f / 1920.0f)), (int)(orgResolution.height * (1152.0f / 1920.0f))},
-                    new List<int>(){(int)(orgResolution.width * (1280.0f / 1920.0f)), (int)(orgResolution.height * (1280.0f / 1920.0f))},
-                    new List<int>(){(int)(orgResolution.width * (1366.0f / 1920.0f)), (int)(orgResolution.height * (1366.0f / 1920.0f))},
-                    new List<int>(){(int)(orgResolution.width * (1600.0f / 1920.0f)), (int)(orgResolution.height * (1600.0f / 1920.0f))},
-                    new List<int>(){orgResolution.width, orgResolution.height},
+                    new List<int>(){(int)(orgWidth * (1024.0f / 1920.0f)), (int)(orgHeight * (1024.0f / 1920.0f))},
+                    new List<int>(){(int)(orgWidth * (1152.0f / 1920.0f)), (int)(orgHeight * (1152.0f / 1920.0f))},
+                    new List<int>(){(int)(orgWidth * (1280.0f / 1920.0f)), (int)(orgHeight * (1280.0f / 1920.0f))},
+                    new List<int>(){(int)(orgWidth * (1366.0f / 1920.0f)), (int)(orgHeight * (1366.0f / 1920.0f))},
+                    new List<int>(){(int)(orgWidth * (1600.0f / 1920.0f)), (int)(orgHeight * (1600.0f / 1920.0f))},
+                    new List<int>(){orgWidth, orgHeight},
                 };
         }
 

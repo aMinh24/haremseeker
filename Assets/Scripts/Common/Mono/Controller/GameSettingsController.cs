@@ -176,8 +176,14 @@ public class GameSettingsController : MonoBehaviour
         // }
         
         gameSettings.graphicQuality = (GraphicQuality)index;
-        
-        
+        var targetLevel = gameSettings.graphicQuality == GraphicQuality.Best ? 3 : 2;
+        if (QualitySettings.names != null && QualitySettings.names.Length > 0)
+        {
+            targetLevel = Mathf.Clamp(targetLevel, 0, QualitySettings.names.Length - 1);
+            QualitySettings.SetQualityLevel(targetLevel, true);
+        }
+        QualitySettings.globalTextureMipmapLimit = 0;
+
         Common.gameConfig.AnimatedGameBg = GameSettingsController.Instance.gameSettings.graphicQuality == GraphicQuality.Best;
         SaveToLocal();
     }
