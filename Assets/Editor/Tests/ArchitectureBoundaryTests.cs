@@ -74,6 +74,60 @@ namespace HaremSeeker.Editor.Tests
                     $"{Path.GetFileName(file)} must stay decoupled from OfflineStorageRepository.");
                 Assert.IsFalse(content.Contains("System.IO.File"),
                     $"{Path.GetFileName(file)} must not perform direct file IO.");
+                Assert.IsFalse(content.Contains("using HaremSeeker.Offline;"),
+                    $"{Path.GetFileName(file)} must not import HaremSeeker.Offline.");
+                Assert.IsFalse(content.Contains("HaremSeeker.Offline"),
+                    $"{Path.GetFileName(file)} must not reference HaremSeeker.Offline.");
+            }
+        }
+
+        [Test]
+        public void View_DoesNotDependOnOfflineBackend()
+        {
+            var dir = Path.Combine(ScriptsRoot, "View");
+            Assert.IsTrue(Directory.Exists(dir), $"Expected directory: {dir}");
+
+            var files = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories);
+            Assert.Greater(files.Length, 0);
+
+            foreach (var file in files)
+            {
+                var content = File.ReadAllText(file);
+                Assert.IsFalse(content.Contains("using HaremSeeker.Offline;"),
+                    $"{file} must not import HaremSeeker.Offline.");
+                Assert.IsFalse(content.Contains("HaremSeeker.Offline."),
+                    $"{file} must not reference HaremSeeker.Offline directly.");
+            }
+        }
+
+        [Test]
+        public void Common_DoesNotDependOnOfflineBackend_ExceptAllowlist()
+        {
+            var dir = Path.Combine(ScriptsRoot, "Common");
+            Assert.IsTrue(Directory.Exists(dir), $"Expected directory: {dir}");
+
+            var allowlist = new[]
+            {
+                "CampaignController.cs",
+                "RougelikeController.RewardsAndEvents.cs"
+            };
+
+            var files = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories);
+            Assert.Greater(files.Length, 0);
+
+            foreach (var file in files)
+            {
+                var fileName = Path.GetFileName(file);
+                if (allowlist.Contains(fileName))
+                {
+                    continue;
+                }
+
+                var content = File.ReadAllText(file);
+                Assert.IsFalse(content.Contains("using HaremSeeker.Offline;"),
+                    $"{file} must not import HaremSeeker.Offline.");
+                Assert.IsFalse(content.Contains("HaremSeeker.Offline."),
+                    $"{file} must not reference HaremSeeker.Offline directly.");
             }
         }
 

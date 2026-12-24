@@ -3,9 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class QuestRewardProgress : MonoBehaviour
 {

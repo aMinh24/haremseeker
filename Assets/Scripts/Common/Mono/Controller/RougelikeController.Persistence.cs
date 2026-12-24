@@ -27,7 +27,7 @@ namespace Game.Rougelike
                 //     return true;
                 // }
 
-                // var data1 = await ServerController.Instance?.Rpc.GetRoguelikeMap(Common.gameConfig.Session, "");
+                // var data1 = await ServerController.Instance?.RpcClient.GetRoguelikeMap(Common.gameConfig.Session, "");
                 // JsonConvert.DeserializeObject<PlayerData>(data1.MetaData);
             
                 
@@ -64,12 +64,12 @@ namespace Game.Rougelike
                 }
                 PlayerData.Serialize(_worldMap);
             }
-            if (_dataId == null || ServerController.Instance?.Rpc == null) return false;
+            if (_dataId == null || ServerController.Instance?.RpcClient == null) return false;
             
             try
             {
                 PlayerData.version = PLAYER_DATA_VERSION;
-                await ServerController.Instance.Rpc.UpdateRoguelikeMap(Common.gameConfig.Session, _dataId, 
+                await ServerController.Instance.RpcClient.UpdateRoguelikeMap(Common.gameConfig.Session, _dataId,
                     !shouldSaveNull
                         ? JsonConvert.SerializeObject(PlayerData)
                         : emptyData);
@@ -227,14 +227,14 @@ namespace Game.Rougelike
             const string EMPTY_METADATA = "{}";
             const string NEW_INPUT_ID = "";
             const string LATEST_INPUT_ID = "-1";
-            if (ServerController.Instance?.Rpc == null) return false;
-            var data = await ServerController.Instance.Rpc.GetRoguelikeMap(
+            if (ServerController.Instance?.RpcClient == null) return false;
+            var data = await ServerController.Instance.RpcClient.GetRoguelikeMap(
                 Common.gameConfig.Session, 
                 shouldGetRecent ? LATEST_INPUT_ID : NEW_INPUT_ID);
             if (shouldGetRecent && string.IsNullOrEmpty(data?.MetaData))
             {
                 // Get a new one if player's latest map not found
-                data = await ServerController.Instance.Rpc.GetRoguelikeMap(Common.gameConfig.Session, NEW_INPUT_ID);
+                data = await ServerController.Instance.RpcClient.GetRoguelikeMap(Common.gameConfig.Session, NEW_INPUT_ID);
             }
             if (data == null || string.IsNullOrEmpty(data.MapData)) return false;
                 

@@ -4,12 +4,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Constants;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using dnntung.Tutorial;
 using Game;
 using Game.Rougelike;
 using GameChat;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Assets;
+using HaremSeeker.Core.Messaging;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using Spine.Unity;
@@ -17,6 +19,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using HaremSeeker.Contracts;
 public class MainScreenControllers : MonoBehaviour
 {
     [Header("Modals addressable")]
@@ -48,13 +51,19 @@ public class MainScreenControllers : MonoBehaviour
     
     
     [Header("Modal GameMode")]
-    public GameObject WaveDefendModal;
-    public GameObject TowerModeModal;
-    public GameObject RoguelikeModeModal;
-    public GameObject ArenaModeModal;
+    public AssetReference WaveDefendModalReference;
+    public AssetReference TowerModeModalReference;
+    public AssetReference RoguelikeModeModalReference;
+    public AssetReference ArenaModeModalReference;
   //----Another
-    public GameObject GameModeModal;
-    public GameObject CardDeskModal;
+    public AssetReference GameModeModalReference;
+    public AssetReference CardDeskModalReference;
+    private GameObject waveDefendModal;
+    private GameObject towerModeModal;
+    private GameObject roguelikeModeModal;
+    private GameObject arenaModeModal;
+    private GameObject gameModeModal;
+    private GameObject cardDeskModal;
     
     [Header("Buttons")]
     public QuestButtonNotify questBtn;
@@ -145,8 +154,9 @@ public class MainScreenControllers : MonoBehaviour
     
     private sealed class CachedModalEntry
     {
-        public AsyncOperationHandle<GameObject> Handle;
+        public AssetLease<GameObject> Lease;
         public GameObject Prefab;
+        public bool IsLoading;
         public readonly List<(MainScreenControllers Owner, Action<GameObject> Callback)> PendingCallbacks =
             new List<(MainScreenControllers, Action<GameObject>)>();
     }
@@ -154,13 +164,14 @@ public class MainScreenControllers : MonoBehaviour
     private static readonly Dictionary<string, CachedModalEntry> _modalCache =
         new Dictionary<string, CachedModalEntry>();
     private static bool _quitHookRegistered;
+    private readonly HashSet<string> _openingModalKeys = new HashSet<string>(StringComparer.Ordinal);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetModalCacheState()
     {
         Application.quitting -= PurgeCachedModals;
         _quitHookRegistered = false;
-        _modalCache.Clear();
+        PurgeCachedModals();
     }
 
     private static void EnsureQuitHook()
@@ -174,7 +185,7 @@ public class MainScreenControllers : MonoBehaviour
     [Button()]
     public void GoAccountSetting()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoAccountSetting", "ProfileScene disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.GoAccountSetting", "ProfileScene disabled offline");
     }
     
     [Button()]
@@ -220,7 +231,7 @@ public class MainScreenControllers : MonoBehaviour
         });
     }
     public void OpenFriendListModal() {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenFriendListModal", "Friends/Chat disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenFriendListModal", "Friends/Chat disabled offline");
     }
     public void OpenGameSettingsModal()
     {
@@ -236,7 +247,7 @@ public class MainScreenControllers : MonoBehaviour
         });
     }
     public void OpenGameLeaderBoardModal() {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenGameLeaderBoardModal", "Leaderboard disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenGameLeaderBoardModal", "Leaderboard disabled offline");
     }
     public void OpenGameProfileModal()
     {
@@ -267,7 +278,7 @@ public class MainScreenControllers : MonoBehaviour
     }
     public void OpenMarketPlayModal()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenMarketPlayModal", "Marketplace/Shop disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenMarketPlayModal", "Marketplace/Shop disabled offline");
     }
     #endregion
     
@@ -338,7 +349,7 @@ public class MainScreenControllers : MonoBehaviour
     [Button()]
     public void GoToBettingHouse()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToBettingHouse", "BettingHouse disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToBettingHouse", "BettingHouse disabled offline");
     }
 
     [Button()]
@@ -360,6 +371,11 @@ public class MainScreenControllers : MonoBehaviour
         if (SkeleBuildingLeaderBoard != null) SkeleBuildingLeaderBoard.gameObject.SetActive(false);
     }
 
+    private ISubscription _refreshSub;
+    private ISubscription _questNotifySub;
+    private ISubscription _tutorialSignalSub;
+    private ISubscription _heroLevelSub;
+
     private void Awake()
     {
         HideOnlineHudObjects();
@@ -367,24 +383,31 @@ public class MainScreenControllers : MonoBehaviour
         AssignHUDButtonEvent();
         SceneLoader.OnSceneLoaded += HandleOnSceneLoaded;
         
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, MainScreenControllers>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
     }
 
     private bool _tutorialSignalReceived = false;
     
     private void OnEnable()
     {
-        Common.gameConfig.Tutorial.OnNewSignal += HandleOnNewSignal;
+        _tutorialSignalSub?.Dispose();
+        _tutorialSignalSub = GameMessenger.Global.Subscribe<TutorialSignalMessage, MainScreenControllers>(
+            this,
+            static (self, msg) => self.HandleOnNewSignal(msg.SignalData));
     }
 
     private void OnDisable()
     {
-        Common.gameConfig.Tutorial.OnNewSignal -= HandleOnNewSignal;
+        _tutorialSignalSub?.Dispose();
+        _tutorialSignalSub = null;
     }
 
     private Task GetBettingMatch()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GetBettingMatch", "BettingHouse disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.GetBettingMatch", "BettingHouse disabled offline");
         return Task.CompletedTask;
     }
 
@@ -409,12 +432,17 @@ public class MainScreenControllers : MonoBehaviour
             }
         }
         
-        GameStorage.AddQuestNotifyEvent(SetQuestButtonBehavior);
+        if (this == null) return;
 
-        if (Common.gameConfig?.HeroLevel != null)
-        {
-            Common.gameConfig.HeroLevel.OnLevelChangeNotificationReceived += HandleHeroLevelChange;
-        }
+        _questNotifySub?.Dispose();
+        _questNotifySub = GameMessenger.Global.Subscribe<QuestNotifyMessage, MainScreenControllers>(
+            this,
+            static (self, msg) => self.SetQuestButtonBehavior(msg.NeedQuest, msg.NeedBattlePass));
+
+        _heroLevelSub?.Dispose();
+        _heroLevelSub = GameMessenger.Global.Subscribe<HeroLevelChangedMessage, MainScreenControllers>(
+            this,
+            static (self, _) => self.HandleHeroLevelChange());
 
         ValidateGameFeature();
         if (!_tutorialSignalReceived && Common.gameConfig?.Tutorial?.Data?.Progress != null)
@@ -435,7 +463,7 @@ public class MainScreenControllers : MonoBehaviour
     {
         if (Common.LoadSceneData?.initSceneData?.action == SceneActions.OpenArenaModal)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenArenaModal", "Arena PvP disabled offline");
+            NetworkGuard.Default.RecordBlocked("MainScreenControllers.OpenArenaModal", "Arena PvP disabled offline");
         }
     }
     
@@ -451,14 +479,15 @@ public class MainScreenControllers : MonoBehaviour
         if (QuitController.Instance != null && QuitController.Instance.OverridingSceneController == gameObject) {
             QuitController.Instance.OverridingSceneController = null;
         }
-        GameStorage.RemoveQuestNotifyEvent(SetQuestButtonBehavior);
-        
-        if (Common.gameConfig?.HeroLevel != null)
-        {
-            Common.gameConfig.HeroLevel.OnLevelChangeNotificationReceived -= HandleHeroLevelChange;
-        }
-        
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _questNotifySub?.Dispose();
+        _questNotifySub = null;
+        _heroLevelSub?.Dispose();
+        _heroLevelSub = null;
+        _tutorialSignalSub?.Dispose();
+        _tutorialSignalSub = null;
+        _refreshSub?.Dispose();
+        _refreshSub = null;
+        _openingModalKeys.Clear();
         
         // Intentionally keep cached Addressables modal handles across BaseScene switches;
         // call PurgeCachedModals() explicitly or let Application.quitting release them.
@@ -684,7 +713,7 @@ public class MainScreenControllers : MonoBehaviour
 
     public void GoToPrediction()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToPrediction", "BettingHouse disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToPrediction", "BettingHouse disabled offline");
     }
 
     public void GoToLuckylootChamber()
@@ -693,24 +722,30 @@ public class MainScreenControllers : MonoBehaviour
 	}
     
     public void GoToCardDesk(CardDeckTabType tabType)
-	{
-		// Common.LoadScene(GameScenes.CardDesk, new RSLoadSceneData()
-		// {
-		// 	initSceneData = new RSInitSceneData()
-		// 	{
-		// 		btnName = tabType.ToString()
-		// 	}
-		// } );
-        
-        ModalController.Instance.OpenModal(
-            CardDeskModal,
-            onModalSpawned: modal =>
-            {
-                modal.TryGetComponent<CardDesk>(out var cardDesk);
-                cardDesk.initTab = tabType.ToString();
-            }
-        );
-	}
+    {
+        // Common.LoadScene(GameScenes.CardDesk, new RSLoadSceneData()
+        // {
+        //     initSceneData = new RSInitSceneData()
+        //     {
+        //         btnName = tabType.ToString()
+        //     }
+        // } );
+
+        OpenModalLazy(
+            CardDeskModalReference,
+            () => cardDeskModal,
+            modal => cardDeskModal = modal,
+            modalPrefab => ModalController.Instance?.OpenModal(
+                modalPrefab,
+                onModalSpawned: modal =>
+                {
+                    if (modal != null && modal.TryGetComponent<CardDesk>(out var cardDesk))
+                    {
+                        cardDesk.initTab = tabType.ToString();
+                    }
+                }
+            ));
+    }
 
     public void GoToUnavailableFeature()
     {
@@ -720,29 +755,30 @@ public class MainScreenControllers : MonoBehaviour
 
     public void GoToGeneralLeaderboard()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToGeneralLeaderboard", "Leaderboard disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToGeneralLeaderboard", "Leaderboard disabled offline");
     }
     
     public void GoToWaveDefendMode(int tabIndex = -1)
     {
-         ModalController.Instance.OpenModal(
-             WaveDefendModal,
-             showPopupAnimation:false,
-             onBeforeModalSpawn: modal =>
-             {
-                 modal.TryGetComponent<TabViewModal>(out var tabController);
-                 
-                 if (tabIndex > -1)
-                 {
-                     modal.TryGetComponent<TabViewModal>(out var tabViewModal);
-
-                     if (tabIndex <= tabViewModal.headerController.tabs.Count)
-                     {
-                         tabController.SelectTabByIndex(tabIndex);
-                     }
-                 }
-             }
-        );
+        OpenModalLazy(
+            WaveDefendModalReference,
+            () => waveDefendModal,
+            modal => waveDefendModal = modal,
+            modalPrefab => ModalController.Instance?.OpenModal(
+                modalPrefab,
+                showPopupAnimation: false,
+                onBeforeModalSpawn: modal =>
+                {
+                    if (modal == null) return;
+                    if (tabIndex > -1 &&
+                        modal.TryGetComponent<TabViewModal>(out var tabViewModal) &&
+                        tabViewModal.headerController != null &&
+                        tabIndex <= tabViewModal.headerController.tabs.Count)
+                    {
+                        tabViewModal.SelectTabByIndex(tabIndex);
+                    }
+                }
+            ));
         // Common.LoadScene(GameScenes.Mobile_WaveDefenseInitScene);
     }
     
@@ -750,8 +786,17 @@ public class MainScreenControllers : MonoBehaviour
     {
         /*ModalController.Instance?.ShowAlert("UnAvailable", "Coming soon");
         return;*/
-        if (RougelikeController.HasPreviousSession) Common.LoadScene(GameScenes.Mobile_RoguelikeMapScene);
-        else  ModalController.Instance.OpenModal(RoguelikeModeModal);
+        if (RougelikeController.HasPreviousSession)
+        {
+            Common.LoadScene(GameScenes.Mobile_RoguelikeMapScene);
+            return;
+        }
+
+        OpenModalLazy(
+            RoguelikeModeModalReference,
+            () => roguelikeModeModal,
+            modal => roguelikeModeModal = modal,
+            modalPrefab => ModalController.Instance?.OpenModal(modalPrefab));
         /*Common.LoadScene(
             RougelikeController.HasPreviousSession
                 ? GameScenes.Mobile_RoguelikeMapScene
@@ -766,37 +811,47 @@ public class MainScreenControllers : MonoBehaviour
     
     public void GoToArenaMode()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToArenaMode", "Arena PvP disabled offline");
+        NetworkGuard.Default.RecordBlocked("MainScreenControllers.GoToArenaMode", "Arena PvP disabled offline");
     }
     
-    public void GoToTowerMode() {
-       //  Common.LoadScene(GameScenes.Mobile_TowerModeInitScene);
-       ModalController.Instance.OpenModal(TowerModeModal,showPopupAnimation:false);
+    public void GoToTowerMode()
+    {
+        // Common.LoadScene(GameScenes.Mobile_TowerModeInitScene);
+        OpenModalLazy(
+            TowerModeModalReference,
+            () => towerModeModal,
+            modal => towerModeModal = modal,
+            modalPrefab => ModalController.Instance?.OpenModal(modalPrefab, showPopupAnimation: false));
     }
     
     public void OpenGameModeModal()
     {
-        ModalController.Instance.OpenModal(
-            GameModeModal,
-            showPopupAnimation: false,
-            backdropType:ModalBackdropType.None,
-            onModalSpawned: modal =>
-            {
-                modal.TryGetComponent(out  GameModeModalController controller);
-                if (!controller) return;
-
-                if (controller.ArenaBtn != null)
+        OpenModalLazy(
+            GameModeModalReference,
+            () => gameModeModal,
+            modal => gameModeModal = modal,
+            modalPrefab => ModalController.Instance?.OpenModal(
+                modalPrefab,
+                showPopupAnimation: false,
+                backdropType: ModalBackdropType.None,
+                onModalSpawned: modal =>
                 {
-                    controller.ArenaBtn.interactable = false;
-                    controller.ArenaBtn.gameObject.SetActive(false);
+                    if (modal == null) return;
+                    modal.TryGetComponent(out GameModeModalController controller);
+                    if (!controller) return;
+
+                    if (controller.ArenaBtn != null)
+                    {
+                        controller.ArenaBtn.interactable = false;
+                        controller.ArenaBtn.gameObject.SetActive(false);
+                    }
+                    controller.OnCampaignBtnClick = GoToCampaignMode;
+                    controller.OnArenaBtnClick = GoToArenaMode;
+                    controller.OnTowerBtnClick = GoToTowerMode;
+                    controller.OnWaveDefenseBtnClick = GoToWaveDefendMode;
+                    controller.OnExpeditionBtnClick = GoToRougelikeMode;
                 }
-                controller.OnCampaignBtnClick = GoToCampaignMode;
-                controller.OnArenaBtnClick = GoToArenaMode;
-                controller.OnTowerBtnClick = GoToTowerMode;
-                controller.OnWaveDefenseBtnClick = GoToWaveDefendMode;
-                controller.OnExpeditionBtnClick = GoToRougelikeMode;
-            }
-        );
+            ));
     }
     
     private void PingNewMessage(string roomId, ChatMessageData message, bool isLoadedFromList= false) {
@@ -982,8 +1037,9 @@ public class MainScreenControllers : MonoBehaviour
         
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     { 
+        if (categories == null) return;
         if (categories.Contains(ResourceCategories.Feature))
         {
             if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>>");
@@ -1016,7 +1072,7 @@ public class MainScreenControllers : MonoBehaviour
     private async void AddCustomXp(string action)
     {
     //    if (!ServerController.IsDevServer) return;
-        await ServerController.Instance.Rpc.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
+        await ServerController.Instance.RpcClient.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
         await GQLController.Instance.GetOwner();
         
         await GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);
@@ -1039,10 +1095,54 @@ public class MainScreenControllers : MonoBehaviour
         LoadModal(ArtworkConstructionModal, (modal) => artworkConstructionModal = modal);
     }
 
-    // Hàm tải từng modal và cache xuyên suốt các lần chuyển scene
-    private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
+    private static string GetModalCacheKey(AssetReference modalReference)
+    {
+        if (modalReference == null) return string.Empty;
+        return !string.IsNullOrEmpty(modalReference.AssetGUID)
+            ? modalReference.AssetGUID
+            : modalReference.RuntimeKey?.ToString() ?? string.Empty;
+    }
+
+    private void OpenModalLazy(
+        AssetReference modalReference,
+        Func<GameObject> getCached,
+        Action<GameObject> setCached,
+        Action<GameObject> openAction)
     {
         if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
+        var key = GetModalCacheKey(modalReference);
+        if (string.IsNullOrEmpty(key)) return;
+
+        var cached = getCached != null ? getCached() : null;
+        if (cached != null && AssetService.Instance.TryGetCached<GameObject>(key, out var activePrefab))
+        {
+            setCached?.Invoke(activePrefab);
+            openAction?.Invoke(activePrefab);
+            return;
+        }
+
+        if (!_openingModalKeys.Add(key))
+        {
+            return;
+        }
+
+        LoadModal(modalReference, modal =>
+        {
+            _openingModalKeys.Remove(key);
+            if (modal == null) return;
+            setCached?.Invoke(modal);
+            openAction?.Invoke(modal);
+        });
+    }
+
+    // Hàm tải từng modal qua AssetService và cache xuyên suốt các lần chuyển scene
+    private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
+    {
+        if (modalReference == null || !modalReference.RuntimeKeyIsValid())
+        {
+            onLoaded?.Invoke(null);
+            return;
+        }
         EnsureQuitHook();
 
         if (modalReference.IsValid() && modalReference.OperationHandle.IsValid())
@@ -1056,81 +1156,102 @@ public class MainScreenControllers : MonoBehaviour
             }
         }
 
-        var key = modalReference.RuntimeKey.ToString();
+        var key = GetModalCacheKey(modalReference);
+        if (string.IsNullOrEmpty(key))
+        {
+            onLoaded?.Invoke(null);
+            return;
+        }
+
         if (_modalCache.TryGetValue(key, out var entry))
         {
-            if (entry.Handle.IsValid())
+            if (entry.IsLoading)
             {
-                if (entry.Handle.IsDone)
-                {
-                    if (entry.Handle.Status == AsyncOperationStatus.Succeeded && entry.Prefab != null)
-                    {
-                        onLoaded?.Invoke(entry.Prefab);
-                        return;
-                    }
+                if (onLoaded != null) entry.PendingCallbacks.Add((this, onLoaded));
+                return;
+            }
 
-                    Addressables.Release(entry.Handle);
-                    _modalCache.Remove(key);
-                }
-                else
+            if (entry.Lease != null && !entry.Lease.IsDisposed && entry.Prefab != null)
+            {
+                if (AssetService.Instance.TryGetCached<GameObject>(key, out var activePrefab))
                 {
-                    if (onLoaded != null) entry.PendingCallbacks.Add((this, onLoaded));
+                    entry.Prefab = activePrefab;
+                    onLoaded?.Invoke(activePrefab);
                     return;
                 }
             }
-            else
-            {
-                _modalCache.Remove(key);
-            }
+
+            entry.Lease?.Dispose();
+            entry.Lease = null;
+            entry.Prefab = null;
+            _modalCache.Remove(key);
         }
 
-        var newEntry = new CachedModalEntry();
+        var newEntry = new CachedModalEntry { IsLoading = true };
         if (onLoaded != null) newEntry.PendingCallbacks.Add((this, onLoaded));
         _modalCache[key] = newEntry;
 
-        var handle = Addressables.LoadAssetAsync<GameObject>(modalReference.RuntimeKey);
-        newEntry.Handle = handle;
-        handle.Completed += (completedHandle) => OnModalLoadCompleted(key, newEntry, completedHandle);
+        LoadModalViaAssetServiceAsync(key, newEntry).Forget();
+    }
+
+    private static async UniTaskVoid LoadModalViaAssetServiceAsync(string key, CachedModalEntry entry)
+    {
+        AssetLease<GameObject> lease = null;
+        try
+        {
+            lease = await AssetService.Instance.AcquireAssetAsync<GameObject>(key, AssetLifetimeScope.Manual);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"Failed to load {key}: {ex.Message}");
+        }
+
+        OnModalLoadCompleted(key, entry, lease);
     }
 
     private static void OnModalLoadCompleted(
         string key,
         CachedModalEntry entry,
-        AsyncOperationHandle<GameObject> handle)
+        AssetLease<GameObject> lease)
     {
+        entry.IsLoading = false;
         if (!_modalCache.TryGetValue(key, out var current) || !ReferenceEquals(current, entry))
         {
-            if (handle.IsValid()) Addressables.Release(handle);
+            lease?.Dispose();
+            NotifyPendingCallbacks(entry, null);
             return;
         }
 
-        if (handle.Status == AsyncOperationStatus.Succeeded && handle.Result != null)
+        if (lease != null && !lease.IsDisposed && lease.Asset != null)
         {
-            entry.Prefab = handle.Result;
-            var callbacks = entry.PendingCallbacks.Count > 0
-                ? new List<(MainScreenControllers Owner, Action<GameObject> Callback)>(entry.PendingCallbacks)
-                : null;
-            entry.PendingCallbacks.Clear();
-
-            if (callbacks != null)
-            {
-                for (var i = 0; i < callbacks.Count; i++)
-                {
-                    var item = callbacks[i];
-                    if (item.Owner != null && item.Callback != null)
-                    {
-                        item.Callback(entry.Prefab);
-                    }
-                }
-            }
+            entry.Lease = lease;
+            entry.Prefab = lease.Asset;
+            NotifyPendingCallbacks(entry, entry.Prefab);
             if (Logger.EnableVerboseLogs) Debug.Log($"{key} loaded successfully.");
         }
         else
         {
-            entry.PendingCallbacks.Clear();
-            if (handle.IsValid()) Addressables.Release(handle);
+            lease?.Dispose();
             _modalCache.Remove(key);
+            NotifyPendingCallbacks(entry, null);
             Debug.LogWarning($"Failed to load {key}.");
+        }
+    }
+
+    private static void NotifyPendingCallbacks(CachedModalEntry entry, GameObject prefab)
+    {
+        if (entry == null || entry.PendingCallbacks.Count == 0) return;
+
+        var callbacks = new List<(MainScreenControllers Owner, Action<GameObject> Callback)>(entry.PendingCallbacks);
+        entry.PendingCallbacks.Clear();
+
+        for (var i = 0; i < callbacks.Count; i++)
+        {
+            var item = callbacks[i];
+            if (item.Owner != null && item.Callback != null)
+            {
+                item.Callback(prefab);
+            }
         }
     }
 
@@ -1140,17 +1261,20 @@ public class MainScreenControllers : MonoBehaviour
     // Hàm giải phóng tất cả modals đã cache (chỉ gọi khi thoát game hoặc purge chủ động)
     public static void PurgeCachedModals()
     {
-        foreach (var entry in _modalCache.Values)
-        {
-            if (entry == null) continue;
-            entry.PendingCallbacks.Clear();
-            entry.Prefab = null;
-            if (entry.Handle.IsValid())
-            {
-                Addressables.Release(entry.Handle);
-            }
-        }
+        var entries = new List<CachedModalEntry>(_modalCache.Values);
         _modalCache.Clear();
+
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            if (entry == null) continue;
+            entry.IsLoading = false;
+            entry.Prefab = null;
+            var lease = entry.Lease;
+            entry.Lease = null;
+            lease?.Dispose();
+            NotifyPendingCallbacks(entry, null);
+        }
     }
 
     private void ReleaseModals()
@@ -1162,16 +1286,21 @@ public class MainScreenControllers : MonoBehaviour
     private void ReleaseModal(AssetReference modalReference)
     {
         if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
-        var key = modalReference.RuntimeKey.ToString();
-        if (_modalCache.TryGetValue(key, out var entry))
+        var key = GetModalCacheKey(modalReference);
+        if (!string.IsNullOrEmpty(key))
         {
-            entry.PendingCallbacks.Clear();
-            entry.Prefab = null;
-            if (entry.Handle.IsValid())
-            {
-                Addressables.Release(entry.Handle);
-            }
+            _openingModalKeys.Remove(key);
+        }
+
+        if (!string.IsNullOrEmpty(key) && _modalCache.TryGetValue(key, out var entry))
+        {
             _modalCache.Remove(key);
+            entry.IsLoading = false;
+            entry.Prefab = null;
+            var lease = entry.Lease;
+            entry.Lease = null;
+            lease?.Dispose();
+            NotifyPendingCallbacks(entry, null);
             if (Logger.EnableVerboseLogs) Debug.Log($"{key} released successfully.");
         }
         else if (modalReference.IsValid())

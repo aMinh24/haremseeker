@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using BaseTutorial;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class BaseTutorialController : MonoBehaviour
 {

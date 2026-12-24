@@ -4,8 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using HaremSeeker.Core.Messaging;
 using HaremSeeker.Core.State;
-using HaremSeeker.Offline;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public partial class GameStorage
 {
@@ -27,7 +27,7 @@ public partial class GameStorage
 	{
 		try
 		{
-			var rs = await ServerController.Instance.Rpc.ListResourceOnMap(Common.gameConfig.Session,
+			var rs = await ServerController.Instance.RpcClient.ListResourceOnMap(Common.gameConfig.Session,
 				new List<string>() { userResourceId });
 
 			var rpcResources = rs.ToList();
@@ -357,14 +357,14 @@ public partial class GameStorage
 					case ResourceCategories.GearLevel:
 					{
 						var rsGearLevels =
-							await ServerController.Instance.Rpc.ListGearLevel(Common.gameConfig.Session, "");
+							await ServerController.Instance.RpcClient.ListGearLevel(Common.gameConfig.Session, "");
 						Common.gameConfig.GameStorage.GearLevels = rsGearLevels.ToList();
 						continue;
 					}
 					case ResourceCategories.Gear:
 					{
 						var rsGears =
-							await ServerController.Instance.Rpc.ListResourceShard(Common.gameConfig.Session, "gear");
+							await ServerController.Instance.RpcClient.ListResourceShard(Common.gameConfig.Session, "gear");
 						Common.gameConfig.GameStorage.Gears = rsGears.ToList();
 						continue;
 					}
@@ -379,7 +379,7 @@ public partial class GameStorage
 					case ResourceCategories.BattlePassInfo:
 					{
 						var rsBattlePass =
-							await ServerController.Instance.Rpc.GetBattlePasses(Common.gameConfig.Session);
+							await ServerController.Instance.RpcClient.GetBattlePasses(Common.gameConfig.Session);
 						
 						Common.gameConfig.GameStorage.BattlePassInfo = rsBattlePass?.ToList();
 						continue;
@@ -394,8 +394,8 @@ public partial class GameStorage
 				}
 
 				var rs = oneCategory == ResourceCategories.BuildingOnMap
-					? await ServerController.Instance.Rpc.ListResourceOnMap(Common.gameConfig.Session)
-					: await ServerController.Instance.Rpc.ListResource(Common.gameConfig.Session, oneCategory.ToString().ToLower());
+					? await ServerController.Instance.RpcClient.ListResourceOnMap(Common.gameConfig.Session)
+					: await ServerController.Instance.RpcClient.ListResource(Common.gameConfig.Session, oneCategory.ToString().ToLower());
 
 				var data = rs.ToDictionary(item => item.Id);
 					

@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Spine.Unity;
 using TMPro;
@@ -11,6 +10,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class ObtainableBuildingPopupController : MonoBehaviour
 {

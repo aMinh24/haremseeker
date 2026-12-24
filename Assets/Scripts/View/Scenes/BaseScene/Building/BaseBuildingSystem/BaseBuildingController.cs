@@ -7,8 +7,9 @@ using UnityEngine;
 using System.Linq;
 using dnntung.Tutorial;
 using Game;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using UnityEngine.Rendering;
+using HaremSeeker.Contracts;
 
 public class BaseBuildingController : MonoBehaviour
 {
@@ -21,7 +22,7 @@ public class BaseBuildingController : MonoBehaviour
     private static async void addCustomXp(string action)
     {
         if (!ServerController.IsDevServer) return;
-        await ServerController.Instance.Rpc.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
+        await ServerController.Instance.RpcClient.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
         await GQLController.Instance.GetOwner();
         if (Logger.EnableVerboseLogs) print(Common.gameConfig.Owner.wallet.level);
     }
@@ -59,6 +60,7 @@ public class BaseBuildingController : MonoBehaviour
 
     private bool _gameLoaded;
     private bool _refreshedThisLoad;
+    private Coroutine _autoReloadCoroutine;
     
     private void SetTutorialComponentActive(bool isActive)
     {
@@ -89,17 +91,22 @@ public class BaseBuildingController : MonoBehaviour
         }
         
         if (Logger.EnableVerboseLogs) print("base building controller awake!");
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, BaseBuildingController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         
         // Common.gameConfig.flag_baseSceneFirstLoad = true;
     }
+
+    private ISubscription _refreshSub;
 
     // TODO: handle re-fetch data if exception occur
     public async void Start()
     {
         if (SoundManager.Instance != null) SoundManager.Instance.PlayBgMusic(BgAudios.Main);
         
-        StartCoroutine(AutoReload());
+        _autoReloadCoroutine = StartCoroutine(AutoReload());
         var isWarmReturn = Common.gameConfig.isGameLoaded;
         if (isWarmReturn)
         {
@@ -129,6 +136,39 @@ public class BaseBuildingController : MonoBehaviour
         }
 
         CloseGameLoadingAfterTimeout(isWarmReturn);
+    }
+
+    public async void OnBaseSceneResumed()
+    {
+        if (_autoReloadCoroutine != null)
+        {
+            StopCoroutine(_autoReloadCoroutine);
+            _autoReloadCoroutine = null;
+        }
+        if (gameObject.activeInHierarchy && enabled)
+        {
+            _autoReloadCoroutine = StartCoroutine(AutoReload());
+        }
+
+        if (gameLoading != null) gameLoading.gameObject.SetActive(false);
+        if (gameLoadingController != null && gameLoadingController.blackBG != null)
+            gameLoadingController.blackBG.gameObject.SetActive(false);
+        ModalController.Instance?.ClearLoading();
+
+        _refreshedThisLoad = false;
+        await Reload();
+        if (this == null) return;
+
+        if (!_refreshedThisLoad && buildingSlotsController != null)
+        {
+            RefreshUI();
+        }
+        mainScreenControllers?.CheckHeroLevel();
+
+        if (_gameLoaded)
+        {
+            SetTutorialComponentActive(true);
+        }
     }
     
     private const float GameLoadingWaitingTimeout = 3f;
@@ -313,8 +353,9 @@ public class BaseBuildingController : MonoBehaviour
         _lastReloadTime = DateTime.Now;
     }
 
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
+        if (categories == null) return;
         if (
             categories.Contains(ResourceCategories.MainHall) && 
             Common.gameConfig.isGameLoaded
@@ -342,7 +383,8 @@ public class BaseBuildingController : MonoBehaviour
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
         Common.battleGuideAction = null;
 
         _gameLoaded = false;

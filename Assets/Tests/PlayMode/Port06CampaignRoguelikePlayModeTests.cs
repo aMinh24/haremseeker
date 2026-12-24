@@ -1052,7 +1052,7 @@ namespace HaremSeeker.PlayModeTests
             Type authType = PlayModeTestHarness.FindType("HaremSeeker.Offline.OfflineAuthProvider");
             Type guardType = PlayModeTestHarness.FindType("HaremSeeker.Offline.OfflineNetworkGuard");
             Type routerType = PlayModeTestHarness.FindType("HaremSeeker.Offline.OfflineRpcRouter");
-            Type rpcResourceQtyType = PlayModeTestHarness.FindType("HaremSeeker.Offline.RpcResourceQuantity");
+            Type rpcResourceQtyType = PlayModeTestHarness.FindType("HaremSeeker.Contracts.RpcResourceQuantity");
 
             Assert.IsNotNull(commonType, "Common type not found.");
             Assert.IsNotNull(storageType, "OfflineStorageRepository type not found.");

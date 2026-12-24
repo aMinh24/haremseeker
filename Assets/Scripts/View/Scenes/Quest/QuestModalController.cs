@@ -3,11 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public enum QuestState
 {
@@ -62,7 +62,7 @@ public class QuestModalController : MonoBehaviour
     // {
     //     try
     //     {
-    //         var rs = await ServerController.Instance.Rpc.ListAchievement(Common.gameConfig.Session);
+    //         var rs = await ServerController.Instance.RpcClient.ListAchievement(Common.gameConfig.Session);
     //         Logger.Info("rs quest", JsonConvert.SerializeObject(rs));
     //         return rs;
     //     }
@@ -169,7 +169,7 @@ public class QuestModalController : MonoBehaviour
         {
             onBeforeClaim?.Invoke();
 
-            var claimQuestRes = await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
+            var claimQuestRes = await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
             
             print("claimed " + JsonConvert.SerializeObject(claimQuestRes?.ToList() ?? new List<RpcClaimAchievement>()));
 

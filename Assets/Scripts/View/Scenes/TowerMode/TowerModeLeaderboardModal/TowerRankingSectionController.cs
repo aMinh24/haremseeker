@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class TowerRankingSectionController : MonoBehaviour
 {
@@ -41,8 +42,8 @@ public class TowerRankingSectionController : MonoBehaviour
             //Get first 100 top players
             try
             {
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
-                var result = await ServerController.Instance.Rpc.ListTowerClimb(
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null) return;
+                var result = await ServerController.Instance.RpcClient.ListTowerClimb(
                     Common.gameConfig.Session
                 );
                 if (result?.Data == null) return;
@@ -61,7 +62,7 @@ public class TowerRankingSectionController : MonoBehaviour
                 }
             
                 // Get users by ids
-                IEnumerable<HaremSeeker.Offline.IApiUser> resolvedUsers = null;
+                IEnumerable<HaremSeeker.Contracts.IApiUser> resolvedUsers = null;
                 if (ServerController.Instance.Client != null && playerIds.Count > 0)
                 {
                     var rs = await ServerController.Instance.Client.GetUsersAsync(Common.gameConfig.Session, playerIds.ToArray());

@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
@@ -130,7 +130,7 @@ public class BuildingSelectGroupItem : MonoBehaviour, IPointerEnterHandler, IPoi
             buildingSelectModal?.SetLoaderState(false);
             ModalController.Instance.CloseModal(this.gameObject);
 
-            var rs = await ServerController.Instance.Rpc.AddResourceToMap(
+            var rs = await ServerController.Instance.RpcClient.AddResourceToMap(
                 Common.gameConfig.Session,
                 buildingData.Id,
                 selectedBuildingSlot.slotId,

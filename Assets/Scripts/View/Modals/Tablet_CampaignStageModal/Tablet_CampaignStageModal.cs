@@ -139,7 +139,7 @@ namespace Game.Tablet.Modals
             };
             try
             {
-                var rs = await ServerController.Instance?.Rpc.CampaignReward(
+                var rs = await ServerController.Instance?.RpcClient.CampaignReward(
                     Common.gameConfig.Session,
                     Common.gameConfig.Campaign.CurrentMap.id,
                     _stage.id, modeByCampaignMode[mode], false);

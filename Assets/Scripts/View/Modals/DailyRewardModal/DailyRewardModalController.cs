@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
@@ -68,7 +67,7 @@ public class DailyRewardModalController : MonoBehaviour
     // private async Task RenderRewardItems()
     // {
     //     loader.SetActive(true);
-    //     var claimedRewards = await ServerController.Instance.Rpc.ListDailyReward(Common.gameConfig.Session);
+    //     var claimedRewards = await ServerController.Instance.RpcClient.ListDailyReward(Common.gameConfig.Session);
     //
     //     loader.SetActive(false);
     //     

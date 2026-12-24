@@ -5,13 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 public class TalismanProduction : MonoBehaviour
 {
     [Header("Button Group")]
@@ -141,7 +141,7 @@ public class TalismanProduction : MonoBehaviour
         
         try
         {
-            var rs = await ServerController.Instance.Rpc.EstimateStat(
+            var rs = await ServerController.Instance.RpcClient.EstimateStat(
                 Common.gameConfig.Session,
                 userResourceId,
                 property,

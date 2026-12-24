@@ -2,12 +2,12 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.U2D;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class ProfileSummaryController : MonoBehaviour
 {
@@ -40,7 +40,7 @@ public class ProfileSummaryController : MonoBehaviour
     {
         try
         {
-            AccountStats = await ServerController.Instance.Rpc.GetAccountStats(Common.gameConfig.Session);
+            AccountStats = await ServerController.Instance.RpcClient.GetAccountStats(Common.gameConfig.Session);
             
             if (profileSummaryUserInfo != null) profileSummaryUserInfo.AccountStats = AccountStats;
             if (profileSummaryTopUnits != null) profileSummaryTopUnits.AccountStats = AccountStats;

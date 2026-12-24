@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using NaughtyAttributes;
 using UnityEngine.AddressableAssets;
+using HaremSeeker.Contracts;
 
 public enum ProductionState
 {
@@ -290,7 +291,7 @@ public class ProductionBuildingController : MonoBehaviour
 
         try
         {
-            var rs = await ServerController.Instance.Rpc.EstimateStat(
+            var rs = await ServerController.Instance.RpcClient.EstimateStat(
                     Common.gameConfig.Session,
                     userResourceId,
                     property,
@@ -579,7 +580,7 @@ public class ProductionBuildingController : MonoBehaviour
         var isSuccess = false;
         try
         {
-            var rs = await ServerController.Instance.Rpc.StartProduceToMap(
+            var rs = await ServerController.Instance.RpcClient.StartProduceToMap(
                 Common.gameConfig.Session,
                 BuildingData.Id,
                 BuildingData.Slot,
@@ -611,7 +612,7 @@ public class ProductionBuildingController : MonoBehaviour
         var isSuccess = false;
         try
         {
-            var rs = await ServerController.Instance.Rpc.StopProduceToMap(
+            var rs = await ServerController.Instance.RpcClient.StopProduceToMap(
                 Common.gameConfig.Session,
                 BuildingData.Id,
                 BuildingData.Slot,
@@ -712,24 +713,30 @@ public class ProductionBuildingController : MonoBehaviour
         }
     }
 
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
         if (
             // !categories.Contains(ResourceCategories.Resource)
             // || 
-            !categories.Contains(ResourceCategories.BuildingOnMap)
+            categories == null || !categories.Contains(ResourceCategories.BuildingOnMap)
             ) return;
         RefreshUI();
     }
 
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, ProductionBuildingController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
     }
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
         ReleaseModals();
     }
 

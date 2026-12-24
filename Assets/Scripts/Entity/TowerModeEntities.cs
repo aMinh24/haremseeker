@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 [Serializable]
 public class PlayerTowerModeData : UserInfoData

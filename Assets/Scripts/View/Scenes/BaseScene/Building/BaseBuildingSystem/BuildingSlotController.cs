@@ -3,13 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Spine.Unity;
 using UnityEngine;
 using UnityEngine.UI;
 using Unity.VisualScripting;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 public class BuildingSlotController : MonoBehaviour
 {
@@ -857,7 +857,7 @@ public class BuildingSlotController : MonoBehaviour
     public Task CheckBettingResultStatus()
     {
         _allowFetchBettingAPI = false;
-        OfflineNetworkGuard.Default.RecordBlocked("BuildingSlotController.CheckBettingResultStatus", "BettingHouse disabled offline");
+        NetworkGuard.Default.RecordBlocked("BuildingSlotController.CheckBettingResultStatus", "BettingHouse disabled offline");
         return Task.CompletedTask;
     }
 

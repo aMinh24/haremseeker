@@ -2,12 +2,12 @@ using System.Collections;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using System.Threading.Tasks;
+using HaremSeeker.Contracts;
 
 public class QuestDetailController : MonoBehaviour
 {

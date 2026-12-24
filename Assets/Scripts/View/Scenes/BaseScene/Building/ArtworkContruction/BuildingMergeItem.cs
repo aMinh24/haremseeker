@@ -3,13 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BuildingMergeItem : MonoBehaviour
 {
@@ -295,7 +295,7 @@ public class BuildingMergeItem : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.MergeBuilding(
+            var rs = await ServerController.Instance.RpcClient.MergeBuilding(
                 Common.gameConfig.Session,
                 srcId,
                 destId

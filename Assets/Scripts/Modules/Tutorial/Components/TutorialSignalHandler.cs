@@ -221,9 +221,9 @@ namespace dnntung.Tutorial
                             Logger.Info("HoaiNam", "HandleNewSignal.ClaimAchievement");
                             try
                             {
-                                if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+                                if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
                                 {
-                                    await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, achievementId);
+                                    await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, achievementId);
                                 }
                             }
                             catch (Exception ex)

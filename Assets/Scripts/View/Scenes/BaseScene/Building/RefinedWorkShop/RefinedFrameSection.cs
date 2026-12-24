@@ -1,9 +1,9 @@
 using DG.Tweening;
-using HaremSeeker.Offline;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 
 public class RefinedFrameSection : MonoBehaviour

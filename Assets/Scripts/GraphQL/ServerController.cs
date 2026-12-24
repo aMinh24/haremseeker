@@ -35,7 +35,6 @@ public class ServerController : MonoBehaviour
 
     public IClient Client;
     public ISocket Socket;
-    public RpcClient Rpc;
 
     private void Awake()
     {
@@ -65,7 +64,6 @@ public class ServerController : MonoBehaviour
         _backend?.Dispose();
         _backend = null;
         Socket = null;
-        Rpc = null;
         Client = null;
     }
 
@@ -97,16 +95,9 @@ public class ServerController : MonoBehaviour
         _backend = null;
         Client = null;
         Socket = null;
-        Rpc = null;
 
         _backend = new OfflineBackendFactory().Create(backendMode);
         Client = _backend.Client;
-
-        if (_backend is OfflineGameBackend offline)
-        {
-            Rpc = offline.RawRpcClient;
-            Rpc.handleErrorAction = HandleRpcError;
-        }
 
         RpcClient.ErrorHandler = HandleRpcError;
 

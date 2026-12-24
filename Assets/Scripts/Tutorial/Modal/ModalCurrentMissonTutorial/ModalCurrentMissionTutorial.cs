@@ -133,6 +133,7 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
 
     private async void HandleSignal(TutorialSignalData signalData)
     {
+        if (!isActiveAndEnabled) return;
         var tutorial = Common.gameConfig?.Tutorial;
         if (signalData == null || tutorial?.Data == null) return;
 
@@ -168,6 +169,7 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
                     // open modal NEW MISSION
                     ModalController.Instance.OpenModal(ModalSuccesTutorial, modal =>
                         {
+                            if (!isActiveAndEnabled) return;
                             ModalSuccessTutorial modalNoti = modal != null ? modal.GetComponent<ModalSuccessTutorial>() : null;
                             if (modalNoti == null) return;
                             modalNoti.SetData(_currentMission);
@@ -411,7 +413,7 @@ public class ModalCurrentMissionTutorial : MonoBehaviour
     {
         try
         {
-            // var rs = await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, _currentMission.Id);
+            // var rs = await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, _currentMission.Id);
             ClaimReward();
             
         }

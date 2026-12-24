@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
-using HaremSeeker.Offline;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class ComingSoonBuildingSystemController : MonoBehaviour
 {
@@ -19,7 +19,7 @@ public class ComingSoonBuildingSystemController : MonoBehaviour
 
     public void openRskWhitePaperURL()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("ComingSoonBuildingSystemController.openRskWhitePaperURL", "External URL disabled in offline mode");
+        NetworkGuard.Default.RecordBlocked("ComingSoonBuildingSystemController.openRskWhitePaperURL", "External URL disabled in offline mode");
         Debug.Log("[Offline] External white paper link disabled in offline mode.");
         ModalController.Instance.CloseModal();
     }

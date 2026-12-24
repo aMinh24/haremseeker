@@ -1,11 +1,11 @@
 using UnityEngine;
 using UnityEngine.UI;
 using System;
-using HaremSeeker.Offline;
 using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using Spine.Unity;
+using HaremSeeker.Contracts;
 
 public class EggProductTile : MonoBehaviour {
     public  Image resource;

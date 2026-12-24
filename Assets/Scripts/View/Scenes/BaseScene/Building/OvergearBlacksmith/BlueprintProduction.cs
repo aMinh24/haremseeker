@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
@@ -50,7 +50,7 @@ public class BlueprintProduction : MonoBehaviour
         try
         {
             Loader.SetActive(true);
-            var rs = await ServerController.Instance.Rpc.BlueprintGacha(
+            var rs = await ServerController.Instance.RpcClient.BlueprintGacha(
                 Common.gameConfig.Session,
                 quantity
             );
@@ -186,10 +186,12 @@ public class BlueprintProduction : MonoBehaviour
         materialBlock.materialQuantity = 1;
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
-        if ( 
-            !categories.Contains(ResourceCategories.Resource)
+        if (
+            categories == null || !categories.Contains(ResourceCategories.Resource)
         ) return;
 
         if (!gameObject.activeInHierarchy) return;
@@ -200,7 +202,10 @@ public class BlueprintProduction : MonoBehaviour
 
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, BlueprintProduction>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         
         openBtn.onClick.AddListener(async () =>
         {
@@ -242,7 +247,8 @@ public class BlueprintProduction : MonoBehaviour
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
     
 

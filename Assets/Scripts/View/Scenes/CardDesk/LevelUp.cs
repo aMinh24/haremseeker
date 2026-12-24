@@ -460,7 +460,7 @@ public class LevelUp : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.UpgradeUnitLevel(
+            var rs = await ServerController.Instance.RpcClient.UpgradeUnitLevel(
                 Common.gameConfig.Session,
                 unitConfig.resource.Id
             );

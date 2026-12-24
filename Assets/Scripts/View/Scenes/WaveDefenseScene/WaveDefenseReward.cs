@@ -3,13 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class WaveDefenseReward : MonoBehaviour
 {
@@ -94,7 +94,7 @@ public class WaveDefenseReward : MonoBehaviour
     // {
     //     try
     //     {
-    //         var rs = await ServerController.Instance.Rpc.ListAchievement(Common.gameConfig.Session);
+    //         var rs = await ServerController.Instance.RpcClient.ListAchievement(Common.gameConfig.Session);
     //         return rs;
     //     }
     //     catch (Exception e)

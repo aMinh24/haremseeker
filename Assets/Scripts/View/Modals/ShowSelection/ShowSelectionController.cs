@@ -50,7 +50,7 @@ public class ShowSelectionController : MonoBehaviour
          "You are about to report "+"<color=red>" + UserReported.name + "</color>" +" for "+ReportContent,
          onOk: async () =>
          {
-            await ServerController.Instance.Rpc.ReportAbuse(Common.gameConfig.Session, ReportContent);
+            await ServerController.Instance.RpcClient.ReportAbuse(Common.gameConfig.Session, ReportContent);
             ModalController.Instance.ShowAlert(
                "Block Confirm",
                "Thanks for submitting your player report on "+"<color=red>" + UserReported.name + "</color>"+" for "+ReportContent+".Your report helps us keep Runeseeker a fair, safe and fun game for everyone.",

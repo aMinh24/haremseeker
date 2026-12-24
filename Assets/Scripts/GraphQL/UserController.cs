@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 
 public partial class GQLController
 {
@@ -14,7 +14,7 @@ public partial class GQLController
 
     public Task<List<UserInfoData>> GetOnlineUsers()
     {
-        OfflineNetworkGuard.Default.RecordStubbed("GQLController.GetOnlineUsers");
+        NetworkGuard.Default.RecordStubbed("GQLController.GetOnlineUsers");
         return Task.FromResult(new List<UserInfoData>());
     }
 }

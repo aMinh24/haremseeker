@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HaremSeeker.Core.Messaging;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;
@@ -38,21 +39,27 @@ namespace Game.Rougelike.UI
                 GameConfig.Roguelike.MAX_TORCH, false, false);
             
             Common.gameConfig.Rougelike.OnResourceChanged += HandleOnTorchChanged;
-            GameStorage.AddRefreshEvent(HandleOnResourceChanged);
+            _refreshSub?.Dispose();
+            _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, TorchCounter>(
+                this,
+                static (self, msg) => self.HandleOnResourceChanged(msg.Categories));
             if (!RougelikeController.HasMaxTorch && !_timer.IsCoutingDown) 
                 _runningGetter = StartCoroutine(Common.IntervalCoroutine(() => GetWaitTime(), _delayBetweenGetter));
         }
 
-        private async void HandleOnResourceChanged(List<ResourceCategories> resourceCategories)
+        private ISubscription _refreshSub;
+
+        private async void HandleOnResourceChanged(IReadOnlyList<ResourceCategories> resourceCategories)
         {
-            if (!resourceCategories.Contains(ResourceCategories.Resource)) return;
+            if (resourceCategories == null || !resourceCategories.Contains(ResourceCategories.Resource)) return;
             var lightFuelCount = GameStorage.GetResourceQuantity(Resources.LightFuel);
             await Common.gameConfig.Rougelike.AdjustTorchByAmount(lightFuelCount, false, true);
         }
 
         private void OnDestroy()
         {
-            GameStorage.RemoveRefreshEvent(HandleOnResourceChanged);
+            _refreshSub?.Dispose();
+            _refreshSub = null;
             if (Common.gameConfig?.Rougelike != null)
             {
                 Common.gameConfig.Rougelike.OnResourceChanged -= HandleOnTorchChanged;
@@ -67,8 +74,8 @@ namespace Game.Rougelike.UI
 
         private async Task GetWaitTime()
         {
-            if (ServerController.Instance?.Rpc == null) return;
-            var rs = await ServerController.Instance.Rpc.LightFuelTicket(Common.gameConfig.Session);
+            if (ServerController.Instance?.RpcClient == null) return;
+            var rs = await ServerController.Instance.RpcClient.LightFuelTicket(Common.gameConfig.Session);
             Logger.Info("TorchCount -> LightFuelTicket", JsonConvert.SerializeObject(rs));
             var firstTime = rs?.LastOrDefault();
             Logger.Info("TorchCounter -> firstTime", firstTime);

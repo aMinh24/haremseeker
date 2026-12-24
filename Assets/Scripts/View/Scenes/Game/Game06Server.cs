@@ -3,9 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 namespace Game
 {
@@ -51,7 +51,7 @@ namespace Game
 
         private IEnumerator InitArenaGame()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.InitArenaGame", "Online Arena disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.InitArenaGame", "Online Arena disabled in offline mode");
             _gamePlacedCard = new List<RSCardVersusData>();
             _queueMessages = new Dictionary<string, RSGameSocketMessage>();
             _usedCards2 = new List<BattleCard>();
@@ -72,19 +72,19 @@ namespace Game
 
         private IEnumerator InitArenaFirstCommandPhaseForWatcher()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.InitArenaFirstCommandPhaseForWatcher", "Online Arena watcher disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.InitArenaFirstCommandPhaseForWatcher", "Online Arena watcher disabled in offline mode");
             yield break;
         }
 
         private IEnumerator InitArenaFirstCommandPhase()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.InitArenaFirstCommandPhase", "Online Arena disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.InitArenaFirstCommandPhase", "Online Arena disabled in offline mode");
             yield break;
         }
 
         private IEnumerator StartArenaActionPhase()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.StartArenaActionPhase", "Online Arena disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.StartArenaActionPhase", "Online Arena disabled in offline mode");
             yield break;
         }
 
@@ -454,7 +454,7 @@ namespace Game
 
         private void HandlePresenceChange(IMatchPresenceEvent e)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.HandlePresenceChange", "Online Arena presence disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.HandlePresenceChange", "Online Arena presence disabled in offline mode");
         }
         public IEnumerator ShowDialogOpponentForeit(string nameLose, string nameWin)
         {
@@ -462,7 +462,7 @@ namespace Game
             ModalController.Instance?.ClearLoading();
             if (Mode == GameMode.Watcher)
             {
-                OfflineNetworkGuard.Default.RecordBlocked("Game06Server.ArenaCleanup", "Online Arena disabled in offline mode");
+                NetworkGuard.Default.RecordBlocked("Game06Server.ArenaCleanup", "Online Arena disabled in offline mode");
             }
             string message = Mode == GameMode.Watcher ? LanguageKeys.Victory.Text(new object[] { nameWin }) : LanguageKeys.Surrendered.Text(new object[] { nameLose });
             ModalController.Instance?.ShowAlert(LanguageKeys.GameMatchEnd.Text(), message, onOk: () =>
@@ -491,7 +491,7 @@ namespace Game
             ModalController.Instance?.ClearLoading();
             if (Mode == GameMode.Watcher)
             {
-                OfflineNetworkGuard.Default.RecordBlocked("Game06Server.ArenaCleanup", "Online Arena disabled in offline mode");
+                NetworkGuard.Default.RecordBlocked("Game06Server.ArenaCleanup", "Online Arena disabled in offline mode");
             }
             ModalController.Instance?.ShowAlert(LanguageKeys.GameMatchEnd.Text(), message, () =>
             {
@@ -510,7 +510,7 @@ namespace Game
         }
         private void ShowWaitDialog(bool isShow, bool shouldCountDown = true, string winUser = null)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.ShowWaitDialog", "Online Arena wait dialog disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.ShowWaitDialog", "Online Arena wait dialog disabled in offline mode");
             if (!isShow && _waitDialog is not null)
             {
                 ModalController.Instance?.CloseModal(_waitDialog.gameObject);
@@ -520,7 +520,7 @@ namespace Game
 
         private async void QuitGameAction(bool isWin)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.QuitGameAction", "Online Arena quit disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.QuitGameAction", "Online Arena quit disabled in offline mode");
             if (isWin)
             {
                 InstantWin();
@@ -542,7 +542,7 @@ namespace Game
 
         public Task LeaveBattleProcess()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.LeaveBattleProcess", "Online Arena leave disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.LeaveBattleProcess", "Online Arena leave disabled in offline mode");
             return Task.CompletedTask;
         }
 
@@ -551,7 +551,7 @@ namespace Game
 
         private void SocketStageChanged(bool isSocketConnected)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.SocketStageChanged", "Online Arena socket disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.SocketStageChanged", "Online Arena socket disabled in offline mode");
         }
         private IEnumerator WaitForInitMyCard(Action callback) // phòng trường hợp send card cho watcher trước khi init
         {
@@ -561,7 +561,7 @@ namespace Game
 
         private void MessageReceived(string msg)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.MessageReceived", "Online Arena messages disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.MessageReceived", "Online Arena messages disabled in offline mode");
         }
 
         private void SendActionLogSocket(RSGameSocketMessage socketMessage)
@@ -685,7 +685,7 @@ namespace Game
 
         private Task SendSocket(RSGameSocketMessage socketMessage)
         {
-            OfflineNetworkGuard.Default.RecordBlocked(
+            NetworkGuard.Default.RecordBlocked(
                 $"Game06Server.SendSocket.{socketMessage?.messageType}",
                 "Online Arena socket disabled in offline mode");
             return Task.CompletedTask;
@@ -693,13 +693,13 @@ namespace Game
 
         private IEnumerator PingOpponent()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.PingOpponent", "Online Arena ping disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.PingOpponent", "Online Arena ping disabled in offline mode");
             yield break;
         }
 
         private IEnumerator SendQueueMessages()
         {
-            OfflineNetworkGuard.Default.RecordBlocked("Game06Server.SendQueueMessages", "Online Arena queue disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game06Server.SendQueueMessages", "Online Arena queue disabled in offline mode");
             yield break;
         }
 

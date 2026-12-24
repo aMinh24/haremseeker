@@ -4,8 +4,9 @@ using UnityEngine;
 using System.Linq;
 using System;
 using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.UI;
 using NaughtyAttributes;
 
 using UnityEngine.Rendering;
@@ -15,8 +16,8 @@ using UnityEngine.UI;
 using Newtonsoft.Json.Linq;
 using Unity.VisualScripting;
 using UnityEngine.AddressableAssets;
-using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.SceneManagement;
+using HaremSeeker.Contracts;
 
 public enum ModalSlideDirection
 {
@@ -108,6 +109,8 @@ public class ModalController : MonoBehaviour
     [ReadOnly] public List<ModalConfig> OpeningModalConfigs = new List<ModalConfig>();
     [ReadOnly] public float CustomScale = 1;
     
+    private readonly Dictionary<ModalConfig, UIManager.UIEntry> _uiEntries =
+        new Dictionary<ModalConfig, UIManager.UIEntry>();
     private PopUpLevelUp _popUpLevelUp;
     public bool HasOpeningModal => OpeningModalConfigs.Count > 0;
     public bool HasModalWithBlurringBackdrop => OpeningModalConfigs.Any(c => c.backdropType == ModalBackdropType.Blur);
@@ -147,7 +150,6 @@ public class ModalController : MonoBehaviour
             return;
         }
         DontDestroyOnLoad(gameObject);
-        LoadModals();
         UnityThread.initUnityThread();
     }
 
@@ -324,7 +326,9 @@ public class ModalController : MonoBehaviour
         {
             modalCanvas = createdModal.AddComponent<Canvas>();
         }
-        var modalSortingOrder = (OpeningModalConfigs.LastOrDefault()?.sortingOrder ?? 0) + (OpeningModalConfigs?.Count > 0 ? 10 : 1);
+        var uiLayer = config.isSystemModal ? UILayer.System : UILayer.Popup;
+        var uiEntry = UIManager.Instance.TrackEntry(uiLayer, config.prefab.name, config);
+        var modalSortingOrder = uiEntry.SortingOrder;
         var modalRaycaster = createdModal.GetComponent<GraphicRaycaster>() ;
         if (modalRaycaster == null)
         {
@@ -356,6 +360,7 @@ public class ModalController : MonoBehaviour
         createdModal.SetLayerRecursively(LayerMask.NameToLayer("Modal"), LayerMask.NameToLayer("FX"));
         config.modalInstance = createdModal;
         config.sortingOrder = modalSortingOrder;
+        _uiEntries[config] = uiEntry;
         config.onBeforeAnimating?.Invoke(createdModal);
         OpeningModalConfigs.Add(config);
 
@@ -510,6 +515,7 @@ public class ModalController : MonoBehaviour
             KillTweensOnHierarchy(cfg.modalInstance);
             KillTweensOnHierarchy(cfg.backdropInstance);
         }
+        ReleaseTrackedEntries();
         OpeningModalConfigs.Clear();
         ToggleBlur(false);
         _cachedPoolRef = null;
@@ -535,6 +541,7 @@ public class ModalController : MonoBehaviour
             }
 
             OpeningModalConfigs.Remove(config);
+            RemoveTrackedEntry(config);
             DestroyInstance(config);
 
             if (!HasModalWithBlurringBackdrop) ToggleBlur(false);
@@ -740,28 +747,33 @@ public class ModalController : MonoBehaviour
         bool isActionPopup = false,
         JArray Rewards = null
     ){
-     OpenModal(new ModalConfig()
-        {
-            prefab = _rewardModal_2,
-            onAfterAnimation = modal =>
+        OpenLazyModal(
+            RewardModal_2_Reference,
+            () => _rewardModal_2,
+            modal => _rewardModal_2 = modal,
+            prefab => OpenModal(new ModalConfig()
             {
-                var controller = modal.GetComponent<RewardController>();
-                controller.title.text = title;
-                controller.SetUpReward(Rewards , true);
-                controller.onOk = new Task(() => {
-                    UnityThread.executeInUpdate(() =>
+                prefab = prefab,
+                onAfterAnimation = modal =>
+                {
+                    var controller = modal.GetComponent<RewardController>();
+                    controller.title.text = title;
+                    controller.SetUpReward(Rewards, true);
+                    controller.onOk = new Task(() =>
                     {
-                        onOk?.Invoke();
-                        if (shouldCloseAfterOk) CloseModal(modal);
+                        UnityThread.executeInUpdate(() =>
+                        {
+                            onOk?.Invoke();
+                            if (shouldCloseAfterOk) CloseModal(modal);
+                        });
                     });
-                });
-            },
-            shouldAnimate = shouldAnimate,
-            backdropType = backdropType,
-            shouldDismissOnOutsideClick = true,
-            isSystemModal = isSystemModal,
-            isActionPopup = isActionPopup
-        });
+                },
+                shouldAnimate = shouldAnimate,
+                backdropType = backdropType,
+                shouldDismissOnOutsideClick = true,
+                isSystemModal = isSystemModal,
+                isActionPopup = isActionPopup
+            }));
     }
     public void ShowReward(
         string title = "",
@@ -773,28 +785,33 @@ public class ModalController : MonoBehaviour
         bool isActionPopup = false,
         JArray Rewards = null
     ){
-     OpenModal(new ModalConfig()
-        {
-            prefab = _rewardModal_1,
-            onAfterAnimation = modal =>
+        OpenLazyModal(
+            RewardModal_1_Reference,
+            () => _rewardModal_1,
+            modal => _rewardModal_1 = modal,
+            prefab => OpenModal(new ModalConfig()
             {
-                var controller = modal.GetComponent<RewardController>();
-                controller.title.text = title;
-                controller.SetUpReward(Rewards);
-                controller.onOk = new Task(() => {
-                    UnityThread.executeInUpdate(() =>
+                prefab = prefab,
+                onAfterAnimation = modal =>
+                {
+                    var controller = modal.GetComponent<RewardController>();
+                    controller.title.text = title;
+                    controller.SetUpReward(Rewards);
+                    controller.onOk = new Task(() =>
                     {
-                        onOk?.Invoke();
-                        if (shouldCloseAfterOk) CloseModal(modal);
+                        UnityThread.executeInUpdate(() =>
+                        {
+                            onOk?.Invoke();
+                            if (shouldCloseAfterOk) CloseModal(modal);
+                        });
                     });
-                });
-            },
-            shouldAnimate = shouldAnimate,
-            backdropType = backdropType,
-            shouldDismissOnOutsideClick = false,
-            isSystemModal = isSystemModal,
-            isActionPopup = isActionPopup
-        });
+                },
+                shouldAnimate = shouldAnimate,
+                backdropType = backdropType,
+                shouldDismissOnOutsideClick = false,
+                isSystemModal = isSystemModal,
+                isActionPopup = isActionPopup
+            }));
     }
     public void ShowConfirm(
         string title = "",
@@ -1188,25 +1205,29 @@ public class ModalController : MonoBehaviour
             return;
         }
 
-        OpenModal(
-            _levelUpModal,
-            onModalSpawned: (modal) =>
-            {
-                var popup = modal.GetComponent<PopUpLevelUp>();
-                popup.Show(level);
+        OpenLazyModal(
+            LevelUpModal_Reference,
+            () => _levelUpModal,
+            modal => _levelUpModal = modal,
+            prefab => OpenModal(
+                prefab,
+                onModalSpawned: (modal) =>
+                {
+                    var popup = modal.GetComponent<PopUpLevelUp>();
+                    popup.Show(level);
 
-                var canvas = modal.GetComponent<Canvas>();
-                canvas.sortingOrder = -1;
+                    var canvas = modal.GetComponent<Canvas>();
+                    canvas.sortingOrder = -1;
 
-                popup.FxSortingGroup.sortingLayerName = "Modals";
-                popup.FxSortingGroup.sortingOrder = canvas.sortingOrder - 1;
+                    popup.FxSortingGroup.sortingLayerName = "Modals";
+                    popup.FxSortingGroup.sortingOrder = canvas.sortingOrder - 1;
 
-                _popUpLevelUp = popup;
-            },
-            showPopupAnimation: false,
-            isSystemModal: false,
-            backdropType: ModalBackdropType.None
-        );
+                    _popUpLevelUp = popup;
+                },
+                showPopupAnimation: false,
+                isSystemModal: false,
+                backdropType: ModalBackdropType.None
+            ));
     }
 
     public GameObject ShowLoading()
@@ -1226,31 +1247,97 @@ public class ModalController : MonoBehaviour
     {
         //clear temp modalSpawm after close modal
         _prefabModalPopUp = null;
-    }
-    #region Init load prefab from addressable
-
-    private void LoadModals()
-    {
-        LoadModal(RewardModal_1_Reference, (modal) => _rewardModal_1 = modal);
-        LoadModal(RewardModal_2_Reference, (modal) => _rewardModal_2 = modal);
-        LoadModal(LevelUpModal_Reference, (modal) => _levelUpModal = modal);
-    }
-
-    // Hàm tải từng modal và lưu vào biến
-    private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
-    {
-        modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
+        ReleaseTrackedEntries();
+        if (Instance == this)
         {
-            if (handle.Status == AsyncOperationStatus.Succeeded)
-            {
-                onLoaded(handle.Result);
-                if (Logger.EnableVerboseLogs) Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
-            }
-            else
-            {
-                Debug.LogError($"Failed to load {modalReference.RuntimeKey}.");
-            }
-        };
+            ReleaseModals();
+        }
+    }
+
+    private void RemoveTrackedEntry(ModalConfig config)
+    {
+        if (config == null) return;
+        if (_uiEntries.TryGetValue(config, out var entry))
+        {
+            _uiEntries.Remove(config);
+            UIManager.Instance.RemoveEntry(entry);
+        }
+        else
+        {
+            UIManager.Instance.RemoveEntryByPayload(config);
+        }
+    }
+
+    private void ReleaseTrackedEntries()
+    {
+        if (_uiEntries.Count == 0) return;
+        foreach (var entry in _uiEntries.Values)
+        {
+            UIManager.Instance.RemoveEntry(entry);
+        }
+        _uiEntries.Clear();
+    }
+
+    #region Lazy load prefabs via UIManager
+
+    private void OpenLazyModal(
+        AssetReference modalReference,
+        Func<GameObject> getCached,
+        Action<GameObject> setCached,
+        Action<GameObject> onReady)
+    {
+        var key = UIManager.ResolveKey(modalReference);
+        if (string.IsNullOrEmpty(key))
+        {
+            var fallback = getCached?.Invoke();
+            if (fallback != null) onReady?.Invoke(fallback);
+            return;
+        }
+
+        var cached = getCached?.Invoke();
+        if (cached != null && UIManager.Instance.TryGetCachedPrefab(key, out var activePrefab))
+        {
+            setCached?.Invoke(activePrefab);
+            onReady?.Invoke(activePrefab);
+            return;
+        }
+
+        if (!UIManager.Instance.TryBeginOpen(key))
+        {
+            return;
+        }
+
+        OpenLazyModalAsync(key, setCached, onReady).Forget();
+    }
+
+    private async UniTaskVoid OpenLazyModalAsync(
+        string key,
+        Action<GameObject> setCached,
+        Action<GameObject> onReady)
+    {
+        GameObject prefab = null;
+        try
+        {
+            prefab = await UIManager.Instance.AcquirePrefabAsync(key);
+        }
+        finally
+        {
+            UIManager.Instance.EndOpen(key);
+        }
+
+        if (this == null || prefab == null) return;
+        setCached?.Invoke(prefab);
+        onReady?.Invoke(prefab);
+    }
+
+    private void ReleaseModals()
+    {
+        UIManager.Instance.ReleasePrefab(RewardModal_1_Reference);
+        UIManager.Instance.ReleasePrefab(RewardModal_2_Reference);
+        UIManager.Instance.ReleasePrefab(LevelUpModal_Reference);
+        _rewardModal_1 = null;
+        _rewardModal_2 = null;
+        _levelUpModal = null;
     }
 
     #endregion

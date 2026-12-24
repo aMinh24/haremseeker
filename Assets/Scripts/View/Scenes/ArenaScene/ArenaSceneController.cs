@@ -7,7 +7,7 @@ using System.Collections;
 using System.Linq;
 using Game;
 using NaughtyAttributes;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 
 public class ArenaSceneController : MonoBehaviour
 {
@@ -26,8 +26,8 @@ public class ArenaSceneController : MonoBehaviour
         
         // print($"helo {Common.gameConfig.Arena.lastJointMatch}");
 
-        // var matches = await ServerController.Instance.Rpc.ListMatch(Common.gameConfig.Session, "");
-        // // var matches = await ServerController.Instance.Rpc.ListRsMatchPlayed(Common.gameConfig.Session);
+        // var matches = await ServerController.Instance.RpcClient.ListMatch(Common.gameConfig.Session, "");
+        // // var matches = await ServerController.Instance.RpcClient.ListRsMatchPlayed(Common.gameConfig.Session);
         // var item = matches.First();
         // print( item.Label.Value );
 

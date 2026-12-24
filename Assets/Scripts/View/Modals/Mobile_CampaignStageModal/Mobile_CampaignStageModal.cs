@@ -123,11 +123,11 @@ namespace Mobile.UI
             var rewardIds = new List<string>();
             try
             {
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Campaign?.CurrentMap == null || _stage == null)
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Campaign?.CurrentMap == null || _stage == null)
                 {
                     return;
                 }
-                var rs = await ServerController.Instance.Rpc.CampaignReward(
+                var rs = await ServerController.Instance.RpcClient.CampaignReward(
                     Common.gameConfig.Session,
                     Common.gameConfig.Campaign.CurrentMap.id,
                     _stage.id, modeByCampaignMode[mode], false);

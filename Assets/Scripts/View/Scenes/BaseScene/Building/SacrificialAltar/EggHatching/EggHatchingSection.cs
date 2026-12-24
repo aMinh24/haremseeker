@@ -6,8 +6,8 @@ using System;
 using System.Collections;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
+using HaremSeeker.Contracts;
 
 public class EggHatchingSection : MonoBehaviour
 {
@@ -660,7 +660,7 @@ public class EggHatchingSection : MonoBehaviour
         _throttle.Run(async () =>
         {
             if (_isHatching) return;
-            if (CurrentEggInInventory?.ResourceData == null || BuildingData == null || CurrentEgg == null || pagination == null || ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+            if (CurrentEggInInventory?.ResourceData == null || BuildingData == null || CurrentEgg == null || pagination == null || ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
             {
                 ModalController.Instance?.ShowAlert(LanguageKeys.DialogUnknownErrorTitle.Text(), LanguageKeys.DialogUnknownErrorMsg.Text());
                 return;
@@ -677,7 +677,7 @@ public class EggHatchingSection : MonoBehaviour
             try
             {
                 // Start hatching the egg
-                var rs = await ServerController.Instance.Rpc.StartProduceToMap(
+                var rs = await ServerController.Instance.RpcClient.StartProduceToMap(
                     Common.gameConfig.Session,
                     buildingId,
                     buildingSlot,
@@ -738,7 +738,7 @@ public class EggHatchingSection : MonoBehaviour
             var buildingData = BuildingData;
             var currentEgg = CurrentEgg;
             var currentProgress = currentEgg?.ProductProgress;
-            if (buildingData == null || currentEgg == null || currentProgress == null || ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+            if (buildingData == null || currentEgg == null || currentProgress == null || ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
             {
                 ModalController.Instance?.ShowAlert(LanguageKeys.DialogUnknownErrorTitle.Text(),
                     LanguageKeys.DialogUnknownErrorMsg.Text(), backdropType: ModalBackdropType.DarkOverlay);
@@ -758,7 +758,7 @@ public class EggHatchingSection : MonoBehaviour
             try
             {
                 // Read fresh building state directly without broadcasting redundant full-base UI refreshes
-                var preList = await ServerController.Instance.Rpc.ListResourceOnMap(
+                var preList = await ServerController.Instance.RpcClient.ListResourceOnMap(
                     Common.gameConfig.Session,
                     new[] { buildingId }
                 );
@@ -791,7 +791,7 @@ public class EggHatchingSection : MonoBehaviour
                 }
 
                 // Sequential RPCs to avoid racing on the same building slot
-                var collected = await ServerController.Instance.Rpc.CollectResources(
+                var collected = await ServerController.Instance.RpcClient.CollectResources(
                     Common.gameConfig.Session,
                     buildingId,
                     slotPosition
@@ -804,7 +804,7 @@ public class EggHatchingSection : MonoBehaviour
                     return;
                 }
 
-                var postList = await ServerController.Instance.Rpc.ListResourceOnMap(
+                var postList = await ServerController.Instance.RpcClient.ListResourceOnMap(
                     Common.gameConfig.Session,
                     new[] { buildingId }
                 );
@@ -817,7 +817,7 @@ public class EggHatchingSection : MonoBehaviour
 
                 if (hasActiveTaskForSlot)
                 {
-                    await ServerController.Instance.Rpc.StopProduceToMap(
+                    await ServerController.Instance.RpcClient.StopProduceToMap(
                         Common.gameConfig.Session,
                         buildingId,
                         buildingSlot,

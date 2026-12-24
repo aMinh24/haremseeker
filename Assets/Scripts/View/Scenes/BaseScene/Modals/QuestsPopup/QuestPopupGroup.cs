@@ -5,9 +5,9 @@ using TMPro;
 using System;
 using System.Threading.Tasks;
 using System.Linq;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using System.Collections;
+using HaremSeeker.Contracts;
 
 public class QuestPopupGroup : MonoBehaviour
 {
@@ -233,7 +233,7 @@ public class QuestPopupGroup : MonoBehaviour
 
         try
         {
-            var claimQuestRes = await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, quest.Id);
+            var claimQuestRes = await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, quest.Id);
             print("claimed " + JsonConvert.SerializeObject(claimQuestRes.ToList()));
 
             // Display REWARDs

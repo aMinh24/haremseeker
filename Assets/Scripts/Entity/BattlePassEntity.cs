@@ -1,6 +1,6 @@
 using System.Collections.Generic;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 public class ResourceQuantity
 {

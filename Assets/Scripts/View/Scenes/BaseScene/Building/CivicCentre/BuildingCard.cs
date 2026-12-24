@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using EditorCools;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BuildingCard : MonoBehaviour
 {
@@ -162,7 +162,7 @@ public class BuildingCard : MonoBehaviour
                 print("unit remove from building " +  unitInfo.id);
             }
 
-            var rs = await ServerController.Instance.Rpc.DeleteUnitToMap(
+            var rs = await ServerController.Instance.RpcClient.DeleteUnitToMap(
                 Common.gameConfig.Session,
                 buildingCardData.Id,
                 buildingCardData.Slot,
@@ -305,7 +305,7 @@ public class BuildingCard : MonoBehaviour
         
         try
         {
-            var rs = await ServerController.Instance.Rpc.EstimateStat(
+            var rs = await ServerController.Instance.RpcClient.EstimateStat(
                 Common.gameConfig.Session,
                 userResourceId,
                 property,

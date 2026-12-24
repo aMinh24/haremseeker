@@ -236,7 +236,7 @@ public class GearUpgradeModal : MonoBehaviour
             try
             {
                 var result =
-                    await ServerController.Instance.Rpc.UpgradeGearLevel(Common.gameConfig.Session, unitConfig.resource.Id,
+                    await ServerController.Instance.RpcClient.UpgradeGearLevel(Common.gameConfig.Session, unitConfig.resource.Id,
                         gear.id);
 
                 await GameStorage.ReloadResourceByCategories(new List<ResourceCategories>(){ ResourceCategories.GearLevel, ResourceCategories.Resource, ResourceCategories.Blueprint });

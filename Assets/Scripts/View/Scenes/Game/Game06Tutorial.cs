@@ -192,7 +192,7 @@ namespace Game
                 isGameOver = isGameOver,
                 handCardCount = _showingCards?.Count ?? 0,
                 unitCount = units?.Count ?? 0,
-                blockedNetworkCount = HaremSeeker.Offline.OfflineNetworkGuard.Default.BlockedCount
+                blockedNetworkCount = HaremSeeker.Contracts.NetworkGuard.Default.BlockedCount
             };
             return JsonConvert.SerializeObject(snapshot);
         }

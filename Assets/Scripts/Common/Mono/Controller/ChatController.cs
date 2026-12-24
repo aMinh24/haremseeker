@@ -4,12 +4,12 @@ using System;
 using System.Collections;
 using System.Linq;
 using Constants;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using GameChat;
 using UnityEngine;
 using Exception = System.Exception;
 using Game;
+using HaremSeeker.Contracts;
 
 
 public class ChatController : IReloadable<ChatController.ReloadableDataType>
@@ -196,7 +196,7 @@ public class ChatController : IReloadable<ChatController.ReloadableDataType>
         {
             _recentPlayers = new List<UserInfoData>();
 
-            var rs = await ServerController.Instance.Rpc.ListRecentRsMatchPlayed(Common.gameConfig.Session);
+            var rs = await ServerController.Instance.RpcClient.ListRecentRsMatchPlayed(Common.gameConfig.Session);
             var userByIds = rs
                 .Where(id => !string.IsNullOrEmpty(id))
                 .ToDictionary<string, string, UserInfoData>(id => id, id => null);
@@ -250,7 +250,7 @@ public class ChatController : IReloadable<ChatController.ReloadableDataType>
     public static async Task<List<UserInfoData>> GetStrangerUsers()//get person strangers
     {
         List<UserInfoData> userStrangers = new List<UserInfoData>();
-        var result = await ServerController.Instance.Rpc.ListChannelByMode(Common.gameConfig.Session,Common.gameConfig.Owner.id);
+        var result = await ServerController.Instance.RpcClient.ListChannelByMode(Common.gameConfig.Session,Common.gameConfig.Owner.id);
         var users = await ServerController.Instance.Client.GetUsersAsync(
             Common.gameConfig.Session,
             result 
@@ -1109,7 +1109,7 @@ public class ChatController : IReloadable<ChatController.ReloadableDataType>
     {
         try
         {
-           //  var userIds = await ServerController.Instance.Rpc.ListUserBySearch(
+           //  var userIds = await ServerController.Instance.RpcClient.ListUserBySearch(
            //      Common.gameConfig.Session,
            //      username
            //  );
@@ -1173,7 +1173,7 @@ public class ChatController : IReloadable<ChatController.ReloadableDataType>
     
     public IEnumerator AutoReload()
     {
-        if (OfflineNetworkGuard.Default != null || ServerController.Instance?.Socket == null || ServerController.Instance.Socket is OfflineSocket)
+        if (ServerController.Instance?.ActiveBackendMode == BackendMode.Offline || ServerController.Instance?.Socket == null)
             yield break;
         if (_lastReloadedAt == null) yield break;
         while (true)

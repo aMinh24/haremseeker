@@ -5,9 +5,9 @@ using System.Linq;
 using System;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
-using HaremSeeker.Offline;
 using TMPro;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 public class BuildingConstructionSection : MonoBehaviour
 {
@@ -312,7 +312,7 @@ public class BuildingConstructionSection : MonoBehaviour
                 var resourceId = CurrentItemInInventory != null ? CurrentItemInInventory.frameData.ResourceId : "";
                 print("resourceId" + resourceId);
                 
-                var rs = await ServerController.Instance.Rpc.BuildingGacha(Common.gameConfig.Session, resourceId);
+                var rs = await ServerController.Instance.RpcClient.BuildingGacha(Common.gameConfig.Session, resourceId);
                 if (rs.Count() > 0)
                 {
                     var newBuildingIdList = rs.ToList();
@@ -321,7 +321,7 @@ public class BuildingConstructionSection : MonoBehaviour
                     {
                         // var building = Common.gameConfig.GameStorage.Buildings.GetValueOrDefault(buildingId);
                         var buildingRs =
-                            await ServerController.Instance.Rpc.ListResource(Common.gameConfig.Session, "building");
+                            await ServerController.Instance.RpcClient.ListResource(Common.gameConfig.Session, "building");
                         var building = buildingRs.ToList().Find((building) => building.Id == buildingId);
 
                         ModalController.Instance.ShowObtainableBuilding(building);

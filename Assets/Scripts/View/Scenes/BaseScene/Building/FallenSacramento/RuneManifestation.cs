@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using dnntung.Tutorial;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
+using HaremSeeker.Contracts;
 
 public class RuneManifestation : MonoBehaviour {
     [Header("UI")]
@@ -55,7 +56,7 @@ public class RuneManifestation : MonoBehaviour {
         {
             if (TutorialSignalHandler.Instance != null) TutorialSignalHandler.Instance.enabled = false;
             var acquiredCards =
-                await ServerController.Instance.Rpc.CardGacha(Common.gameConfig.Session, totalCardToGen);
+                await ServerController.Instance.RpcClient.CardGacha(Common.gameConfig.Session, totalCardToGen);
             
             var list = acquiredCards.Select(x => new ObtainableItem() { id = x }).ToList();
             
@@ -156,10 +157,12 @@ public class RuneManifestation : MonoBehaviour {
 
     }
 
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
         if (
-            !categories.Contains(ResourceCategories.Resource)
+            categories == null || !categories.Contains(ResourceCategories.Resource)
         ) return; 
         
         if (!gameObject.activeInHierarchy) return;
@@ -171,7 +174,10 @@ public class RuneManifestation : MonoBehaviour {
 
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, RuneManifestation>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         
         openBtn.onClick.AddListener(() => { GenCard(1); });
         openMultipleBtn.onClick.AddListener(() => { GenCard(5); });
@@ -179,7 +185,8 @@ public class RuneManifestation : MonoBehaviour {
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
     
     #endregion

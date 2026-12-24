@@ -5,8 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine.UI;
 using EditorCools;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 public class QuestsPopupController : MonoBehaviour
 {
@@ -43,7 +43,7 @@ public class QuestsPopupController : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.ListAchievement(Common.gameConfig.Session);
+            var rs = await ServerController.Instance.RpcClient.ListAchievement(Common.gameConfig.Session);
             Logger.Info("rs quest", JsonConvert.SerializeObject(rs));
             return rs;
         }

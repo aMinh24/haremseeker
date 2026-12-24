@@ -7,13 +7,13 @@ using Constants;
 using Game;
 using Game.Constants;
 using Mobile.UI.Modals;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using HaremSeeker.Contracts;
 
 public class ArenaController: GameModeController
 {
@@ -1411,7 +1411,7 @@ public class ArenaController: GameModeController
             else
             {
                 Logger.InvalidInfo("AnswerChallengeRequest", $"Request cancelled {IncomingCustomMatch.Host.id}");
-                ServerController.Instance.Rpc.CancelChallengeMatch(
+                ServerController.Instance.RpcClient.CancelChallengeMatch(
                     Common.gameConfig.Session,
                     IncomingCustomMatch.MatchId,
                     IncomingCustomMatch.Host.id
@@ -1448,7 +1448,7 @@ public class ArenaController: GameModeController
 
             Logger.NotificationInfo("CreateArenaChallengeRequest", $"Sending challenge to {playerArenaData.name} ({playerArenaData.id})");
 
-            await ServerController.Instance.Rpc.ChallengeMatch(Common.gameConfig.Session, CurrentCustomMatch.MatchId, playerArenaData.id, password);
+            await ServerController.Instance.RpcClient.ChallengeMatch(Common.gameConfig.Session, CurrentCustomMatch.MatchId, playerArenaData.id, password);
             return true;
 
         }
@@ -1561,7 +1561,7 @@ public class ArenaController: GameModeController
             if(CurrentCustomMatch != null){
                CurrentCustomMatch.maxWatcherCount = matchData.maxWatcherCount;
             }
-            var match = await ServerController.Instance.Rpc.CreateMatch(Common.gameConfig.Session, matchPayload);
+            var match = await ServerController.Instance.RpcClient.CreateMatch(Common.gameConfig.Session, matchPayload);
             Logger.Info("CreateArenaMatch -> matchData", JsonConvert.SerializeObject(match));
             Logger.NotificationInfo("CreateArenaMatch", $"New match created | {matchData.MatchId}");
 

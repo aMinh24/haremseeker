@@ -5,8 +5,8 @@ using System;
 using TMPro;
 using System.Collections;
 using System.Linq;
-using HaremSeeker.Offline;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 public class FormController : MonoBehaviour
 {
@@ -113,7 +113,7 @@ public class FormController : MonoBehaviour
 
     public void OnLinkClicked()
     {
-        OfflineNetworkGuard.Default.RecordBlocked("FormController.OnLinkClicked", "External URL disabled in offline mode");
+        NetworkGuard.Default.RecordBlocked("FormController.OnLinkClicked", "External URL disabled in offline mode");
         Debug.Log("[Offline] External privacy link disabled in offline mode.");
     }
 }

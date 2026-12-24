@@ -284,8 +284,8 @@ namespace HaremSeeker.PlayModeTests
                     Assert.IsNotNull(serverType, "Expected ServerController type to exist.");
                     object serverCtrl = PlayModeTestHarness.GetStaticMemberValue(serverType, "Instance");
                     Assert.IsNotNull(serverCtrl, "Expected ServerController.Instance to be initialized.");
-                    object liveRpc = PlayModeTestHarness.GetMemberValue(serverCtrl, "Rpc");
-                    Assert.IsNotNull(liveRpc, "Expected ServerController.Instance.Rpc to be initialized.");
+                    object liveRpc = PlayModeTestHarness.GetMemberValue(serverCtrl, "RpcClient");
+                    Assert.IsNotNull(liveRpc, "Expected ServerController.Instance.RpcClient to be initialized.");
 
                     Type storageType = PlayModeTestHarness.FindType("HaremSeeker.Offline.OfflineStorageRepository");
                     Type authType = PlayModeTestHarness.FindType("HaremSeeker.Offline.OfflineAuthProvider");

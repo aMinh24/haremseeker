@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
@@ -37,7 +38,10 @@ namespace Game.WaveDefense.UI
                     Common.gameConfig.WaveDefense.TicketCount,
                     GameConfig.MAX_WAVE_DEFENSE_TICKET, false, false);
             }
-            GameStorage.AddRefreshEvent(HandleOnResourceChanged);
+            _refreshSub?.Dispose();
+            _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, TicketCounter>(
+                this,
+                static (self, msg) => self.HandleOnResourceChanged(msg.Categories));
 
             if (_timer != null)
             {
@@ -54,9 +58,9 @@ namespace Game.WaveDefense.UI
             var shouldCountdown = false;
             try
             {
-                if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+                if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
                 {
-                    var rs = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
+                    var rs = await ServerController.Instance.RpcClient.WaveDefenseTicket(Common.gameConfig.Session);
                     Logger.Info("TicketCounter -> WaveDefenseTicket", JsonConvert.SerializeObject(rs));
                     var firstTime = rs?.LastOrDefault();
                     Logger.Info("TicketCounter -> firstTime", firstTime);
@@ -96,9 +100,11 @@ namespace Game.WaveDefense.UI
         }
 
 
-        private void HandleOnResourceChanged(List<ResourceCategories> resourceCategories)
+        private ISubscription _refreshSub;
+
+        private void HandleOnResourceChanged(IReadOnlyList<ResourceCategories> resourceCategories)
         {
-            if (!resourceCategories.Contains(ResourceCategories.Resource)) return;
+            if (resourceCategories == null || !resourceCategories.Contains(ResourceCategories.Resource)) return;
             Common.gameConfig.WaveDefense.SetTicket(GameStorage.GetResourceQuantity(Resources.WaveDefenseTicket));
             if ((WaveDefenseController.HasEnoughTicket || _timer.IsCoutingDown) && _runningGetter != null)
             {
@@ -109,7 +115,8 @@ namespace Game.WaveDefense.UI
 
         private void OnDestroy()
         {
-            GameStorage.RemoveRefreshEvent(HandleOnResourceChanged);
+            _refreshSub?.Dispose();
+            _refreshSub = null;
             if (_timer == null) return;
             _timer.T_OnTimeOut -= HandleOnTimeOut;
         }

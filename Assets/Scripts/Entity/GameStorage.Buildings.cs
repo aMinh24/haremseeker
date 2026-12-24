@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 
 public partial class GameStorage
 {
@@ -22,7 +22,7 @@ public partial class GameStorage
 		};
 		
 		try {
-			var rs = await ServerController.Instance.Rpc.GetCastle(
+			var rs = await ServerController.Instance.RpcClient.GetCastle(
 				Common.gameConfig.Session
 			);
 			if (rs != null)

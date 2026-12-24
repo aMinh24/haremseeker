@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -549,14 +549,14 @@ public class DevResourceCheatPanel : MonoBehaviour
         _isBusy = true;
         try
         {
-            var router = GetActiveRouter();
-            if (router == null)
+            var rpcClient = GetActiveRpcClient();
+            if (rpcClient == null)
             {
                 SetStatus("Chưa khởi tạo ServerController offline.", new Color(1f, 0.55f, 0.45f, 1f));
                 return;
             }
 
-            await router.DevGrantFullPack(Common.gameConfig?.Session);
+            await rpcClient.DevGrantFullPack(Common.gameConfig?.Session);
             await ReloadLiveUiStateAsync();
             RefreshLiveCounts();
             SetStatus("Đã cộng FULL PACK — Lưu & cập nhật UI thành công!", TextSuccessColor);
@@ -583,14 +583,14 @@ public class DevResourceCheatPanel : MonoBehaviour
         _isBusy = true;
         try
         {
-            var router = GetActiveRouter();
-            if (router == null)
+            var rpcClient = GetActiveRpcClient();
+            if (rpcClient == null)
             {
                 SetStatus("Chưa khởi tạo ServerController offline.", new Color(1f, 0.55f, 0.45f, 1f));
                 return;
             }
 
-            await router.DevGrantResources(Common.gameConfig?.Session, grants, addHeroXp, addWaveTickets, addLightFuel);
+            await rpcClient.DevGrantResources(Common.gameConfig?.Session, grants, addHeroXp, addWaveTickets, addLightFuel);
             await ReloadLiveUiStateAsync();
             RefreshLiveCounts();
             SetStatus($"Đã cộng {summary} — Lưu & cập nhật UI thành công!", TextSuccessColor);
@@ -606,9 +606,9 @@ public class DevResourceCheatPanel : MonoBehaviour
         }
     }
 
-    private static OfflineRpcRouter GetActiveRouter()
+    private static IRpcClient GetActiveRpcClient()
     {
-        return ServerController.Instance?.Rpc?.Router;
+        return ServerController.Instance?.RpcClient;
     }
 
     private static async Task ReloadLiveUiStateAsync()
@@ -632,13 +632,13 @@ public class DevResourceCheatPanel : MonoBehaviour
 
     private void RefreshLiveCounts()
     {
-        var router = GetActiveRouter();
+        var rpcClient = GetActiveRpcClient();
         Dictionary<string, int> snapshot = null;
         int heroLv = 1, heroXp = 0, heroNext = 100, wave = 0, fuel = 0;
 
-        if (router != null)
+        if (rpcClient != null)
         {
-            snapshot = router.DevGetResourceSnapshot(out heroLv, out heroXp, out heroNext, out wave, out fuel);
+            snapshot = rpcClient.DevGetResourceSnapshot(out heroLv, out heroXp, out heroNext, out wave, out fuel);
         }
 
         for (int i = 0; i < _rowRefreshes.Count; i++)

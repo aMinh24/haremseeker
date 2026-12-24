@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 
 /// <summary>
@@ -70,7 +71,7 @@ namespace Game
                             s != null && s.id == x.unitInfo.id && !string.IsNullOrEmpty(s.userResourceId));
                         if (matchedSpec != null)
                         {
-                            x = new UnitConfig(new HaremSeeker.Offline.RpcResource
+                            x = new UnitConfig(new HaremSeeker.Contracts.RpcResource
                             {
                                 Id = matchedSpec.userResourceId,
                                 ResourceId = x.unitInfo.id

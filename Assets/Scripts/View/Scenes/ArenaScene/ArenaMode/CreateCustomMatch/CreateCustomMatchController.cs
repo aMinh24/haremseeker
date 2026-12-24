@@ -8,11 +8,11 @@ using UnityEngine.UI;
 using System.Threading.Tasks;
 using Game;
 using GameChat;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using NaughtyAttributes;
 using Unity.VisualScripting;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 public class CreateCustomMatchController : MonoBehaviour
 {

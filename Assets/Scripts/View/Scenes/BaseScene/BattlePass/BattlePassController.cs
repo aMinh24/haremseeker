@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;
@@ -11,6 +10,7 @@ using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BattlePassController : MonoBehaviour
 {
@@ -216,7 +216,7 @@ public class BattlePassController : MonoBehaviour
         try
         {
             var claimQuestRes =
-                await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
+                await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
             print("claimed " + JsonConvert.SerializeObject(claimQuestRes.ToList()));
             await OnClaimSuccess?.Invoke();
 

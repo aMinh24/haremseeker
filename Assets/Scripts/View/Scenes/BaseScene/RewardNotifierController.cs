@@ -76,7 +76,7 @@ public class RewardNotifierController : MonoBehaviour
     {
         var hasReward = false;
         
-        var rs = await ServerController.Instance.Rpc.ListAchievement(
+        var rs = await ServerController.Instance.RpcClient.ListAchievement(
             Common.gameConfig.Session,
             category: category.ToString()
         );

@@ -306,7 +306,7 @@ public class UpgradeInfoGear : MonoBehaviour
             upgradeBtn.interactable = false;
         try
         {
-           var upgradedLevel = await ServerController.Instance.Rpc.UpgradeGearLevel(Common.gameConfig.Session, unitConfig.resource.Id,
+           var upgradedLevel = await ServerController.Instance.RpcClient.UpgradeGearLevel(Common.gameConfig.Session, unitConfig.resource.Id,
               _gear.id);
            if (this == null) return;
            Logger.NotificationInfo("Upgrade result" ,upgradedLevel.ToString());

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using HaremSeeker.Contracts;
 
 namespace HaremSeeker.Offline
 {

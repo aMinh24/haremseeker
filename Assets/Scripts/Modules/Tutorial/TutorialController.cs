@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 namespace dnntung.Tutorial
 {
@@ -359,7 +360,9 @@ namespace dnntung.Tutorial
                 IsBroadcasting = false;    
                 return;
             }
-            OnNewSignal?.Invoke(_queue.Peek());
+            var signal = _queue.Peek();
+            GameMessenger.Global.Publish(new TutorialSignalMessage(signal));
+            OnNewSignal?.Invoke(signal);
         }
         
         public void BroadcastLatestSignal(bool shouldGetCurrentMission = false)
@@ -484,7 +487,7 @@ namespace dnntung.Tutorial
             // so persist completion and emit AchievementCompleted directly once the mission's tasks are all done.
             if (missionProgress.IsCompleted)
             {
-                _ = ServerController.Instance?.Rpc?.Router?.MarkTutorialMissionCompleted(Common.gameConfig?.Session, missionId);
+                _ = ServerController.Instance?.RpcClient?.MarkTutorialMissionCompleted(Common.gameConfig?.Session, missionId);
                 HandleOnNewAchievement(new AchievementAcquiredData()
                 {
                     AchievementId = missionId
@@ -530,14 +533,14 @@ namespace dnntung.Tutorial
         private async Task TryClaimMission(string missionId, RpcAchievement tutorialAchive)
         {
             if (_data?.Progress == null || tutorialAchive == null || string.IsNullOrEmpty(missionId)) return;
-            if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
+            if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null) return;
 
             var missionIndex = _data.Progress.FindIndex(i => i != null && i.Id == missionId);
             if (missionIndex < 0) return;
             if (SafeCheckIsClaimed(tutorialAchive)) return;
             if (_data.Progress[missionIndex].IsCompleted && SafeCheckCanClaim(tutorialAchive))
             {
-                await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, missionId);
+                await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, missionId);
             }
         }
 

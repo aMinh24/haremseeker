@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -76,7 +76,7 @@ public partial class GameStorage
 		try
 		{
 			var unitResourceIds = Common.gameConfig.GameStorage.Units.Select(x => x.Value.Id);
-			var gameUnitCards = await ServerController.Instance.Rpc.ListResourceOnUnit( Common.gameConfig.Session, unitResourceIds.ToArray());
+			var gameUnitCards = await ServerController.Instance.RpcClient.ListResourceOnUnit( Common.gameConfig.Session, unitResourceIds.ToArray());
 		
 			//clear all account cards
 			Common.gameConfig.ResetAccountCard();
@@ -124,7 +124,7 @@ public partial class GameStorage
 			Common.print($"SyncCardToServer {Common.objectToJson(unitCards)}");
 			
 			var unitResourceIds = Common.gameConfig.GameStorage.Units.Select(x => x.Value.Id);
-			var gameUnitCards = await ServerController.Instance.Rpc.ListResourceOnUnit( Common.gameConfig.Session, unitResourceIds.ToArray() );
+			var gameUnitCards = await ServerController.Instance.RpcClient.ListResourceOnUnit( Common.gameConfig.Session, unitResourceIds.ToArray() );
 
 			var addCardList = new List<Dictionary<string, string>>();
 		
@@ -139,7 +139,7 @@ public partial class GameStorage
 				foreach (var card in currentCards)
 				{
 					if(newCardIds.Contains(card.Id)) continue;
-					if(!await ServerController.Instance.Rpc.DeleteResourceToUnit(Common.gameConfig.Session, unitUuid, card.Id)) return false;
+					if(!await ServerController.Instance.RpcClient.DeleteResourceToUnit(Common.gameConfig.Session, unitUuid, card.Id)) return false;
 				}
 			
 				foreach (var newCardId in newCardIds)
@@ -157,7 +157,7 @@ public partial class GameStorage
 				var unitUuid = item.Keys.First();
 				var newCardId = item.Values.First();
 				Common.print($" adding card {newCardId} > unit {unitUuid}");
-				if(!await ServerController.Instance.Rpc.AddResourceToUnit(Common.gameConfig.Session, unitUuid, newCardId)) return false;
+				if(!await ServerController.Instance.RpcClient.AddResourceToUnit(Common.gameConfig.Session, unitUuid, newCardId)) return false;
 			}
 
 			if(!Common.gameConfig.GameStorage.syncCardToServer)

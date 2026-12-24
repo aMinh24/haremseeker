@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using HaremSeeker.Contracts;
 
 namespace Game.TowerMode
 {
@@ -17,12 +18,12 @@ namespace Game.TowerMode
             try
             {
                 if (PlayerData == null || opponentData == null) return false;
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return false;
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null) return false;
 
                 var hasLowerRank = PlayerData.rank > opponentData.rank;
                 if (hasLowerRank)
                 {
-                    var updated = await ServerController.Instance.Rpc.UpdateTowerClimb(
+                    var updated = await ServerController.Instance.RpcClient.UpdateTowerClimb(
                         Common.gameConfig.Session,
                         opponentData.id
                     );
@@ -46,10 +47,10 @@ namespace Game.TowerMode
             var rsList = new List<PlayerTowerModeData>();
             try
             {
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
                     return rsList;
 
-                var surroundingUsersData = await ServerController.Instance.Rpc.ListTowerClimbAroundUser(Common.gameConfig.Session);
+                var surroundingUsersData = await ServerController.Instance.RpcClient.ListTowerClimbAroundUser(Common.gameConfig.Session);
                 if (surroundingUsersData?.OwnerData != null && PlayerData != null)
                 {
                     var myTowerData = PlayerTowerModeData.FromRPCTowerClimb(surroundingUsersData.OwnerData);
@@ -70,7 +71,7 @@ namespace Game.TowerMode
                     playerIds.Add(playerTowerData.id);
                 }
 
-                IEnumerable<HaremSeeker.Offline.IApiUser> resolvedUsers = null;
+                IEnumerable<HaremSeeker.Contracts.IApiUser> resolvedUsers = null;
                 if (ServerController.Instance.Client != null && playerIds.Count > 0)
                 {
                     var rs = await ServerController.Instance.Client.GetUsersAsync(
@@ -266,15 +267,15 @@ namespace Game.TowerMode
             try
             {
                 if (PlayerData == null) return false;
-                if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+                if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
                 {
                     if (isFirstSave)
                     {
-                        await ServerController.Instance.Rpc.RegisterTowerClimb(Common.gameConfig.Session, PlayerData);
+                        await ServerController.Instance.RpcClient.RegisterTowerClimb(Common.gameConfig.Session, PlayerData);
                     }
                     else
                     {
-                        await ServerController.Instance.Rpc.StoreDataTowerClimb(Common.gameConfig.Session, PlayerData);
+                        await ServerController.Instance.RpcClient.StoreDataTowerClimb(Common.gameConfig.Session, PlayerData);
                     }
                 }
                 await base.SavePlayerData(JsonConvert.SerializeObject(PlayerData));

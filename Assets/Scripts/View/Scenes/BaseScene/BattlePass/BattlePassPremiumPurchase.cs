@@ -3,11 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BattlePassPremiumPurchase : MonoBehaviour
 {
@@ -97,7 +97,7 @@ public class BattlePassPremiumPurchase : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.UnlockBattlePassPremium(Common.gameConfig.Session, BattlePass.Id, false);
+            var rs = await ServerController.Instance.RpcClient.UnlockBattlePassPremium(Common.gameConfig.Session, BattlePass.Id, false);
 
             return true;
 
@@ -114,7 +114,7 @@ public class BattlePassPremiumPurchase : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.UnlockBattlePassPremium(Common.gameConfig.Session, BattlePass.Id, true);
+            var rs = await ServerController.Instance.RpcClient.UnlockBattlePassPremium(Common.gameConfig.Session, BattlePass.Id, true);
 
             return true;
 

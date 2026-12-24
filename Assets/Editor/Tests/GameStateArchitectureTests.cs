@@ -6,6 +6,7 @@ using HaremSeeker.Core.State;
 using HaremSeeker.Offline;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using HaremSeeker.Contracts;
 
 namespace HaremSeeker.Editor.Tests
 {

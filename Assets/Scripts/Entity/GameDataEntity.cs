@@ -7,10 +7,10 @@ using Constants;
 using Game;
 using Game.Rougelike.Entities;
 using JetBrains.Annotations;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 
 [Serializable]

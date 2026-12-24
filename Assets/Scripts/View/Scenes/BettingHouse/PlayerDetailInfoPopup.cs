@@ -6,12 +6,12 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using HaremSeeker.Offline;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
 using NaughtyAttributes;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 public class PlayerDetailInfoPopup : MonoBehaviour
 {

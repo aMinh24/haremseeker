@@ -4,11 +4,11 @@ using System.Linq;
 using System.Threading.Tasks;
 using BaseTutorial;
 using HaremSeeker.Core.Messaging;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 using TaskStatus = BaseTutorial.TaskStatus;
 
 [Serializable]
@@ -235,6 +235,7 @@ public partial class GameStorage
 	}
 
 
+	[Obsolete("Use GameMessenger.Global.Subscribe<ResourcesRefreshedMessage> instead.")]
 	public static void AddRefreshEvent(RefreshResourceDelegate action)
 	{
 		var gameStorage = Common.gameConfig.GameStorage;
@@ -242,6 +243,7 @@ public partial class GameStorage
 		gameStorage._refreshDelegates.Add(action);
 	}
 
+	[Obsolete("Use GameMessenger.Global.Subscribe<ResourcesRefreshedMessage> instead.")]
 	public static void RemoveRefreshEvent(RefreshResourceDelegate action)
 	{
 		var gameStorage = Common.gameConfig.GameStorage;
@@ -284,7 +286,7 @@ public partial class GameStorage
 	{
 		try
 		{
-			var rs = await ServerController.Instance.Rpc.ListAchievement(Common.gameConfig.Session);
+			var rs = await ServerController.Instance.RpcClient.ListAchievement(Common.gameConfig.Session);
 			if (rs is { Count: > 0 }) Common.gameConfig.GameStorage.QuestDictionary = rs;
 			return true;
 		}
@@ -340,7 +342,7 @@ public partial class GameStorage
 	// {
 	// 	try
 	// 	{
-	// 		var rs = await ServerController.Instance.Rpc.ListAchievement(
+	// 		var rs = await ServerController.Instance.RpcClient.ListAchievement(
 	// 			Common.gameConfig.Session,
 	// 			category: category.ToString()
 	// 		);
@@ -360,7 +362,7 @@ public partial class GameStorage
 	{
 		try
 		{
-			var rs = await ServerController.Instance.Rpc.ListAchievement(
+			var rs = await ServerController.Instance.RpcClient.ListAchievement(
 				Common.gameConfig.Session,
 				category: category
 			);
@@ -380,7 +382,7 @@ public partial class GameStorage
 	{
 		try
 		{
-			var rs = await ServerController.Instance.Rpc.ListAchievement(
+			var rs = await ServerController.Instance.RpcClient.ListAchievement(
 				Common.gameConfig.Session,
 				achievementId: id
 			);
@@ -403,6 +405,7 @@ public partial class GameStorage
 	// Quest Refresh
 	private List<Action<bool,bool>> questDelegateList = new List<Action<bool,bool>>(){};
 
+	[Obsolete("Use GameMessenger.Global.Subscribe<QuestNotifyMessage> instead.")]
 	public static void AddQuestNotifyEvent(Action<bool,bool> action)
 	{
 		var gameStorage = Common.gameConfig.GameStorage;
@@ -410,6 +413,7 @@ public partial class GameStorage
 		gameStorage.questDelegateList.Add(action);
 	}
 
+	[Obsolete("Use GameMessenger.Global.Subscribe<QuestNotifyMessage> instead.")]
 	public static void RemoveQuestNotifyEvent(Action<bool,bool> action)
 	{
 		var gameStorage = Common.gameConfig.GameStorage;
@@ -521,7 +525,7 @@ public partial class GameStorage
 		if (serverConfig is not null && !(DateTime.Now.Subtract(serverConfig.lastUpdateTime).TotalHours > 1))
 			return serverConfig;
 		
-		var stringConfig = await ServerController.Instance.Rpc.GetParameter( "game_config");
+		var stringConfig = await ServerController.Instance.RpcClient.GetParameter( "game_config");
 		serverConfig = string.IsNullOrEmpty(stringConfig) ? new ServerConfig() { debugMode = false, lastUpdateTime = DateTime.Now} : Common.jsonToObject<ServerConfig>(stringConfig);
 		Common.gameConfig.GameStorage._serverConfig = serverConfig;
 
@@ -535,7 +539,7 @@ public partial class GameStorage
 		if (serverConfig is not null && !(DateTime.Now.Subtract(serverConfig.lastUpdateTime).TotalHours > 1))
 			return serverConfig;
 		
-		var stringConfig = await ServerController.Instance.Rpc.GetParameter( "unit_level_upgrade_resource");
+		var stringConfig = await ServerController.Instance.RpcClient.GetParameter( "unit_level_upgrade_resource");
 		serverConfig = string.IsNullOrEmpty(stringConfig) ? new UnitLevelUpgradeResourceConfig() { lastUpdateTime = DateTime.Now} : Common.jsonToObject<UnitLevelUpgradeResourceConfig>(stringConfig);
 		
 		Common.gameConfig.GameStorage.unitLevelUpgradeResourceConfig = serverConfig;

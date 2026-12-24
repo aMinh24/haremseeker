@@ -34,6 +34,7 @@ namespace HaremSeeker.Core.Assets
             public AsyncOperationHandle Handle;
             public UnityEngine.Object Asset;
             public AssetLifetimeScope Scope;
+            public GameScenes? OwnerScene;
             public int RefCount;
             public bool HeldBySceneScope;
             public bool IsReleased;
@@ -56,6 +57,7 @@ namespace HaremSeeker.Core.Assets
             public GameObject Instance;
             public string Key;
             public AssetLifetimeScope Scope;
+            public GameScenes? OwnerScene;
             public bool UsesAddressablesRelease;
             public Action ReleaseOverride;
             public bool IsReleased;
@@ -174,7 +176,13 @@ namespace HaremSeeker.Core.Assets
                 Debug.Log($"[AssetService] OnBeforeSceneUnload: {fromScene?.ToString() ?? "null"} -> {toScene}");
             }
 
-            ReleaseSceneScope();
+            var preserveBaseScene = BaseSceneHost.IsSuspended;
+            _currentScene = toScene;
+
+            if (!preserveBaseScene)
+            {
+                ReleaseSceneScope();
+            }
         }
 
         public void OnAfterSceneLoaded(GameScenes scene)
@@ -195,10 +203,16 @@ namespace HaremSeeker.Core.Assets
 
         public void ReleaseSceneScope()
         {
+            ReleaseSceneScope(null);
+        }
+
+        public void ReleaseSceneScope(GameScenes? sceneToRelease = null)
+        {
             var keysToProcess = new List<AssetCacheKey>();
             foreach (var pair in _activeEntries)
             {
-                if (pair.Value.Scope == AssetLifetimeScope.Scene)
+                if (pair.Value.Scope == AssetLifetimeScope.Scene &&
+                    (!sceneToRelease.HasValue || pair.Value.OwnerScene == sceneToRelease.Value))
                 {
                     keysToProcess.Add(pair.Key);
                 }
@@ -214,6 +228,36 @@ namespace HaremSeeker.Core.Assets
 
                 entry.HeldBySceneScope = false;
                 DeactivateEntry(entry, allowWarmSpineCache: true);
+            }
+
+            if (sceneToRelease.HasValue)
+            {
+                List<GameObject> instancesToRelease = null;
+                foreach (var pair in _activeInstances)
+                {
+                    if (pair.Value.Scope == AssetLifetimeScope.Scene &&
+                        pair.Value.OwnerScene == sceneToRelease.Value)
+                    {
+                        if (instancesToRelease == null)
+                        {
+                            instancesToRelease = new List<GameObject>();
+                        }
+                        instancesToRelease.Add(pair.Key);
+                    }
+                }
+
+                if (instancesToRelease != null)
+                {
+                    for (var i = 0; i < instancesToRelease.Count; i++)
+                    {
+                        var instKey = instancesToRelease[i];
+                        if (_activeInstances.TryGetValue(instKey, out var record))
+                        {
+                            _activeInstances.Remove(instKey);
+                            ReleaseInstanceRecord(record);
+                        }
+                    }
+                }
             }
 
             PruneDeadInstances();
@@ -491,6 +535,7 @@ namespace HaremSeeker.Core.Assets
                 Instance = instance,
                 Key = key ?? string.Empty,
                 Scope = scope,
+                OwnerScene = scope == AssetLifetimeScope.Scene ? _currentScene : (GameScenes?)null,
                 UsesAddressablesRelease = usesAddressablesRelease,
                 ReleaseOverride = releaseOverride,
                 IsReleased = false
@@ -595,6 +640,7 @@ namespace HaremSeeker.Core.Assets
                 Handle = handle,
                 Asset = asset,
                 Scope = scope,
+                OwnerScene = scope == AssetLifetimeScope.Scene ? _currentScene : (GameScenes?)null,
                 RefCount = 0,
                 HeldBySceneScope = holdBySceneScope && scope == AssetLifetimeScope.Scene,
                 IsReleased = false,
@@ -972,6 +1018,7 @@ namespace HaremSeeker.Core.Assets
                 Handle = handle,
                 Asset = asset,
                 Scope = scope,
+                OwnerScene = scope == AssetLifetimeScope.Scene ? _currentScene : (GameScenes?)null,
                 RefCount = 0,
                 HeldBySceneScope = (holdBySceneScope || inFlight.CoroutineNeedsSceneHold) && scope == AssetLifetimeScope.Scene,
                 IsReleased = false,
@@ -1031,6 +1078,7 @@ namespace HaremSeeker.Core.Assets
                         Handle = warmHandle,
                         Asset = warmAsset,
                         Scope = requestedScope,
+                        OwnerScene = requestedScope == AssetLifetimeScope.Scene ? _currentScene : (GameScenes?)null,
                         RefCount = 0,
                         HeldBySceneScope = holdBySceneScope && requestedScope == AssetLifetimeScope.Scene,
                         IsReleased = false,
@@ -1114,11 +1162,13 @@ namespace HaremSeeker.Core.Assets
             if (requestedScope == AssetLifetimeScope.Persistent)
             {
                 entry.Scope = AssetLifetimeScope.Persistent;
+                entry.OwnerScene = null;
                 entry.HeldBySceneScope = false;
             }
             else if (requestedScope == AssetLifetimeScope.Manual && entry.Scope == AssetLifetimeScope.Scene)
             {
                 entry.Scope = AssetLifetimeScope.Manual;
+                entry.OwnerScene = null;
                 entry.HeldBySceneScope = false;
             }
         }

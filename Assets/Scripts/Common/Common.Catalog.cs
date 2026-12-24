@@ -6,9 +6,9 @@ using BaseTutorial;
 using Game;
 using Game.Rougelike.Entities;
 using Game.WaveDefense.Entities;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 using RegexMatch = System.Text.RegularExpressions.Match;
 
 public partial class Common

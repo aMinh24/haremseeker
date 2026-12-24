@@ -6,13 +6,13 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Game;
 using Game.Generator;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BettingHouseController : MonoBehaviour
 {
@@ -248,7 +248,7 @@ public class BettingHouseController : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.GetBettingMatch(Common.gameConfig.Session);
+            var rs = await ServerController.Instance.RpcClient.GetBettingMatch(Common.gameConfig.Session);
             if (rs != null)
             {
                 BettingMatch = rs.Item1;
@@ -276,7 +276,7 @@ public class BettingHouseController : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.PlaceBettingMatch(
+            var rs = await ServerController.Instance.RpcClient.PlaceBettingMatch(
                 Common.gameConfig.Session,
                 BettingMatch.Id,
                 betUserId
@@ -297,7 +297,7 @@ public class BettingHouseController : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.ClaimBettingMatch(
+            var rs = await ServerController.Instance.RpcClient.ClaimBettingMatch(
                 Common.gameConfig.Session
             );
             if (rs != null)
@@ -398,7 +398,7 @@ public class BettingHouseController : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.GetBetOpponentData(
+            var rs = await ServerController.Instance.RpcClient.GetBetOpponentData(
                 Common.gameConfig.Session, 
                 matchId
             );

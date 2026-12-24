@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using HaremSeeker.Core.Messaging;
@@ -186,6 +188,107 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(1, received.Count);
             Assert.AreEqual("base", received[0].Domain);
             Assert.AreEqual("CollectResources", received[0].Reason);
+        }
+
+        [Test]
+        public void TutorialSignalMessage_And_HeroLevelChangedMessage_DeliverExpectedPayloads()
+        {
+            var tutorials = new List<TutorialSignalMessage>();
+            var levels = new List<HeroLevelChangedMessage>();
+            using var subTutorial = GameMessenger.Global.Subscribe<TutorialSignalMessage>(m => tutorials.Add(m));
+            using var subLevel = GameMessenger.Global.Subscribe<HeroLevelChangedMessage>(m => levels.Add(m));
+
+            var payload = new dnntung.Tutorial.TutorialSignalData
+            {
+                Signal = dnntung.Tutorial.TutorialSignal.TaskCompleted,
+                Data = new dnntung.Tutorial.TutorialSignalPayload
+                {
+                    MissionId = "NV1",
+                    TaskIndex = 0,
+                    AchievementId = "ach-1"
+                }
+            };
+
+            GameMessenger.Global.Publish(new TutorialSignalMessage(payload));
+            GameMessenger.Global.Publish(new TutorialSignalMessage(null));
+            GameMessenger.Global.Publish(new HeroLevelChangedMessage(12));
+
+            Assert.AreEqual(2, tutorials.Count);
+            Assert.AreSame(payload, tutorials[0].SignalData);
+            Assert.AreEqual(dnntung.Tutorial.TutorialSignal.TaskCompleted, tutorials[0].SignalData.Signal);
+            Assert.IsNull(tutorials[1].SignalData);
+
+            Assert.AreEqual(1, levels.Count);
+            Assert.AreEqual(12, levels[0].NewLevel);
+        }
+
+        [Test]
+        public void RepeatedSubscribePublishDisposeCycles_LeaveZeroActiveSubscribersAndDoNotFireAfterDispose()
+        {
+            var owner = new StateOwner();
+            var categories = new[] { ResourceCategories.Resource, ResourceCategories.Quest };
+
+            for (var cycle = 0; cycle < 5; cycle++)
+            {
+                var sub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, StateOwner>(
+                    owner,
+                    static (state, msg) => state.Sum += msg.Categories.Count);
+
+                GameMessenger.Global.Publish(new ResourcesRefreshedMessage(categories));
+                Assert.AreEqual((cycle + 1) * 2, owner.Sum);
+                Assert.IsTrue(sub.IsActive);
+
+                sub.Dispose();
+                Assert.IsFalse(sub.IsActive);
+                Assert.AreEqual(0, GetGlobalSubscriberCount<ResourcesRefreshedMessage>(),
+                    $"Expected 0 active subscribers after dispose on cycle {cycle}.");
+
+                GameMessenger.Global.Publish(new ResourcesRefreshedMessage(categories));
+                Assert.AreEqual((cycle + 1) * 2, owner.Sum,
+                    $"Disposed subscriber must not fire on cycle {cycle}.");
+            }
+        }
+
+        [Test]
+        public void DestroyedUnityTarget_AutoPrunesOnPublish_AndClearedScopeStopsDelivering()
+        {
+            var go = new GameObject("TempSubscriber");
+            var hits = 0;
+            var sub = GameMessenger.Global.Subscribe<SampleMessage, GameObject>(
+                go,
+                (_, _) => hits++);
+
+            var scopedGo = new GameObject("TempScopedChannel");
+            var scopedHits = 0;
+            var scopedSub = GameMessenger.UnityScope(scopedGo).Subscribe<SampleMessage>(_ => scopedHits++);
+
+            Object.DestroyImmediate(go);
+            GameMessenger.Global.Publish(new SampleMessage(1));
+
+            Assert.AreEqual(0, hits, "Destroyed UnityEngine.Object target must not receive messages.");
+            Assert.IsFalse(sub.IsActive, "Destroyed UnityEngine.Object subscription must auto-deactivate.");
+            Assert.AreEqual(0, GetGlobalSubscriberCount<SampleMessage>());
+
+            GameMessenger.ClearScope(scopedGo);
+            Assert.IsFalse(scopedSub.IsActive);
+            GameMessenger.UnityScope(scopedGo).Publish(new SampleMessage(2));
+            Assert.AreEqual(0, scopedHits);
+            Object.DestroyImmediate(scopedGo);
+        }
+
+        private static int GetGlobalSubscriberCount<TMessage>() where TMessage : IMessage
+        {
+            var global = GameMessenger.Global;
+            var brokersField = typeof(Messenger).GetField("_brokers", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(brokersField);
+            var brokers = (IDictionary)brokersField.GetValue(global);
+            if (!brokers.Contains(typeof(TMessage))) return 0;
+
+            var broker = brokers[typeof(TMessage)];
+            var entriesField = broker.GetType().GetField("_entries", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(entriesField);
+            var entries = (ICollection)entriesField.GetValue(broker);
+            return entries.Count;
         }
     }
 }

@@ -6,6 +6,7 @@ using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class StorageData
 {

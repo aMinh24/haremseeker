@@ -5,9 +5,9 @@ using System.Linq;
 using System.Threading.Tasks;
 using UnityEngine.UI;
 using Newtonsoft.Json;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using UnityEngine.AddressableAssets;
+using HaremSeeker.Contracts;
 
 public class EggProducingSection : MonoBehaviour
 {
@@ -592,7 +592,7 @@ public class EggProducingSection : MonoBehaviour
         var needRefresh = false;
         var eggProductIdTemplate = "R-";
         
-        if (BuildingData?.Resources == null || ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
+        if (BuildingData?.Resources == null || ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null) return;
         foreach (var resourceTask in BuildingData.Resources)
         {
             if (resourceTask.Value != null && !string.IsNullOrEmpty(resourceTask.Key) && resourceTask.Key.Contains(eggProductIdTemplate))
@@ -603,7 +603,7 @@ public class EggProducingSection : MonoBehaviour
                     if (resourceKeyData == null) continue;
                     Logger.Info("Stop egg debug " + JsonConvert.SerializeObject(resourceKeyData));
 
-                    await ServerController.Instance.Rpc.StopProduceToMap(
+                    await ServerController.Instance.RpcClient.StopProduceToMap(
                         Common.gameConfig.Session,
                         BuildingData.Id,
                         BuildingData.Slot,
@@ -635,11 +635,11 @@ public class EggProducingSection : MonoBehaviour
             if (eggRecipe.autoClaim)
             {
                 var buildingData = BuildingData;
-                if (buildingData == null || ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
+                if (buildingData == null || ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null) return;
                 // if production task still exist
                 if (eggProductItem.ProductProgress != null)
                 {
-                    await ServerController.Instance.Rpc.StopProduceToMap(
+                    await ServerController.Instance.RpcClient.StopProduceToMap(
                         Common.gameConfig.Session,
                         buildingData.Id,
                         buildingData.Slot,
@@ -675,7 +675,7 @@ public class EggProducingSection : MonoBehaviour
     {
         if (_isProducing) return;
         var buildingData = BuildingData;
-        if (buildingData == null || selectingRecipe?.ProductRecipe == null || pagination == null || ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+        if (buildingData == null || selectingRecipe?.ProductRecipe == null || pagination == null || ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
         {
             ModalController.Instance?.ShowAlert("Oops", "Something went wrong!!\nPlease try again later.");
             return;
@@ -690,7 +690,7 @@ public class EggProducingSection : MonoBehaviour
 
         try
         {
-            var rs = await ServerController.Instance.Rpc.StartProduceToMap(
+            var rs = await ServerController.Instance.RpcClient.StartProduceToMap(
                 Common.gameConfig.Session,
                 buildingId,
                 buildingSlot,
@@ -736,7 +736,7 @@ public class EggProducingSection : MonoBehaviour
         var buildingData = BuildingData;
         var currentEgg = CurrentEgg;
         var currentProgress = currentEgg?.ProductProgress;
-        if (buildingData == null || currentEgg == null || currentProgress == null || ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+        if (buildingData == null || currentEgg == null || currentProgress == null || ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
         {
             ModalController.Instance?.ShowAlert(LanguageKeys.DialogUnknownErrorTitle.Text(), LanguageKeys.DialogUnknownErrorMsg.Text());
             return;
@@ -755,13 +755,13 @@ public class EggProducingSection : MonoBehaviour
         try
         {
             // Sequential RPCs to avoid racing on the same building slot
-            var collected = await ServerController.Instance.Rpc.CollectResources(
+            var collected = await ServerController.Instance.RpcClient.CollectResources(
                 Common.gameConfig.Session,
                 buildingId,
                 slotPosition
             );
 
-            var postList = await ServerController.Instance.Rpc.ListResourceOnMap(
+            var postList = await ServerController.Instance.RpcClient.ListResourceOnMap(
                 Common.gameConfig.Session,
                 new[] { buildingId }
             );
@@ -774,7 +774,7 @@ public class EggProducingSection : MonoBehaviour
 
             if (hasActiveTaskForSlot)
             {
-                await ServerController.Instance.Rpc.StopProduceToMap(
+                await ServerController.Instance.RpcClient.StopProduceToMap(
                     Common.gameConfig.Session,
                     buildingId,
                     buildingSlot,

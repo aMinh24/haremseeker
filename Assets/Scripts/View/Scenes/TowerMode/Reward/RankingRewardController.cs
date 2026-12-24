@@ -2,10 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class RankingRewardController : MonoBehaviour
 {
@@ -76,7 +76,7 @@ public class RankingRewardController : MonoBehaviour
         {
             Debug.Log("Claim success tower reward");
             SoundManager.Instance.PlaySfx(SfxClips.ClaimReward);
-            var claimQuestRes = await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, questRanking?.Id);
+            var claimQuestRes = await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, questRanking?.Id);
             ModalController.Instance.CloseModal();
             await GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);
             

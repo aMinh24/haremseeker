@@ -12,10 +12,10 @@ public class AutoUpdate
         };
 #endif
 
-        var version = await ServerController.Instance.Rpc.GetParameter( "version_mobile");
+        var version = await ServerController.Instance.RpcClient.GetParameter( "version_mobile");
         if (Application.platform==RuntimePlatform.WindowsPlayer || Application.platform==RuntimePlatform.OSXPlayer)
         {
-            version=await ServerController.Instance.Rpc.GetParameter( "version_steam");
+            version=await ServerController.Instance.RpcClient.GetParameter( "version_steam");
         }
         Debug.Log("Version Game:"+version);
         var serverConfig = Common.jsonToObject<RSVersionConfig>(version);
@@ -71,20 +71,20 @@ public class AutoUpdate
         switch (Application.platform)
         {
             case RuntimePlatform.IPhonePlayer:
-                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                HaremSeeker.Contracts.NetworkGuard.Default.RecordBlocked(
                     versionConfig?.download?.ios ?? "AutoUpdate.DownloadNewVersion.ios",
                     "External store URL disabled in offline mode");
                 Debug.Log("[AutoUpdate] Offline mode: skipped opening iOS update URL.");
                 break;
             case RuntimePlatform.Android:
-                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                HaremSeeker.Contracts.NetworkGuard.Default.RecordBlocked(
                     versionConfig?.download?.android ?? "AutoUpdate.DownloadNewVersion.android",
                     "External store URL disabled in offline mode");
                 Debug.Log("[AutoUpdate] Offline mode: skipped opening Android update URL.");
                 break;
             case RuntimePlatform.WindowsPlayer:
             case RuntimePlatform.OSXPlayer:
-                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                HaremSeeker.Contracts.NetworkGuard.Default.RecordBlocked(
                     versionConfig?.download?.steam ?? "AutoUpdate.DownloadNewVersion.steam",
                     "External store URL disabled in offline mode");
                 Debug.Log("[AutoUpdate] Offline mode: skipped opening Steam update URL.");
@@ -92,7 +92,7 @@ public class AutoUpdate
             case RuntimePlatform.OSXEditor:
             case RuntimePlatform.WindowsEditor:
             default:
-                HaremSeeker.Offline.OfflineNetworkGuard.Default.RecordBlocked(
+                HaremSeeker.Contracts.NetworkGuard.Default.RecordBlocked(
                     versionConfig?.download?.web ?? "AutoUpdate.DownloadNewVersion.web",
                     "External update URL disabled in offline mode");
                 Debug.Log("[AutoUpdate] Offline mode: skipped opening web update URL.");

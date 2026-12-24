@@ -10,6 +10,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 namespace HaremSeeker.Editor.Tests
 {

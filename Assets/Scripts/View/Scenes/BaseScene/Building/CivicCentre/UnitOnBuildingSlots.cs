@@ -3,10 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class UnitOnBuildingSlots : MonoBehaviour
 {

@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using EditorCools;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 public class ArtworkConstructionController : MonoBehaviour
 {
     [Button]
@@ -19,7 +20,7 @@ public class ArtworkConstructionController : MonoBehaviour
     {
         for (var i = 1; i <= 4; i++)
         {
-            ServerController.Instance.Rpc.StopProduceToMap(
+            ServerController.Instance.RpcClient.StopProduceToMap(
                 Common.gameConfig.Session,
                 BuildingData.Id,
                 BuildingData.Slot, "R-29", 1, i
@@ -30,7 +31,7 @@ public class ArtworkConstructionController : MonoBehaviour
     [Button]
     private void CollectResource()
     {
-        ServerController.Instance.Rpc.CollectResources(
+        ServerController.Instance.RpcClient.CollectResources(
             Common.gameConfig.Session,
             BuildingData.Id,
             1
@@ -162,10 +163,12 @@ public class ArtworkConstructionController : MonoBehaviour
         // constructionSection.RefreshUI();
     }
 
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
 
-        if (!categories.Contains(ResourceCategories.BuildingOnMap)
+        if (categories == null || !categories.Contains(ResourceCategories.BuildingOnMap)
             // && !categories.Contains(ResourceCategories.Resource)
             ) return;
         print("RefreshDataEvent >>>");
@@ -174,7 +177,10 @@ public class ArtworkConstructionController : MonoBehaviour
 
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, ArtworkConstructionController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
 
         // DeviceScale();
     }
@@ -215,7 +221,8 @@ public class ArtworkConstructionController : MonoBehaviour
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
 
 

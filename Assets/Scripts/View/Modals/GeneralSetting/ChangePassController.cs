@@ -28,7 +28,7 @@ public class ChangePassController : MonoBehaviour
         try
         {
             Debug.Log("Doing change password: currentPass="+currentPass+"/NewPass:"+newPass);
-            bool rs = await ServerController.Instance.Rpc.ChangePassword(Common.gameConfig.Session,currentPass,newPass);
+            bool rs = await ServerController.Instance.RpcClient.ChangePassword(Common.gameConfig.Session,currentPass,newPass);
             if (rs)
             {
                 ModalController.Instance.ShowAlert(LanguageKeys.RoguelikeDialogLeaveWarningMsg.Text(),

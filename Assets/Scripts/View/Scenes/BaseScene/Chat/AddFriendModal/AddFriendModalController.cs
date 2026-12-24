@@ -157,7 +157,7 @@ namespace GameChat
                     return;
                 }
 
-                var rsUserIE = await ServerController.Instance.Rpc.ListUserBySearch(
+                var rsUserIE = await ServerController.Instance.RpcClient.ListUserBySearch(
                     Common.gameConfig.Session,
                     username
                 );

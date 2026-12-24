@@ -4,6 +4,8 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
 
 public class UserAvatarMgr : MonoBehaviour
@@ -16,13 +18,18 @@ public class UserAvatarMgr : MonoBehaviour
 
     // Start is called before the first frame update
     
+    private ISubscription _refreshSub;
+
     private void Awake()
     {
         if (Instance == null) {
             Instance = this;
         }
         
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, UserAvatarMgr>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         
         if (GQLController.Instance is null) return;
         if (!GQLController.Instance.IsUserDataLoaded) return;
@@ -43,8 +50,9 @@ public class UserAvatarMgr : MonoBehaviour
         if(level is not null)  level.text = Common.gameConfig.Owner.wallet.level.ToString();
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     { 
+        if (categories == null) return;
         if (categories.Contains(ResourceCategories.UserInfo))
         {
             print("RefreshDataEvent avtar " + JsonConvert.SerializeObject(categories));
@@ -62,6 +70,7 @@ public class UserAvatarMgr : MonoBehaviour
     
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
 }

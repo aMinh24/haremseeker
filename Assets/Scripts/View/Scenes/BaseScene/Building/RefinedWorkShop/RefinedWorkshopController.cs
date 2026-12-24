@@ -2,10 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class DemoAPIResourceData
 {
@@ -89,7 +90,7 @@ public class RefinedWorkshopController : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.ListResourceOnMap(Common.gameConfig.Session);
+            var rs = await ServerController.Instance.RpcClient.ListResourceOnMap(Common.gameConfig.Session);
             if (rs != null)
             {
                 return rs;
@@ -293,7 +294,7 @@ public class RefinedWorkshopController : MonoBehaviour
         {
             print($"properties {listBaseFrame[slotIndex].buildingProduct.id}");
             
-            var rs = await ServerController.Instance.Rpc.StartProduceToMap(
+            var rs = await ServerController.Instance.RpcClient.StartProduceToMap(
                 Common.gameConfig.Session,
                 BuildingData.Id,
                 BuildingData.Slot,
@@ -417,13 +418,13 @@ public class RefinedWorkshopController : MonoBehaviour
             {
                 try
                 {
-                    var rs = await ServerController.Instance.Rpc.CollectResources(
+                    var rs = await ServerController.Instance.RpcClient.CollectResources(
                         Common.gameConfig.Session,
                         BuildingData.Id,
                         countClick + 1
                     );
             
-                    await ServerController.Instance.Rpc.StopProduceToMap(
+                    await ServerController.Instance.RpcClient.StopProduceToMap(
                         Common.gameConfig.Session,
                         BuildingData.Id,
                         BuildingData.Slot, listBaseFrame[countClick].completeID, 1, countClick + 1
@@ -649,9 +650,12 @@ public class RefinedWorkshopController : MonoBehaviour
         SetProductionSelected(true);
     }
 
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
-        if (!categories.Contains(ResourceCategories.BuildingOnMap)
+        if (categories == null
+            || !categories.Contains(ResourceCategories.BuildingOnMap)
             || !categories.Contains(ResourceCategories.Resource)) return;
 
         print("RefreshDataEvent >>>");
@@ -661,12 +665,16 @@ public class RefinedWorkshopController : MonoBehaviour
 
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, RefinedWorkshopController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
     }
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
 
     #endregion

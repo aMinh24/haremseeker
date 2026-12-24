@@ -383,8 +383,8 @@ namespace Game.Rougelike
                     {
                         try
                         {
-                            rs = ServerController.Instance?.Rpc != null &&
-                                 await ServerController.Instance.Rpc.UseLightFuel(Common.gameConfig.Session);
+                            rs = ServerController.Instance?.RpcClient != null &&
+                                 await ServerController.Instance.RpcClient.UseLightFuel(Common.gameConfig.Session);
                         }
                         catch (Exception e)
                         {

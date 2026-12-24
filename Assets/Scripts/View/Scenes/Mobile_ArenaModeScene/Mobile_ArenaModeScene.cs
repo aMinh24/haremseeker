@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Game;
-using HaremSeeker.Offline;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 namespace Mobile.UI
 {

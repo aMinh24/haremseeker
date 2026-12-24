@@ -11,11 +11,11 @@ using Game.Rougelike.Constants;
 using Game.Rougelike.Entities;
 using Game.TowerMode;
 using Game.WaveDefense;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
 using Unity.VisualScripting;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class GameConfig
 {
@@ -292,10 +292,10 @@ public class GameConfig
         Common.gameConfig.ServerBuildings.Clear();
         Common.gameConfig.ServerGearUpgradeInfo.Clear();
         
-        Common.gameConfig.ServerResources.AddRange((await ServerController.Instance.Rpc.ListGameResource(Common.gameConfig.Session, "resource")).ToList());
-        Common.gameConfig.ServerBlueprint.AddRange((await ServerController.Instance.Rpc.ListGameResource(Common.gameConfig.Session, "blueprint")).ToList());
-        Common.gameConfig.ServerBuildings.AddRange((await ServerController.Instance.Rpc.ListGameResource(Common.gameConfig.Session, "building")).ToList());
-        Common.gameConfig.ServerGearUpgradeInfo.AddRange(await ServerController.Instance.Rpc.GetGearConfig(Common.gameConfig.Session));
+        Common.gameConfig.ServerResources.AddRange((await ServerController.Instance.RpcClient.ListGameResource(Common.gameConfig.Session, "resource")).ToList());
+        Common.gameConfig.ServerBlueprint.AddRange((await ServerController.Instance.RpcClient.ListGameResource(Common.gameConfig.Session, "blueprint")).ToList());
+        Common.gameConfig.ServerBuildings.AddRange((await ServerController.Instance.RpcClient.ListGameResource(Common.gameConfig.Session, "building")).ToList());
+        Common.gameConfig.ServerGearUpgradeInfo.AddRange(await ServerController.Instance.RpcClient.GetGearConfig(Common.gameConfig.Session));
         
         Common.campaignData.unitScripts.ForEach(item =>
         {

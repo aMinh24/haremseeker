@@ -9,6 +9,7 @@ using System.Reflection;
 using System.Text;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Debug = UnityEngine.Debug;
@@ -455,6 +456,210 @@ namespace HaremSeeker.PlayModeTests
                               $"victoryActivate={Fmt(victoryActivateMs)}ms, returnTotal={Fmt(returnTotalMs)}ms, " +
                               $"sceneLoaderLast={Fmt(sceneLoaderLastMs)}ms, warmSpines={warmSpinesBefore}->{warmSpinesAfterEvict}, leaks={leakedBefore}");
 
+                    Assert.AreEqual(0, logs.NetworkIssueCount, $"Network issues:\n{logs.FormatFailures()}");
+                    Assert.AreEqual(0, logs.ExceptionCount, $"Exceptions:\n{logs.FormatFailures()}");
+                    Assert.AreEqual(0, logs.ErrorCount, $"Errors:\n{logs.FormatFailures()}");
+                }
+                finally
+                {
+                    Time.timeScale = 1f;
+                    RestoreFiles(backup);
+                }
+            }
+        }
+
+        private static int CountEnabledAudioListeners()
+        {
+            var listeners = UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            int count = 0;
+            for (int i = 0; i < listeners.Length; i++)
+            {
+                if (listeners[i] != null && listeners[i].enabled) count++;
+            }
+            return count;
+        }
+
+        private static int CountEnabledEventSystems()
+        {
+            var systems = UnityEngine.Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            int count = 0;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                if (systems[i] != null && systems[i].enabled) count++;
+            }
+            return count;
+        }
+
+        private static int ReadBlurringCameraStackCount(Type modalCtrlType)
+        {
+            object modalCtrl = modalCtrlType != null ? PlayModeTestHarness.GetStaticMemberValue(modalCtrlType, "Instance") : null;
+            Camera blurringCam = modalCtrl != null ? PlayModeTestHarness.GetMemberValue(modalCtrl, "BlurringCamera") as Camera : null;
+            if (blurringCam == null) return 0;
+
+            Type urpCamDataType = PlayModeTestHarness.FindType("UnityEngine.Rendering.Universal.UniversalAdditionalCameraData");
+            if (urpCamDataType == null) return 0;
+
+            Component camData = blurringCam.GetComponent(urpCamDataType);
+            if (camData == null) return 0;
+
+            var stack = PlayModeTestHarness.GetMemberValue(camData, "cameraStack") as IList;
+            return stack?.Count ?? 0;
+        }
+
+        [UnityTest]
+        public IEnumerator Port10_02_AdditiveRoundTrip_BaseToGame01VictoryAndResume()
+        {
+            Type commonType = PlayModeTestHarness.FindType("Common");
+            Type gqlType = PlayModeTestHarness.FindType("GQLController");
+            Type storageType = PlayModeTestHarness.FindType("HaremSeeker.Offline.OfflineStorageRepository");
+            Type assetServiceType = PlayModeTestHarness.FindType("HaremSeeker.Core.Assets.AssetService");
+            Type gameScenesEnum = PlayModeTestHarness.FindType("GameScenes");
+            Type baseSceneHostType = PlayModeTestHarness.FindType("BaseSceneHost");
+            Type modalCtrlType = PlayModeTestHarness.FindType("ModalController");
+            Assert.IsNotNull(commonType);
+            Assert.IsNotNull(gqlType);
+            Assert.IsNotNull(assetServiceType);
+            Assert.IsNotNull(gameScenesEnum);
+            Assert.IsNotNull(baseSceneHostType);
+
+            Dictionary<string, byte[]> backup = null;
+            using (var logs = new LogCaptureScope())
+            {
+                try
+                {
+                    backup = BackupRealSaveFiles(storageType);
+
+                    // 1. Ensure BaseScene is loaded & live
+                    object gqlInstance = PlayModeTestHarness.GetStaticMemberValue(gqlType, "Instance");
+                    if (gqlInstance == null)
+                    {
+                        var splashOp = SceneManager.LoadSceneAsync(SplashSceneName, LoadSceneMode.Single);
+                        while (!splashOp.isDone) yield return null;
+                        yield return PlayModeTestHarness.WaitUntilOrTimeout(
+                            () => SceneManager.GetActiveScene().name == BaseSceneName &&
+                                  PlayModeTestHarness.GetStaticMemberValue(gqlType, "Instance") != null,
+                            30f,
+                            "SplashScene to boot into BaseScene");
+                        yield return PlayModeTestHarness.WaitForLoadingFadeOut(15f, requireIsGameLoaded: true);
+                        gqlInstance = PlayModeTestHarness.GetStaticMemberValue(gqlType, "Instance");
+                    }
+                    else if (SceneManager.GetActiveScene().name != BaseSceneName)
+                    {
+                        var baseOp = SceneManager.LoadSceneAsync(BaseSceneName, LoadSceneMode.Single);
+                        while (!baseOp.isDone) yield return null;
+                        yield return PlayModeTestHarness.WaitForLoadingFadeOut(15f, requireIsGameLoaded: false);
+                    }
+
+                    bool authOk = false;
+                    yield return PlayModeTestHarness.AwaitTask(
+                        PlayModeTestHarness.InvokeMethod(gqlInstance, "InitAuth", new object[] { null }),
+                        15f,
+                        r => authOk = r is bool b && b);
+                    Assert.IsTrue(authOk);
+                    yield return PlayModeTestHarness.WaitSecondsRealtime(0.5f);
+
+                    Component mainCtrlBefore = PlayModeTestHarness.FindComponentByTypeName("MainScreenControllers", includeInactive: true);
+                    Assert.IsNotNull(mainCtrlBefore, "MainScreenControllers missing on BaseScene.");
+                    Assert.IsTrue((bool)PlayModeTestHarness.InvokeStaticMethod(baseSceneHostType, "IsBaseSceneLoaded"), "BaseScene must be loaded.");
+                    Assert.IsFalse((bool)PlayModeTestHarness.GetStaticMemberValue(baseSceneHostType, "IsSuspended"), "BaseScene must not start suspended.");
+                    Assert.AreEqual(1, CountEnabledAudioListeners(), "Expected exactly 1 enabled AudioListener in BaseScene.");
+                    Assert.AreEqual(1, CountEnabledEventSystems(), "Expected exactly 1 enabled EventSystem in BaseScene.");
+                    int cameraStackCountBefore = ReadBlurringCameraStackCount(modalCtrlType);
+
+                    // 2. Transition BaseScene -> Game01 via Common.LoadScene (Additive)
+                    var game01SceneValue = Enum.Parse(gameScenesEnum, Game01SceneName);
+                    var loadData = BuildCampaignLoadSceneData(commonType);
+                    PlayModeTestHarness.InvokeStaticMethod(
+                        commonType,
+                        "LoadScene",
+                        game01SceneValue, loadData, true, null, false, false, true, null, null, null);
+
+                    Component game01 = null;
+                    yield return PlayModeTestHarness.WaitUntilOrTimeout(
+                        () =>
+                        {
+                            if (SceneManager.GetActiveScene().name != Game01SceneName) return false;
+                            game01 = PlayModeTestHarness.FindComponentByTypeName("Game.Game01", includeInactive: true);
+                            if (game01 == null) return false;
+                            var initVal = PlayModeTestHarness.GetMemberValue(game01, "IsInitAll");
+                            return initVal is bool b && b;
+                        },
+                        45f,
+                        "Additive Game01.IsInitAll");
+
+                    yield return PlayModeTestHarness.WaitForLoadingFadeOut(10f, requireIsGameLoaded: false);
+                    yield return PlayModeTestHarness.WaitSecondsRealtime(0.5f);
+
+                    Assert.IsTrue((bool)PlayModeTestHarness.InvokeStaticMethod(baseSceneHostType, "IsBaseSceneLoaded"), "BaseScene must remain loaded during Game01.");
+                    Assert.IsTrue((bool)PlayModeTestHarness.GetStaticMemberValue(baseSceneHostType, "IsSuspended"), "BaseSceneHost.IsSuspended must be true during Game01.");
+                    Assert.AreEqual(1, CountEnabledAudioListeners(), "Expected exactly 1 enabled AudioListener in Game01.");
+                    Assert.AreEqual(1, CountEnabledEventSystems(), "Expected exactly 1 enabled EventSystem in Game01.");
+
+                    // 3. Trigger Victory ending
+                    PlayModeTestHarness.InvokeMethod(game01, "PrewarmGameEndScene");
+                    yield return null;
+                    yield return null;
+
+                    var endRoutine = PlayModeTestHarness.InvokeMethod(game01, "ShowEnding", "win") as IEnumerator;
+                    Assert.IsNotNull(endRoutine, "Game01.ShowEnding did not return IEnumerator.");
+                    ((MonoBehaviour)game01).StartCoroutine(endRoutine);
+
+                    yield return PlayModeTestHarness.WaitUntilOrTimeout(
+                        () =>
+                        {
+                            var activeEnd = PlayModeTestHarness.GetMemberValue(game01, "ActiveGameEndScene") as Component;
+                            return activeEnd != null && activeEnd.gameObject.activeInHierarchy;
+                        },
+                        15f,
+                        "ActiveGameEndScene activation (additive)");
+                    yield return PlayModeTestHarness.WaitSecondsRealtime(0.5f);
+                    AuditAndCapture("Additive_VictoryScreen", $"{ScreenshotDir}/additive_victory_screen.png");
+
+                    // 4. Return to BaseScene via Common.LoadScene (even with default forceRestartScene = true)
+                    object sceneLoader = PlayModeTestHarness.GetStaticMemberValue(commonType, "SceneLoader");
+                    var baseSceneValue = Enum.Parse(gameScenesEnum, BaseSceneName);
+                    var returnSw = Stopwatch.StartNew();
+                    PlayModeTestHarness.InvokeStaticMethod(
+                        commonType,
+                        "LoadScene",
+                        baseSceneValue, null, true, null, false, false, true, null, null, null);
+
+                    yield return PlayModeTestHarness.WaitUntilOrTimeout(
+                        () => SceneManager.GetActiveScene().name == BaseSceneName &&
+                              !(bool)PlayModeTestHarness.GetStaticMemberValue(baseSceneHostType, "IsSuspended") &&
+                              PlayModeTestHarness.FindComponentByTypeName("MainScreenControllers", includeInactive: true) != null,
+                        15f,
+                        "Additive resume back to BaseScene");
+                    returnSw.Stop();
+                    double returnToBaseTotalMs = returnSw.Elapsed.TotalMilliseconds;
+                    double sceneLoaderLastMs = Convert.ToDouble(PlayModeTestHarness.GetMemberValue(sceneLoader, "LastSceneLoadDurationMs"));
+
+                    // Let deferred Destroy of stale ModalViewingCamera settle before auditing counts.
+                    yield return null;
+                    yield return null;
+
+                    Component mainCtrlAfter = PlayModeTestHarness.FindComponentByTypeName("MainScreenControllers", includeInactive: true);
+                    Assert.IsTrue(ReferenceEquals(mainCtrlBefore, mainCtrlAfter), "BaseScene was rebuilt instead of resumed additively!");
+                    Assert.IsTrue((bool)PlayModeTestHarness.InvokeStaticMethod(baseSceneHostType, "IsBaseSceneLoaded"), "BaseScene must remain loaded after return.");
+                    Assert.IsFalse((bool)PlayModeTestHarness.GetStaticMemberValue(baseSceneHostType, "IsSuspended"), "BaseSceneHost.IsSuspended must be false after return.");
+                    Assert.IsFalse(SceneManager.GetSceneByName(Game01SceneName).isLoaded, "Game01 overlay scene must be unloaded after return.");
+                    Assert.IsNull(PlayModeTestHarness.GetStaticMemberValue(baseSceneHostType, "ActiveOverlayScene"), "ActiveOverlayScene must be null after return.");
+                    Assert.AreEqual(1, CountEnabledAudioListeners(), "Expected exactly 1 enabled AudioListener after returning to BaseScene.");
+                    Assert.AreEqual(1, CountEnabledEventSystems(), "Expected exactly 1 enabled EventSystem after returning to BaseScene.");
+
+                    int cameraStackCountAfter = ReadBlurringCameraStackCount(modalCtrlType);
+                    Assert.LessOrEqual(cameraStackCountAfter, cameraStackCountBefore, $"Modal blurring cameraStack grew ({cameraStackCountBefore} -> {cameraStackCountAfter}).");
+
+                    object assetService = PlayModeTestHarness.GetStaticMemberValue(assetServiceType, "Instance");
+                    int leakedHandles = Convert.ToInt32(PlayModeTestHarness.GetMemberValue(assetService, "LeakedHandleCount"));
+                    Assert.AreEqual(0, leakedHandles, $"Expected 0 leaked AssetService handles after additive round-trip, got {leakedHandles}.");
+
+                    AuditAndCapture("Additive_BaseResumed", $"{ScreenshotDir}/additive_base_resumed.png");
+                    Debug.Log($"[PORT-10] Additive round-trip returnToBaseTotalMs={Fmt(returnToBaseTotalMs)}ms, " +
+                              $"sceneLoaderLastMs={Fmt(sceneLoaderLastMs)}ms, " +
+                              $"cameraStack={cameraStackCountBefore}->{cameraStackCountAfter}, leaks={leakedHandles}");
+
+                    Assert.Less(returnToBaseTotalMs, 100.0, $"Expected additive return to BaseScene < 100ms, got {Fmt(returnToBaseTotalMs)}ms.");
                     Assert.AreEqual(0, logs.NetworkIssueCount, $"Network issues:\n{logs.FormatFailures()}");
                     Assert.AreEqual(0, logs.ExceptionCount, $"Exceptions:\n{logs.FormatFailures()}");
                     Assert.AreEqual(0, logs.ErrorCount, $"Errors:\n{logs.FormatFailures()}");

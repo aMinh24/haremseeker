@@ -1,8 +1,8 @@
 using System.Collections;
-using HaremSeeker.Offline;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class DisplayResourceItem : MonoBehaviour
 {

@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using DG.Tweening;
 using Game;
 using Mobile.UI.Modals;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;
@@ -14,6 +13,7 @@ using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 namespace Mobile.UI
 {

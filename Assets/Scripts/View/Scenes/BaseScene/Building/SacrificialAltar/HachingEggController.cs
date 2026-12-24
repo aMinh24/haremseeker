@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using NaughtyAttributes;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class HachingEggController : MonoBehaviour
 {
@@ -19,7 +20,7 @@ public class HachingEggController : MonoBehaviour
     {
         for (var i = 1; i <= 4; i++)
         {
-            ServerController.Instance.Rpc.StopProduceToMap(
+            ServerController.Instance.RpcClient.StopProduceToMap(
                 Common.gameConfig.Session,
                 BuildingData.Id,
                 BuildingData.Slot, "R-29", 1, i
@@ -30,7 +31,7 @@ public class HachingEggController : MonoBehaviour
     [Button]
     private void CollectResource()
     {
-        ServerController.Instance.Rpc.CollectResources(
+        ServerController.Instance.RpcClient.CollectResources(
             Common.gameConfig.Session,
             BuildingData.Id,
             1
@@ -215,11 +216,13 @@ public class HachingEggController : MonoBehaviour
         if (hatchingSection != null) hatchingSection.RefreshUI(true);
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
     
         if (
-            !categories.Contains(ResourceCategories.BuildingOnMap) 
+            categories == null || !categories.Contains(ResourceCategories.BuildingOnMap)
             // && !categories.Contains(ResourceCategories.Resource) 
             ) return; 
         if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>>");
@@ -229,7 +232,10 @@ public class HachingEggController : MonoBehaviour
     
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, HachingEggController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         DeviceScale();
 
         if (hatchingSection != null)
@@ -248,7 +254,8 @@ public class HachingEggController : MonoBehaviour
     
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
     
     

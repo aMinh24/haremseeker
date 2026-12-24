@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using DG.Tweening;
 using dnntung.Tutorial;
+using HaremSeeker.Core.Messaging;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -66,8 +67,13 @@ public class GameModeModalController : MonoBehaviour
 
         DeviceScale();
         
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, GameModeModalController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
     }
+
+    private ISubscription _refreshSub;
     
     private void Start()
     {
@@ -242,8 +248,9 @@ public class GameModeModalController : MonoBehaviour
         };
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     { 
+        if (categories == null) return;
         if (categories.Contains(ResourceCategories.Feature))
         {
             print("RefreshDataEvent >>>");
@@ -266,7 +273,8 @@ public class GameModeModalController : MonoBehaviour
     {
         StopAllCoroutines();
         KillItemTweens();
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
 
     public void CloseModal()

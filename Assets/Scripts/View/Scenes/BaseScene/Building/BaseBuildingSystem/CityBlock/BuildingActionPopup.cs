@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using NaughtyAttributes;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 public class BuildingActionPopup : MonoBehaviour
 {
@@ -316,7 +316,7 @@ public class BuildingActionPopup : MonoBehaviour
 			switch (buildingData.ResourceId)
 			{
 				case "BD-18":
-					OfflineNetworkGuard.Default.RecordBlocked("BuildingActionPopup.OpenBettingHouseModal", "BettingHouse disabled offline");
+					NetworkGuard.Default.RecordBlocked("BuildingActionPopup.OpenBettingHouseModal", "BettingHouse disabled offline");
 					break;
 
 				default: break;
@@ -678,7 +678,7 @@ public class BuildingActionPopup : MonoBehaviour
 				return;
 			}
 
-			var rs = await ServerController.Instance.Rpc.DeleteResourceToMap(Common.gameConfig.Session, buildingData.Id, selectedSlot.slotId);
+			var rs = await ServerController.Instance.RpcClient.DeleteResourceToMap(Common.gameConfig.Session, buildingData.Id, selectedSlot.slotId);
 
 
 			if (rs)

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using HaremSeeker.Core.State;
-using HaremSeeker.Offline;
 
 namespace HaremSeeker.Contracts
 {
@@ -362,11 +361,35 @@ namespace HaremSeeker.Contracts
                 () => _inner.RoguelikeReward(session, lightFuel, mapModifier),
                 _ => Notify("roguelike", nameof(RoguelikeReward)));
 
+        public Task<OfflineRoguelikeClaimResult> ClaimRoguelikeNodeReward(ISession session, string roguelikeId, string nodeId, string rewardType, string rewardId = null, int amount = 0, List<RpcResourceQuantity> resourceRewards = null, string updatedMetaData = null) =>
+            ExecuteMutatingAsync(
+                nameof(ClaimRoguelikeNodeReward),
+                () => _inner.ClaimRoguelikeNodeReward(session, roguelikeId, nodeId, rewardType, rewardId, amount, resourceRewards, updatedMetaData),
+                result => { if (result != null && result.Claimed) Notify("roguelike", nameof(ClaimRoguelikeNodeReward)); });
+
+        public Task<OfflineRoguelikeClaimResult> ClaimRoguelikeRunReward(ISession session, string roguelikeId, int lightFuel, float mapModifier, bool isVictory = true) =>
+            ExecuteMutatingAsync(
+                nameof(ClaimRoguelikeRunReward),
+                () => _inner.ClaimRoguelikeRunReward(session, roguelikeId, lightFuel, mapModifier, isVictory),
+                result => { if (result != null) Notify("roguelike", nameof(ClaimRoguelikeRunReward)); });
+
         public Task<Dictionary<string, int>> CampaignReward(ISession session, string campaignId, string stageId, string mode, bool claim = true) =>
             ExecuteMutatingAsync(
                 nameof(CampaignReward),
                 () => _inner.CampaignReward(session, campaignId, stageId, mode, claim),
                 _ => { if (claim && !string.IsNullOrEmpty(stageId)) Notify("campaign", nameof(CampaignReward)); });
+
+        public Task<OfflineCampaignClearResult> RecordCampaignStageClear(ISession session, string campaignId, string stageId, string mode, int stars, string rank = null, bool claimFirstClearReward = true) =>
+            ExecuteMutatingAsync(
+                nameof(RecordCampaignStageClear),
+                () => _inner.RecordCampaignStageClear(session, campaignId, stageId, mode, stars, rank, claimFirstClearReward),
+                result => { if (result != null) Notify("campaign", nameof(RecordCampaignStageClear)); });
+
+        public Task<bool> MarkTutorialMissionCompleted(ISession session, string missionId) =>
+            ExecuteMutatingAsync(
+                nameof(MarkTutorialMissionCompleted),
+                () => _inner.MarkTutorialMissionCompleted(session, missionId),
+                result => { if (result) Notify("base", nameof(MarkTutorialMissionCompleted)); });
 
         public Task<List<RpcResourceQuantity>> MatchReward(ISession session, string matchId) => _inner.MatchReward(session, matchId);
         public Task<IEnumerable<BattlePass>> GetBattlePasses(ISession session) => _inner.GetBattlePasses(session);
@@ -471,5 +494,8 @@ namespace HaremSeeker.Contracts
                     Notify("base", nameof(DevGrantFullPack));
                     Notify("wavedefense", nameof(DevGrantFullPack));
                 });
+
+        public Dictionary<string, int> DevGetResourceSnapshot(out int heroLevel, out int heroXp, out int heroNextXp, out int waveTickets, out int lightFuel) =>
+            _inner.DevGetResourceSnapshot(out heroLevel, out heroXp, out heroNextXp, out waveTickets, out lightFuel);
     }
 }

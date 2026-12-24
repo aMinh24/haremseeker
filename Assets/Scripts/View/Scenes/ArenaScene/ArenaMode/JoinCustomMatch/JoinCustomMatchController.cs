@@ -1,10 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class JoinCustomMatchController : MonoBehaviour
 {
@@ -36,7 +36,7 @@ public class JoinCustomMatchController : MonoBehaviour
     {
         Loader.SetActive(true);
         var matchFilterQuery = "";
-        var matches = await ServerController.Instance.Rpc.ListMatch(Common.gameConfig.Session, matchFilterQuery);
+        var matches = await ServerController.Instance.RpcClient.ListMatch(Common.gameConfig.Session, matchFilterQuery);
         var matchList = matches != null ? matches.ToList() : null;
 
         if (matchList != null)

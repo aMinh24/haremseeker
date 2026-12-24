@@ -3,9 +3,9 @@
 using System.Collections.Generic;
     using NaughtyAttributes;
     using TMPro;
-using HaremSeeker.Offline;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class SettingController : MonoBehaviour
 {
@@ -99,7 +99,7 @@ public class SettingController : MonoBehaviour
     public void OpenURlPolicy()
     {
         SoundManager.Instance.PlaySfx(SfxClips.Click);
-        OfflineNetworkGuard.Default.RecordBlocked("SettingController.OpenURlPolicy", "External URL disabled in offline mode");
+        NetworkGuard.Default.RecordBlocked("SettingController.OpenURlPolicy", "External URL disabled in offline mode");
         Debug.Log("[Offline] External privacy policy link disabled in offline mode.");
     }
 
@@ -111,13 +111,13 @@ public class SettingController : MonoBehaviour
     public async void OpenURlDeleteAccount()
     {
         SoundManager.Instance.PlaySfx(SfxClips.Click);
-        await ServerController.Instance.Rpc.DeleteAccount(Common.gameConfig.Session);
+        await ServerController.Instance.RpcClient.DeleteAccount(Common.gameConfig.Session);
         ModalController.Instance.ShowConfirm(
             LanguageKeys.ConfirmDeleteAccount.Text(),
             LanguageKeys.DeleteAccountContent.Text(),
             onOk: async () =>
             {
-              await  ServerController.Instance.Rpc.DeleteAccount(Common.gameConfig.Session);
+              await  ServerController.Instance.RpcClient.DeleteAccount(Common.gameConfig.Session);
              
               //LOGOUT
               await GQLController.Instance.Logout();
@@ -240,7 +240,7 @@ public class SettingController : MonoBehaviour
     private async void AddCustomXp(string action)
     {
         if (!ServerController.IsDevServer) return;
-        await ServerController.Instance.Rpc.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
+        await ServerController.Instance.RpcClient.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
         await GQLController.Instance.GetOwner();
         
         await GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);

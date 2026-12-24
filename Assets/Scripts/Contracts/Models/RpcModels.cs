@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 
-namespace HaremSeeker.Offline
+namespace HaremSeeker.Contracts
 {
     #region Request
 

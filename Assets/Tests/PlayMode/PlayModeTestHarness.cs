@@ -1047,6 +1047,7 @@ namespace HaremSeeker.PlayModeTests
             public Camera Camera;
             public RenderTexture TargetTexture;
             public CameraClearFlags ClearFlags;
+            public Color BackgroundColor;
             public Component UrpData;
             public object RenderType;
         }
@@ -1078,7 +1079,9 @@ namespace HaremSeeker.PlayModeTests
             GameObject tempCameraGo = null;
             RenderTexture prevActive = RenderTexture.active;
             RenderTexture rt = null;
+            RenderTexture overlayRt = null;
             Texture2D tex = null;
+            Texture2D overlayTex = null;
             var canvasSnapshots = new List<CanvasSnapshot>();
             var cameraRestores = new List<CameraRestoreState>();
             var stackAdditions = new List<StackAddition>();
@@ -1188,6 +1191,7 @@ namespace HaremSeeker.PlayModeTests
                                 Camera = stackedCam,
                                 TargetTexture = stackedCam.targetTexture,
                                 ClearFlags = stackedCam.clearFlags,
+                                BackgroundColor = stackedCam.backgroundColor,
                                 UrpData = overlayData,
                                 RenderType = origRenderType
                             });
@@ -1238,6 +1242,11 @@ namespace HaremSeeker.PlayModeTests
                 rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
                 rt.Create();
 
+                // URP RenderGraph clears color on every Base camera regardless of clearFlags, so render i == 0 into rt
+                // and each subsequent Base camera (including promoted overlays) into a transparent RT composited over rt.
+                Color[] pixels = null;
+                bool compositedOverlay = false;
+
                 for (int i = 0; i < baseCameras.Count; i++)
                 {
                     Camera cam = baseCameras[i];
@@ -1253,7 +1262,8 @@ namespace HaremSeeker.PlayModeTests
                         {
                             Camera = cam,
                             TargetTexture = cam.targetTexture,
-                            ClearFlags = cam.clearFlags
+                            ClearFlags = cam.clearFlags,
+                            BackgroundColor = cam.backgroundColor
                         });
                     }
 
@@ -1261,24 +1271,71 @@ namespace HaremSeeker.PlayModeTests
                     int stackCount = camStacks.TryGetValue(cam, out IList st) && st != null ? st.Count : 0;
                     camLog.Append($"[{cam.name} depth={cam.depth} clear={cam.clearFlags} mask=0x{cam.cullingMask:X} type={urpLabel} stack={stackCount}] ");
 
-                    // Preserve the first camera's clearFlags; composite later Base cameras without wiping color.
-                    if (i > 0 && (cam.clearFlags == CameraClearFlags.SolidColor || cam.clearFlags == CameraClearFlags.Skybox))
+                    if (pixels == null)
                     {
-                        cam.clearFlags = CameraClearFlags.Depth;
-                    }
+                        cam.targetTexture = rt;
+                        cam.Render();
 
-                    cam.targetTexture = rt;
-                    cam.Render();
+                        RenderTexture.active = rt;
+                        tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+                        tex.Apply(false, false);
+                        pixels = tex.GetPixels();
+                    }
+                    else
+                    {
+                        if (overlayRt == null)
+                        {
+                            overlayRt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+                            overlayRt.Create();
+                        }
+                        if (overlayTex == null)
+                        {
+                            overlayTex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                        }
+
+                        cam.clearFlags = CameraClearFlags.SolidColor;
+                        cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+                        cam.targetTexture = overlayRt;
+                        cam.Render();
+
+                        RenderTexture.active = overlayRt;
+                        overlayTex.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+                        overlayTex.Apply(false, false);
+                        Color[] overlayPixels = overlayTex.GetPixels();
+                        for (int p = 0; p < pixels.Length && p < overlayPixels.Length; p++)
+                        {
+                            Color ov = overlayPixels[p];
+                            float a = ov.a;
+                            if (a <= 0f) continue;
+                            Color dst = pixels[p];
+                            float invA = 1f - a;
+                            pixels[p] = new Color(
+                                Mathf.Clamp01(ov.r + dst.r * invA),
+                                Mathf.Clamp01(ov.g + dst.g * invA),
+                                Mathf.Clamp01(ov.b + dst.b * invA),
+                                1f);
+                        }
+                        compositedOverlay = true;
+                    }
+                }
+
+                if (tex == null)
+                {
+                    RenderTexture.active = rt;
+                    tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+                    tex.Apply(false, false);
+                    pixels = tex.GetPixels();
+                }
+                else if (compositedOverlay)
+                {
+                    tex.SetPixels(pixels);
+                    tex.Apply(false, false);
                 }
 
                 Debug.Log($"[PlayModeTestHarness] Capture '{relativeOutputPath}' screen={Screen.width}x{Screen.height} cameras={camLog}canvases={canvasLog}");
 
-                RenderTexture.active = rt;
-                tex = new Texture2D(width, height, TextureFormat.RGB24, false);
-                tex.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
-                tex.Apply(false, false);
-
-                Color[] pixels = tex.GetPixels();
                 int totalPixels = pixels.Length;
                 int pinkPixels = 0;
                 int nonBlackPixels = 0;
@@ -1336,6 +1393,7 @@ namespace HaremSeeker.PlayModeTests
                     {
                         restore.Camera.targetTexture = restore.TargetTexture;
                         restore.Camera.clearFlags = restore.ClearFlags;
+                        restore.Camera.backgroundColor = restore.BackgroundColor;
                     }
                     if (restore.UrpData != null && restore.RenderType != null)
                     {
@@ -1389,9 +1447,20 @@ namespace HaremSeeker.PlayModeTests
                     Canvas.ForceUpdateCanvases();
                 }
 
+                if (overlayTex != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(overlayTex);
+                }
+
                 if (tex != null)
                 {
                     UnityEngine.Object.DestroyImmediate(tex);
+                }
+
+                if (overlayRt != null)
+                {
+                    overlayRt.Release();
+                    UnityEngine.Object.DestroyImmediate(overlayRt);
                 }
 
                 if (rt != null)

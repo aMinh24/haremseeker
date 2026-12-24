@@ -3,11 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using HaremSeeker.Contracts;
 public class ProfileUser : MonoBehaviour
 {
     public TextMeshProUGUI namePlayerTextMeshProUGUI;
@@ -142,7 +142,7 @@ public class ProfileUser : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.GetUsersInfo(Common.gameConfig.Session, new []{userId}
+            var rs = await ServerController.Instance.RpcClient.GetUsersInfo(Common.gameConfig.Session, new []{userId}
                 );
             return rs?.ToList();
         }

@@ -2,10 +2,10 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Networking;
+using HaremSeeker.Contracts;
 
 namespace Game.Generator
 {
@@ -23,7 +23,7 @@ namespace Game.Generator
             Action<string> onFailed = null,
             Dictionary<string, string> headers = null)
         {
-            OfflineNetworkGuard.Default.RecordBlocked(
+            NetworkGuard.Default.RecordBlocked(
                 string.IsNullOrEmpty(url) ? "APICaller.SendGetRequest" : url,
                 "HTTP GET disabled in offline mode");
             onFailed?.Invoke("Offline mode");
@@ -36,7 +36,7 @@ namespace Game.Generator
             Action<string, UnityWebRequest> onSuccess = null,
             Action<string, UnityWebRequest> onFailed = null)
         {
-            OfflineNetworkGuard.Default.RecordBlocked(
+            NetworkGuard.Default.RecordBlocked(
                 string.IsNullOrEmpty(url) ? "APICaller.SendPostRequest" : url,
                 "HTTP POST disabled in offline mode");
             onFailed?.Invoke("Offline mode", null);
@@ -54,7 +54,7 @@ namespace Game.Generator
             string customContentType = "application/json",
             DownloadHandler customDownloadHandler = null)
         {
-            OfflineNetworkGuard.Default.RecordBlocked(
+            NetworkGuard.Default.RecordBlocked(
                 string.IsNullOrEmpty(url) ? "APICaller.SendPostRequest" : url,
                 "HTTP POST disabled in offline mode");
             onFailed?.Invoke("Offline mode", null);

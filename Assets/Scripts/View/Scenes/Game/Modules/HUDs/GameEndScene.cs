@@ -13,7 +13,7 @@ using Spine.Unity;
 using UnityEngine;
 using UnityEngine.UI;
 using Game.WaveDefense.Entities;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 
 namespace Game
 {
@@ -328,7 +328,7 @@ namespace Game
 
         private IEnumerator SubmitSimulationGame(string winUserId)
         {
-            OfflineNetworkGuard.Default.RecordBlocked("GameEndScene.SubmitSimulationGame", "Offline disabled");
+            NetworkGuard.Default.RecordBlocked("GameEndScene.SubmitSimulationGame", "Offline disabled");
             yield break;
         }
 
@@ -399,7 +399,7 @@ namespace Game
                     {
                         case GameMode.Simulation:
                         {
-                            OfflineNetworkGuard.Default.RecordBlocked("GameEndScene.SimulationSubmit", "Offline disabled");
+                            NetworkGuard.Default.RecordBlocked("GameEndScene.SimulationSubmit", "Offline disabled");
                             break;
                         }
                         case GameMode.RogueLike:
@@ -461,7 +461,7 @@ namespace Game
                                 {
                                     rewardByType = await Common.gameConfig.Campaign.GetRewards(rank);
                                 }
-                                if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+                                if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
                                 {
                                     await Common.UpdateXp(UpdateXPKeys.WinPve, new Dictionary<string, object>()
                                     {
@@ -490,7 +490,7 @@ namespace Game
                             break;
                         case GameMode.Client:
                         case GameMode.Host:
-                            OfflineNetworkGuard.Default.RecordBlocked("GameEndScene.ArenaSummarizeMatch", "Online Arena disabled in offline mode");
+                            NetworkGuard.Default.RecordBlocked("GameEndScene.ArenaSummarizeMatch", "Online Arena disabled in offline mode");
                             break;
                         case GameMode.Tower:
                             var opponent = Common.LoadSceneData?.initGameData?.towerData?.enemyTowerData;
@@ -577,9 +577,9 @@ namespace Game
                         }
 
                         // Get match rewards
-                        if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null && !string.IsNullOrEmpty(matchId))
+                        if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null && !string.IsNullOrEmpty(matchId))
                         {
-                            var matchRewards = await ServerController.Instance.Rpc.MatchReward(Common.gameConfig.Session, matchId);
+                            var matchRewards = await ServerController.Instance.RpcClient.MatchReward(Common.gameConfig.Session, matchId);
                             if (matchRewards != null)
                             {
                                 if (rewardByType == null)

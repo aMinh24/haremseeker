@@ -34,10 +34,10 @@ namespace Game.WaveDefense
         {
             try
             {
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
                     return false;
 
-                var consumed = await ServerController.Instance.Rpc.UseWaveDefense(Common.gameConfig.Session);
+                var consumed = await ServerController.Instance.RpcClient.UseWaveDefense(Common.gameConfig.Session);
                 if (!consumed) return false;
 
                 TicketCount = Math.Max(0, TicketCount - 1);
@@ -77,10 +77,10 @@ namespace Game.WaveDefense
                 { RewardType.Resource, new List<string>() }
             };
 
-            if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+            if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
                 return rewardByType;
 
-            var rs = await ServerController.Instance.Rpc.WaveDefenseReward(
+            var rs = await ServerController.Instance.RpcClient.WaveDefenseReward(
                 Common.gameConfig.Session, waveReached);
             if (rs == null) return rewardByType;
 
@@ -106,10 +106,10 @@ namespace Game.WaveDefense
             if (BuffNDebuff != null && !force) return BuffNDebuff;
             try
             {
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
                     throw new InvalidOperationException("Offline RPC client is not initialized.");
 
-                var conditions = await ServerController.Instance.Rpc.GetWaveDefenseDaily(Common.gameConfig.Session);
+                var conditions = await ServerController.Instance.RpcClient.GetWaveDefenseDaily(Common.gameConfig.Session);
                 if (conditions?.Item1 != null && conditions?.Item2 != null)
                 {
                     var isGoodConditionFirst = string.Equals(conditions.Item1.Type, "GOOD", StringComparison.OrdinalIgnoreCase);

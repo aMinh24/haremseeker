@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public enum NotificationCode
 {
@@ -90,19 +91,19 @@ public partial class GQLController
 
     public Task<bool> SendRegisterOtp(string email, bool isLink = false)
     {
-        OfflineNetworkGuard.Default.RecordBlocked("GQLController.SendRegisterOtp");
+        NetworkGuard.Default.RecordBlocked("GQLController.SendRegisterOtp");
         return Task.FromResult(false);
     }
 
     public Task<bool> SendRecoverPasswordOtp(string email)
     {
-        OfflineNetworkGuard.Default.RecordBlocked("GQLController.SendRecoverPasswordOtp");
+        NetworkGuard.Default.RecordBlocked("GQLController.SendRecoverPasswordOtp");
         return Task.FromResult(false);
     }
 
     public Task<LoginInfoData> SignUp(string otp, string email, string name, string password, bool shouldSave = true)
     {
-        OfflineNetworkGuard.Default.RecordBlocked("GQLController.SignUp");
+        NetworkGuard.Default.RecordBlocked("GQLController.SignUp");
         var session = OfflineAuthProvider.Default.GetSession();
         CacheSession(session);
         return Task.FromResult(new LoginInfoData
@@ -114,7 +115,7 @@ public partial class GQLController
 
     public Task<LoginInfoData> LinkToEmail(ISession session, string email, string password, string otp, string name, bool shouldSave = false)
     {
-        OfflineNetworkGuard.Default.RecordBlocked("GQLController.LinkToEmail");
+        NetworkGuard.Default.RecordBlocked("GQLController.LinkToEmail");
         var current = session ?? OfflineAuthProvider.Default.GetSession();
         return Task.FromResult(new LoginInfoData
         {
@@ -125,7 +126,7 @@ public partial class GQLController
 
     public Task<bool> RecoverPassword(string otp, string email, string password)
     {
-        OfflineNetworkGuard.Default.RecordBlocked("GQLController.RecoverPassword");
+        NetworkGuard.Default.RecordBlocked("GQLController.RecoverPassword");
         return Task.FromResult(false);
     }
 
@@ -197,7 +198,7 @@ public partial class GQLController
 
     public Task<LoginInfoData> Login(string emailOrUsername, string password, bool shouldSave = true, bool restoreAccount = false)
     {
-        OfflineNetworkGuard.Default.RecordBlocked("GQLController.Login");
+        NetworkGuard.Default.RecordBlocked("GQLController.Login");
         var session = OfflineAuthProvider.Default.GetSession();
         CacheSession(session);
         return Task.FromResult(new LoginInfoData
@@ -232,7 +233,7 @@ public partial class GQLController
     {
         try
         {
-            var serverInfo = await ServerController.Instance.Rpc.GetServerInfo();
+            var serverInfo = await ServerController.Instance.RpcClient.GetServerInfo();
             Common.gameConfig.UpdateServerTime(serverInfo);
             return true;
         }
@@ -309,7 +310,7 @@ public partial class GQLController
     public bool SubscribeToNotificationWatcher(NotificationCode code, Action<string> dataWatcher)
     {
         if (dataWatcher == null) return false;
-        OfflineNetworkGuard.Default.RecordStubbed($"GQLController.SubscribeToNotificationWatcher:{code}");
+        NetworkGuard.Default.RecordStubbed($"GQLController.SubscribeToNotificationWatcher:{code}");
         if (!_notificationCallbacksByCodes.ContainsKey(code))
         {
             _notificationCallbacksByCodes.Add(code, new List<Action<string>>());

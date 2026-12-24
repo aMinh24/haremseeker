@@ -3,11 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 using Object = UnityEngine.Object;
 
 public class QuestChallengeController : MonoBehaviour
@@ -168,7 +168,7 @@ public class QuestChallengeController : MonoBehaviour
     {
         try
         {
-            var addQuestRes = await ServerController.Instance.Rpc.AddChallenge(Common.gameConfig.Session, quest?.Id);
+            var addQuestRes = await ServerController.Instance.RpcClient.AddChallenge(Common.gameConfig.Session, quest?.Id);
             if (addQuestRes)
             {
                 await RefreshUI(true);
@@ -234,7 +234,7 @@ public class QuestChallengeController : MonoBehaviour
     {
         try
         {
-            var addQuestRes = await ServerController.Instance.Rpc.DeleteChallenge(Common.gameConfig.Session, quest?.Id);
+            var addQuestRes = await ServerController.Instance.RpcClient.DeleteChallenge(Common.gameConfig.Session, quest?.Id);
             if (addQuestRes)
             {
                 await GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);

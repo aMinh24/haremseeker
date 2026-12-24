@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using HaremSeeker.Contracts;
 using UnityEngine;
 
 namespace HaremSeeker.Offline
@@ -35,7 +36,7 @@ namespace HaremSeeker.Offline
     /// Central audit guard ensuring zero outbound network activity and recording
     /// every blocked or stubbed RPC / online action for QA and automated tests.
     /// </summary>
-    public sealed class OfflineNetworkGuard
+    public sealed class OfflineNetworkGuard : INetworkGuard
     {
         private static readonly Lazy<OfflineNetworkGuard> _default = new Lazy<OfflineNetworkGuard>(() => new OfflineNetworkGuard());
         public static OfflineNetworkGuard Default => _default.Value;

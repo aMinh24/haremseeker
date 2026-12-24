@@ -5,8 +5,8 @@ using System.Linq;
 using System;
 using Game;
 using NaughtyAttributes;
-using HaremSeeker.Offline;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 public class TowerModeSceneController : MonoBehaviour
 {
@@ -144,9 +144,9 @@ public class TowerModeSceneController : MonoBehaviour
         if (Loader != null) Loader.SetActive(true);
         
         RpcResponseOpponentData opponentData = null;
-        if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+        if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
         {
-            opponentData = await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+            opponentData = await ServerController.Instance.RpcClient.GetOpponentData2(Common.gameConfig.Session, opponent.id);
         }
         if (opponentData == null)
         {

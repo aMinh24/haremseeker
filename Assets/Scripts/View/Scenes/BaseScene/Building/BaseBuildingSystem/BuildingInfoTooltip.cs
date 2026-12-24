@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
@@ -125,7 +124,7 @@ public class BuildingInfoTooltip : MonoBehaviour
         {
             try
             {
-                var bettingMatch = await ServerController.Instance.Rpc.GetBettingMatch(Common.gameConfig.Session);
+                var bettingMatch = await ServerController.Instance.RpcClient.GetBettingMatch(Common.gameConfig.Session);
 
                 if (
                     bettingMatch.Item1 != null &&

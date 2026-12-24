@@ -8,6 +8,7 @@ using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class MatchHistoryController : MonoBehaviour
 {
@@ -24,7 +25,7 @@ public class MatchHistoryController : MonoBehaviour
         if (Loader != null) Loader.SetActive(true);
 
         print("game mode : "+ gameMode);
-        var matches = await ServerController.Instance.Rpc.ListMatchHistory(Common.gameConfig.Session,gameMode);
+        var matches = await ServerController.Instance.RpcClient.ListMatchHistory(Common.gameConfig.Session,gameMode);
         var listMatch = matches?.ToList() ?? new List<RsMatch>();
         if (notifyTextMeshProUGUI != null) notifyTextMeshProUGUI.gameObject.SetActive(listMatch.Count == 0 );
              

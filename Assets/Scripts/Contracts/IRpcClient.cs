@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 
 namespace HaremSeeker.Contracts
 {
     /// <summary>
-    /// Complete backend-agnostic RPC contract matching every public method on HaremSeeker.Offline.RpcClient.
-    /// DTO types currently reuse HaremSeeker.Offline definitions to keep legacy call sites untouched.
+    /// Complete backend-agnostic RPC contract matching every public method on RpcClient.
     /// </summary>
     public interface IRpcClient
     {
@@ -91,7 +89,11 @@ namespace HaremSeeker.Contracts
         Task<bool> UpdateRoguelikeMap(ISession session, string roguelikeId, string metaData);
         Task<List<RpcResourceQuantity>> RoguelikeLootReward(ISession session, int mapModifier);
         Task<List<RpcResourceQuantity>> RoguelikeReward(ISession session, int lightFuel, float mapModifier);
+        Task<OfflineRoguelikeClaimResult> ClaimRoguelikeNodeReward(ISession session, string roguelikeId, string nodeId, string rewardType, string rewardId = null, int amount = 0, List<RpcResourceQuantity> resourceRewards = null, string updatedMetaData = null);
+        Task<OfflineRoguelikeClaimResult> ClaimRoguelikeRunReward(ISession session, string roguelikeId, int lightFuel, float mapModifier, bool isVictory = true);
         Task<Dictionary<string, int>> CampaignReward(ISession session, string campaignId, string stageId, string mode, bool claim = true);
+        Task<OfflineCampaignClearResult> RecordCampaignStageClear(ISession session, string campaignId, string stageId, string mode, int stars, string rank = null, bool claimFirstClearReward = true);
+        Task<bool> MarkTutorialMissionCompleted(ISession session, string missionId);
         Task<List<RpcResourceQuantity>> MatchReward(ISession session, string matchId);
         Task<IEnumerable<BattlePass>> GetBattlePasses(ISession session);
         Task<MatchStats> GetMatchStats(ISession session);
@@ -113,5 +115,6 @@ namespace HaremSeeker.Contracts
         Task<bool> ExchangeResource(ISession session, int quantityCrystal, string resourceId, int quantityExchange);
         Task<bool> DevGrantResources(ISession session, IDictionary<string, int> grants, int addHeroXp = 0, int addWaveTickets = 0, int addLightFuel = 0);
         Task<bool> DevGrantFullPack(ISession session);
+        Dictionary<string, int> DevGetResourceSnapshot(out int heroLevel, out int heroXp, out int heroNextXp, out int waveTickets, out int lightFuel);
     }
 }

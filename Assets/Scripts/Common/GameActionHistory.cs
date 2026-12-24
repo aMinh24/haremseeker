@@ -2,9 +2,9 @@ using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
-using HaremSeeker.Offline;
 using System.Linq;
 using Game;
+using HaremSeeker.Contracts;
 
 public enum GameModeLog
 {
@@ -141,7 +141,7 @@ public class GameActionHistory {
 		};
 
 		// Upload to db
-        await ServerController.Instance.Rpc.CreateRsMatchPlayed(
+        await ServerController.Instance.RpcClient.CreateRsMatchPlayed(
             Common.gameConfig.Session,
             new RsMatch {
 				CreateTime=  newPlayedMatch.startedAt.ToString(),

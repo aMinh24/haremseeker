@@ -2,8 +2,8 @@ using System;
 using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Linq;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 public class QuestManager
 {
@@ -136,7 +136,7 @@ public class QuestManager
                 break;
         }
         
-        // var quests = await ServerController.Instance.Rpc.ListAchievement(Common.gameConfig.Session);
+        // var quests = await ServerController.Instance.RpcClient.ListAchievement(Common.gameConfig.Session);
         
         var quests = Common.gameConfig.GameStorage.QuestDictionary;
         var questGroups = new List<RpcAchievements>(){};

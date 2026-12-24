@@ -7,8 +7,8 @@ using UnityEngine.EventSystems;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class BuildingSelectModal : MonoBehaviour
 {

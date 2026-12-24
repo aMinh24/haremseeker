@@ -162,7 +162,7 @@ public class AccountSettingsModalController : MonoBehaviour
     private async void AddCustomXp(string action)
     {
         if (!ServerController.IsDevServer) return;
-        await ServerController.Instance.Rpc.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
+        await ServerController.Instance.RpcClient.UpdateXp(Common.gameConfig.Session, action, new Dictionary<string, object>());
         await GQLController.Instance.GetOwner();
         
         await GameStorage.ReloadResourceByCategory(ResourceCategories.Resource);

@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using dnntung.Tutorial;
 using Game.Managers;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using Spine.Unity;
 using UnityEngine;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 namespace Game
 {
@@ -912,7 +912,7 @@ namespace Game
                                     ((ActiveGameEndScene.victoryBox != null && ActiveGameEndScene.victoryBox.activeInHierarchy) ||
                                      (ActiveGameEndScene.deafeatBox != null && ActiveGameEndScene.deafeatBox.activeInHierarchy)),
                 gameEndResult = ActiveGameEndScene?.Result ?? string.Empty,
-                blockedNetworkCount = OfflineNetworkGuard.Default.BlockedCount
+                blockedNetworkCount = NetworkGuard.Default.BlockedCount
             };
 
             return JsonConvert.SerializeObject(snapshot);

@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using PolyAndCode.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 
 public enum RewardHeroState
@@ -300,7 +300,7 @@ public class RewardHeroItem : MonoBehaviour,ICell
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.ClaimHeroLevelAchievement(Common.gameConfig.Session, Reward.Id);
+            var rs = await ServerController.Instance.RpcClient.ClaimHeroLevelAchievement(Common.gameConfig.Session, Reward.Id);
 
             if (rs.ToList().Any())
             {

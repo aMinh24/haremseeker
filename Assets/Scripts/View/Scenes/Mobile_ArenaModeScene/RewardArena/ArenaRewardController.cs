@@ -3,12 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class ArenaRewardController : MonoBehaviour
 {
@@ -34,7 +34,7 @@ public class ArenaRewardController : MonoBehaviour
   {
     try
     {
-      MatchStats matchStatus = await ServerController.Instance.Rpc.GetMatchStats(Common.gameConfig.Session);
+      MatchStats matchStatus = await ServerController.Instance.RpcClient.GetMatchStats(Common.gameConfig.Session);
       _currentCountMatch= matchStatus.PvpCounter;
       RenderTickIcon(_currentCountMatch);
       Debug.Log("Current match pvp : "+_currentCountMatch);

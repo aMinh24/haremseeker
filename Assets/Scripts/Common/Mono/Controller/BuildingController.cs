@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public enum InventoryType
 {
@@ -55,7 +55,7 @@ public class BuildingController: MonoBehaviour
         var isSuccess = false;
         try
         {
-            var rs = await ServerController.Instance.Rpc.CollectResources(
+            var rs = await ServerController.Instance.RpcClient.CollectResources(
                 Common.gameConfig.Session,
                 buildingData.Id
             );
@@ -78,7 +78,7 @@ public class BuildingController: MonoBehaviour
     {
         try
         {
-            var resources = await ServerController.Instance.Rpc.ListResource(Common.gameConfig.Session);
+            var resources = await ServerController.Instance.RpcClient.ListResource(Common.gameConfig.Session);
 			
             if (resources != null && resources.Any())
             {

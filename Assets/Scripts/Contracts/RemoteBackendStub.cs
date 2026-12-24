@@ -1,5 +1,4 @@
 using System;
-using HaremSeeker.Offline;
 
 namespace HaremSeeker.Contracts
 {

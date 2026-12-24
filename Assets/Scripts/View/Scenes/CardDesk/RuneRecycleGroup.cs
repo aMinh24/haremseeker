@@ -110,7 +110,7 @@ public class RuneRecycleGroup : MonoBehaviour, IPointerEnterHandler, IPointerCli
                     var quantity = COST_SELL_RUNE * cardRecycles.Count;
                     try
                     {
-                        var rs = await ServerController.Instance.Rpc.SellRune(Common.gameConfig.Session, cardResourceIds, quantity);
+                        var rs = await ServerController.Instance.RpcClient.SellRune(Common.gameConfig.Session, cardResourceIds, quantity);
                         if (rs)
                         {
                             Debug.Log("RuneRecycle yes");

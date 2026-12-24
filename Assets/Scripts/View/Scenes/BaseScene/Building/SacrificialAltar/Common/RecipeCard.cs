@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using TMPro;
 using System;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
+using HaremSeeker.Contracts;
 
 public class RecipeCard : MonoBehaviour {
     public Image product;
@@ -110,7 +110,7 @@ public class RecipeCard : MonoBehaviour {
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.EstimateStat(
+            var rs = await ServerController.Instance.RpcClient.EstimateStat(
                 Common.gameConfig.Session,
                 userResourceId,
                 property,

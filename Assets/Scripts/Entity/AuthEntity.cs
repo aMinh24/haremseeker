@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 internal enum UserStatus {
 	Offline, Online, Busy

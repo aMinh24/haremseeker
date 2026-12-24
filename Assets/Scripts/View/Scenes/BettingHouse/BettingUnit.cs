@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
-using HaremSeeker.Offline;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 public class BettingUnit : MonoBehaviour
 {
     public Image imgBg;

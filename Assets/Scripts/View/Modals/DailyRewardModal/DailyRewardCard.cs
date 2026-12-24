@@ -118,10 +118,10 @@ public class DailyRewardCard : MonoBehaviour
     //     try
     //     {
     //         spinner.SetActive(true);
-    //         var claimRes = await ServerController.Instance.Rpc.ClaimDailyReward(Common.gameConfig.Session);
+    //         var claimRes = await ServerController.Instance.RpcClient.ClaimDailyReward(Common.gameConfig.Session);
     //         if (!claimRes) return;
     //         
-    //         var claimedDR = await ServerController.Instance.Rpc.ListDailyReward(Common.gameConfig.Session);
+    //         var claimedDR = await ServerController.Instance.RpcClient.ListDailyReward(Common.gameConfig.Session);
     //         var latestClaimedDRToDate = claimedDR.ToList().Last().Day;
     //         
     //         Common.gameConfig.latestDailyRewardList.Add(latestClaimedDRToDate ?? DateTime.Now.ToString("yyyyMMdd"));

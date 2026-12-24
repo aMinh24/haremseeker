@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HaremSeeker.Core.Messaging;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.UI;
@@ -73,9 +74,14 @@ namespace Game.Modals.BrokkrForge
 
             RenderUnits();
             SetDataInitUpgradeGear();
-            GameStorage.AddRefreshEvent(HandleOnStorageRefreshed); //Event update render all UI when upgrade
+            _refreshSub?.Dispose();
+            _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, BrokkrForgeController>(
+                this,
+                static (self, msg) => self.HandleOnStorageRefreshed(msg.Categories)); //Event update render all UI when upgrade
             SetCircleLightForGear();
         }
+
+        private ISubscription _refreshSub;
     
  
         public void ScrollToItemIndex(int itemIndex)
@@ -127,9 +133,9 @@ namespace Game.Modals.BrokkrForge
             scrollRect.verticalNormalizedPosition = targetPosition; 
         }
 
-        private void HandleOnStorageRefreshed(List<ResourceCategories> categories)
+        private void HandleOnStorageRefreshed(IReadOnlyList<ResourceCategories> categories)
         {
-            if ( !categories.Contains(ResourceCategories.GearLevel) ) return;
+            if (categories == null || !categories.Contains(ResourceCategories.GearLevel)) return;
             if (_reloader != null) StopCoroutine(_reloader);
             _reloader = StartCoroutine(IE_Reload());
             if (_unitEquipItems.Count > 0 && _unitEquipItems[0].FirstGear != null)
@@ -147,7 +153,8 @@ namespace Game.Modals.BrokkrForge
       
         private void OnDestroy()
         {
-            GameStorage.RemoveRefreshEvent(HandleOnStorageRefreshed);
+            _refreshSub?.Dispose();
+            _refreshSub = null;
         }
 
         private IEnumerator IE_Reload()

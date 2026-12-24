@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization.Components;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class SkipSingleProgressModal : MonoBehaviour
 {
@@ -209,7 +209,7 @@ public class SkipSingleProgressModal : MonoBehaviour
     {
         var req = PrepareRequest("R-02");
         Logger.Info("HoaiNam", $"skip request: \n{JsonConvert.SerializeObject(req)}");
-        var rs = await ServerController.Instance.Rpc.SkipProduceJob(
+        var rs = await ServerController.Instance.RpcClient.SkipProduceJob(
             Common.gameConfig.Session,
             req.user_resource_id,
             req.slot,
@@ -226,7 +226,7 @@ public class SkipSingleProgressModal : MonoBehaviour
     {
         var req = PrepareRequest("R-52", false, 1);
         Logger.Info("HoaiNam", $"skip request: \n{JsonConvert.SerializeObject(req)}");
-        var rs = await ServerController.Instance.Rpc.SkipProduceJob(
+        var rs = await ServerController.Instance.RpcClient.SkipProduceJob(
             Common.gameConfig.Session,
             req.user_resource_id,
             req.slot,

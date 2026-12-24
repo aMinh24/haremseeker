@@ -8,6 +8,7 @@ using Game.Rougelike.Constants;
 using Game.Rougelike.Entities;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 using Resources = Game.Constants.Resources;
 
 namespace Game.Rougelike
@@ -349,10 +350,10 @@ namespace Game.Rougelike
             if (string.IsNullOrEmpty(nodeId) || PlayerData == null) return false;
             if (IsNodeRewardClaimed(nodeId)) return false;
 
-            var router = ServerController.Instance?.Rpc?.Router;
-            if (router != null && !_isTesting && !string.IsNullOrEmpty(_dataId))
+            var rpcClient = ServerController.Instance?.RpcClient;
+            if (rpcClient != null && !_isTesting && !string.IsNullOrEmpty(_dataId))
             {
-                var res = await router.ClaimRoguelikeNodeReward(
+                var res = await rpcClient.ClaimRoguelikeNodeReward(
                     Common.gameConfig?.Session,
                     _dataId,
                     nodeId,
@@ -361,7 +362,7 @@ namespace Game.Rougelike
                     amount,
                     null,
                     null);
-                if (!res.Claimed) return false;
+                if (res == null || !res.Claimed) return false;
             }
 
             if (!PlayerData.passedNodeIds.Contains(nodeId))
@@ -911,12 +912,12 @@ namespace Game.Rougelike
             RunRewardedResources = new Dictionary<string, int>();
             try
             {
-                if (ServerController.Instance?.Rpc == null) return;
-                var router = ServerController.Instance.Rpc.Router;
-                List<HaremSeeker.Offline.RpcResourceQuantity> rs = null;
-                if (router != null && !string.IsNullOrEmpty(_dataId))
+                var rpcClient = ServerController.Instance?.RpcClient;
+                if (rpcClient == null) return;
+                List<HaremSeeker.Contracts.RpcResourceQuantity> rs = null;
+                if (!string.IsNullOrEmpty(_dataId))
                 {
-                    var claimRes = await router.ClaimRoguelikeRunReward(
+                    var claimRes = await rpcClient.ClaimRoguelikeRunReward(
                         Common.gameConfig.Session,
                         _dataId,
                         lightFuelUsed,
@@ -926,8 +927,8 @@ namespace Game.Rougelike
                 }
                 else
                 {
-                    rs = await ServerController.Instance.Rpc.RoguelikeReward(
-                        Common.gameConfig.Session, 
+                    rs = await rpcClient.RoguelikeReward(
+                        Common.gameConfig.Session,
                         lightFuelUsed,
                         modifier);
                 }

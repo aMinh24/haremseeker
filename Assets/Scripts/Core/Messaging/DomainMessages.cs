@@ -49,4 +49,24 @@ namespace HaremSeeker.Core.Messaging
             DurationMs = durationMs;
         }
     }
+
+    public readonly struct TutorialSignalMessage : IMessage
+    {
+        public dnntung.Tutorial.TutorialSignalData SignalData { get; }
+
+        public TutorialSignalMessage(dnntung.Tutorial.TutorialSignalData signalData)
+        {
+            SignalData = signalData;
+        }
+    }
+
+    public readonly struct HeroLevelChangedMessage : IMessage
+    {
+        public int NewLevel { get; }
+
+        public HeroLevelChangedMessage(int newLevel)
+        {
+            NewLevel = newLevel;
+        }
+    }
 }

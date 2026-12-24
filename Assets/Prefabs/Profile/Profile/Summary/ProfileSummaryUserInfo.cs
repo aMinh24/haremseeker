@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.U2D;
+using HaremSeeker.Contracts;
 
 public class ProfileSummaryUserInfo : MonoBehaviour
 {

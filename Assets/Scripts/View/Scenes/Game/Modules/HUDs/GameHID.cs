@@ -3,13 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using Game.Interfaces;
 using Game.Managers;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Spine.Unity;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 
 
 namespace Game
@@ -694,11 +694,11 @@ namespace Game
                         shouldLeave = false;
                         break;
                     case GameMode.Watcher:
-                        OfflineNetworkGuard.Default.RecordBlocked("GameHID.WatcherLeave", "Online Arena disabled in offline mode");
+                        NetworkGuard.Default.RecordBlocked("GameHID.WatcherLeave", "Online Arena disabled in offline mode");
                         break;
                     case GameMode.Host or GameMode.Client:
                         await game01.LeaveBattleProcess();
-                        OfflineNetworkGuard.Default.RecordBlocked("GameHID.ArenaCleanup", "Online Arena disabled in offline mode");
+                        NetworkGuard.Default.RecordBlocked("GameHID.ArenaCleanup", "Online Arena disabled in offline mode");
                         StartCoroutine(game01.Forfeit());
                         ModalController.Instance?.CloseModal();
                         shouldLeave = false;

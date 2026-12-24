@@ -3,12 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using NaughtyAttributes;
+using HaremSeeker.Contracts;
 public class BattlePassUpgradeLevel : MonoBehaviour
 {
     public Button CloseBtn;
@@ -311,7 +311,7 @@ public class BattlePassUpgradeLevel : MonoBehaviour
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.BuyBattlePassLevel(
+            var rs = await ServerController.Instance.RpcClient.BuyBattlePassLevel(
                 Common.gameConfig.Session, 
                 BattlePass.Id, 
                 newValue - BattlePass.Level

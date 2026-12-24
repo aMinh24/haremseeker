@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HaremSeeker.Offline;
 using UnityEngine;
 using UnityEngine.UI;
 using Newtonsoft.Json;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using HaremSeeker.Contracts;
 
 public class LandInformation : MonoBehaviour
 {

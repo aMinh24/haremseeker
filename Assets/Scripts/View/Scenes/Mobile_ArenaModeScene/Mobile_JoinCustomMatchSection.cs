@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Mobile.UI.Modals;
-using HaremSeeker.Offline;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 namespace Mobile.UI
 {
@@ -113,7 +113,7 @@ namespace Mobile.UI
             _matchTiles.Clear();
             Loader.SetActive(true);
             var matchFilterQuery = "";
-            var matches = await ServerController.Instance.Rpc.ListMatch(Common.gameConfig.Session, matchFilterQuery);
+            var matches = await ServerController.Instance.RpcClient.ListMatch(Common.gameConfig.Session, matchFilterQuery);
             var matchList = matches != null ? matches.ToList() : null;
 
             if (matchList != null)

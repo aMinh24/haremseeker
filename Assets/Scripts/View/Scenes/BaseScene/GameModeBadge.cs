@@ -64,7 +64,7 @@ public class GameModeBadge : MonoBehaviour
             switch (category)
             {
                 case GameModeCategory.TowerMode:
-                    var accountStats = await ServerController.Instance.Rpc.GetAccountStats(Common.gameConfig.Session);
+                    var accountStats = await ServerController.Instance.RpcClient.GetAccountStats(Common.gameConfig.Session);
                     
                     if(accountStats?.RankInTower != null){
                         output = accountStats?.RankInTower.ToString();
@@ -72,7 +72,7 @@ public class GameModeBadge : MonoBehaviour
                     
                     break;
                 case GameModeCategory.WaveDefense:
-                    // var ticket = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
+                    // var ticket = await ServerController.Instance.RpcClient.WaveDefenseTicket(Common.gameConfig.Session);
                     // output = ticket.LastOrDefault();
 
                     var ticket = GameStorage.GetResourceQuantity(Resources.WaveDefenseTicket);

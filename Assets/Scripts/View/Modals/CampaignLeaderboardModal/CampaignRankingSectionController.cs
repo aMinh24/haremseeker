@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Game.Constants;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using UnityEngine;
+using HaremSeeker.Contracts;
 
 public class CampaignRankingSectionController : MonoBehaviour
 {
@@ -125,7 +125,7 @@ public class CampaignRankingSectionController : MonoBehaviour
         {
             try
             {
-                var rs = await ServerController.Instance.Rpc.GetUsersInfo(Common.gameConfig.Session, new []{userId}
+                var rs = await ServerController.Instance.RpcClient.GetUsersInfo(Common.gameConfig.Session, new []{userId}
                 );
                 return rs?.ToList();
             }

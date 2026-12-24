@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using HaremSeeker.Core.Messaging;
 
 public class HeroLevelController
 {
@@ -25,6 +26,11 @@ public class HeroLevelController
 
         await GQLController.Instance.ReloadOwner();
 
-        UnityThread.executeInUpdate(() => OnLevelChangeNotificationReceived?.Invoke());
+        UnityThread.executeInUpdate(() =>
+        {
+            var newLevel = Common.gameConfig?.Owner?.wallet?.level ?? 0;
+            GameMessenger.Global.Publish(new HeroLevelChangedMessage(newLevel));
+            OnLevelChangeNotificationReceived?.Invoke();
+        });
     }
 }

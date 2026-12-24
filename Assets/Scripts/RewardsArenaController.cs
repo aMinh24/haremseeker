@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AYellowpaper.SerializedCollections;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class RewardsArenaController : MonoBehaviour
 {
@@ -44,7 +44,7 @@ public class RewardsArenaController : MonoBehaviour
     {
         try
         {
-            MatchStats matchStatus = await ServerController.Instance.Rpc.GetMatchStats(Common.gameConfig.Session);
+            MatchStats matchStatus = await ServerController.Instance.RpcClient.GetMatchStats(Common.gameConfig.Session);
             _count.text = LanguageKeys.CommonWinStreak2.Text(new object[] { matchStatus.PvpCounter });
             SetFill(matchStatus.PvpCounter);
         }
@@ -70,7 +70,7 @@ public class RewardsArenaController : MonoBehaviour
     }
     public async void GetReward(int index)
     {
-        await ServerController.Instance.Rpc.ClaimArenaReward(Common.gameConfig.Session, (index + 1).ToString());
+        await ServerController.Instance.RpcClient.ClaimArenaReward(Common.gameConfig.Session, (index + 1).ToString());
         JArray reward = new JArray();
 
         foreach (var e in Rewards[index])

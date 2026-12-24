@@ -3,16 +3,17 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
 using Game;
 using Mobile.UI;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.UI;
 using NaughtyAttributes;
 using TMPro;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
-using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 namespace DreamFuel.View.Mobile_TowerModeScene
 {
@@ -60,8 +61,6 @@ namespace DreamFuel.View.Mobile_TowerModeScene
                 tile.OnSelect = HandleOnSelectTile;
                 unitAvatar.OnDeselect = (id) => { HandleOnSelectedUnitChanged(id); };
             }
-
-            LoadModals();
         }
 
         private async void Start()
@@ -125,14 +124,21 @@ namespace DreamFuel.View.Mobile_TowerModeScene
                 {
                     if (QuestManager.CheckCanClaim(listAchieTowerReward[i]) && !QuestManager.CheckIsClaimed(listAchieTowerReward[i]))
                     {
-                        if (_rankRewardModal != null && ModalController.Instance != null)
-                        {
-                            ModalController.Instance.OpenModal(_rankRewardModal, modal =>
+                        var achievement = listAchieTowerReward[i];
+                        var rewardIndex = i;
+                        OpenLazyModal(
+                            RankRewardModalReference,
+                            () => _rankRewardModal,
+                            modal => _rankRewardModal = modal,
+                            prefab =>
                             {
-                                Debug.Log("CAN CLAIM REWARD TOWER :" + i);
-                                modal.GetComponent<RankingRewardController>()?.SetData(listAchieTowerReward[i], i);
-                            }, showPopupAnimation: false);
-                        }
+                                if (ModalController.Instance == null) return;
+                                ModalController.Instance.OpenModal(prefab, modal =>
+                                {
+                                    Debug.Log("CAN CLAIM REWARD TOWER :" + rewardIndex);
+                                    modal.GetComponent<RankingRewardController>()?.SetData(achievement, rewardIndex);
+                                }, showPopupAnimation: false);
+                            });
                         break;
                     }
                 }
@@ -263,9 +269,9 @@ namespace DreamFuel.View.Mobile_TowerModeScene
             if (Loader != null) Loader.SetActive(true);
 
             RpcResponseOpponentData opponentData = null;
-            if (ServerController.Instance?.Rpc != null && Common.gameConfig?.Session != null)
+            if (ServerController.Instance?.RpcClient != null && Common.gameConfig?.Session != null)
             {
-                opponentData = await ServerController.Instance.Rpc.GetOpponentData2(Common.gameConfig.Session, opponent.id);
+                opponentData = await ServerController.Instance.RpcClient.GetOpponentData2(Common.gameConfig.Session, opponent.id);
             }
             if (opponentData == null)
             {
@@ -489,68 +495,92 @@ namespace DreamFuel.View.Mobile_TowerModeScene
 
         public void OpenModalTowerRewardList()
         {
-            if (_towerRewardListgModal == null || ModalController.Instance == null) return;
-            ModalController.Instance.OpenModal(_towerRewardListgModal, showPopupAnimation: false);
+            if (ModalController.Instance == null) return;
+            OpenLazyModal(
+                TowerRewardListModalReference,
+                () => _towerRewardListgModal,
+                modal => _towerRewardListgModal = modal,
+                prefab => ModalController.Instance?.OpenModal(prefab, showPopupAnimation: false));
         }
 
-            #region Init load prefab from addressable
+        #region Lazy load prefabs via UIManager
 
-    private void LoadModals()
-    {
-        LoadModal(TowerRewardListModalReference, (modal) => _towerRewardListgModal = modal);
-        LoadModal(RankRewardModalReference, (modal) => _rankRewardModal = modal);
-    }
-
-    // Hàm tải từng modal và lưu vào biến
-    private void LoadModal(AssetReference modalReference, System.Action<GameObject> onLoaded)
-    {
-        if (modalReference == null || !modalReference.RuntimeKeyIsValid()) return;
-        modalReference.LoadAssetAsync<GameObject>().Completed += (handle) =>
+        private void OpenLazyModal(
+            AssetReference modalReference,
+            Func<GameObject> getCached,
+            Action<GameObject> setCached,
+            Action<GameObject> onReady)
         {
-            if (handle.Status == AsyncOperationStatus.Succeeded)
+            var key = UIManager.ResolveKey(modalReference);
+            if (string.IsNullOrEmpty(key))
             {
-                onLoaded(handle.Result);
-                Debug.Log($"{modalReference.RuntimeKey} loaded successfully.");
+                var fallback = getCached?.Invoke();
+                if (fallback != null) onReady?.Invoke(fallback);
+                return;
             }
-            else
+
+            var cached = getCached?.Invoke();
+            if (cached != null && UIManager.Instance.TryGetCachedPrefab(key, out var activePrefab))
             {
-                Debug.LogError($"Failed to load {modalReference.RuntimeKey}.");
+                setCached?.Invoke(activePrefab);
+                onReady?.Invoke(activePrefab);
+                return;
             }
-        };
-    }
 
-    #endregion
+            if (!UIManager.Instance.TryBeginOpen(key))
+            {
+                return;
+            }
 
-    #region Release Modals
-    // Hàm giải phóng tất cả modals khi không cần nữa (ví dụ khi scene kết thúc)
-    private void ReleaseModals()
-    {
-        ReleaseModal(TowerRewardListModalReference);
-        ReleaseModal(RankRewardModalReference);
-    }
-
-    // Hàm giải phóng từng modal
-    private void ReleaseModal(AssetReference modalReference)
-    {
-        if (modalReference != null && modalReference.IsValid())
-        {
-            modalReference.ReleaseAsset();       // Giải phóng tài nguyên
-            Debug.Log($"{modalReference.RuntimeKey} released successfully.");
+            OpenLazyModalAsync(key, setCached, onReady).Forget();
         }
-    }
-    
 
-    #endregion
+        private async UniTaskVoid OpenLazyModalAsync(
+            string key,
+            Action<GameObject> setCached,
+            Action<GameObject> onReady)
+        {
+            GameObject prefab = null;
+            try
+            {
+                prefab = await UIManager.Instance.AcquirePrefabAsync(key);
+            }
+            finally
+            {
+                UIManager.Instance.EndOpen(key);
+            }
+
+            if (this == null || prefab == null) return;
+            setCached?.Invoke(prefab);
+            onReady?.Invoke(prefab);
+        }
+
+        #endregion
+
+        #region Release Modals
+        private void ReleaseModals()
+        {
+            UIManager.Instance.ReleasePrefab(TowerRewardListModalReference);
+            UIManager.Instance.ReleasePrefab(RankRewardModalReference);
+            _towerRewardListgModal = null;
+            _rankRewardModal = null;
+        }
+
+        #endregion
         
         #region DEBUG
 
         [Button]
         public void FakeModalRewardRanking()
         {
-            ModalController.Instance.OpenModal(_rankRewardModal, modal =>
-            {
-                Debug.Log("CAN CLAIM REWARD TOWER :");
-            }, showPopupAnimation: false);
+            OpenLazyModal(
+                RankRewardModalReference,
+                () => _rankRewardModal,
+                modal => _rankRewardModal = modal,
+                prefab => ModalController.Instance?.OpenModal(prefab, modal =>
+                {
+                    Debug.Log("CAN CLAIM REWARD TOWER :");
+                }, showPopupAnimation: false));
         }
 
 

@@ -3,13 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class WaveDefenseRewardTierBlock : MonoBehaviour, IPointerExitHandler, IPointerDownHandler
 {
@@ -268,7 +268,7 @@ public class WaveDefenseRewardTierBlock : MonoBehaviour, IPointerExitHandler, IP
         try
         {
             var claimQuestRes =
-                await ServerController.Instance.Rpc.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
+                await ServerController.Instance.RpcClient.ClaimAchievement(Common.gameConfig.Session, quest?.Id);
             print("claimed " + JsonConvert.SerializeObject(claimQuestRes.ToList()));
 
             // Display REWARDS

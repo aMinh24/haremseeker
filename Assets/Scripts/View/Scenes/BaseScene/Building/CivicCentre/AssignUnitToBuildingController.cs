@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Spine;
 using TMPro;
@@ -226,7 +225,7 @@ public class AssignUnitToBuildingController : MonoBehaviour
                 productKey = property.productRecipe.FirstOrDefault().Key;
             }
             print($"AddUnitToBuilding {buildingCardData.Id} {buildingCardData.Slot} {productKey} {unitInfo.id}");
-            var rs = await ServerController.Instance.Rpc.AddUnitToMap(
+            var rs = await ServerController.Instance.RpcClient.AddUnitToMap(
                 Common.gameConfig.Session,
                 buildingCardData.Id,
                 buildingCardData.Slot,

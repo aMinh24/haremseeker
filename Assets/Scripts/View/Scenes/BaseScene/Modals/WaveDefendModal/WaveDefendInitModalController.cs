@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Game;
+using HaremSeeker.Core.Messaging;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -114,9 +115,14 @@ public class WaveDefendInitModalController : MonoBehaviour
         // timerText.text = TimeSpan.FromSeconds(_secondLeft).ToString(@"hh\:mm\:ss");
     }
 
+    private ISubscription _refreshSub;
+
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, WaveDefendInitModalController>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         timerWrapperGO.SetActive(false);
     }
     private async void Start()
@@ -159,12 +165,12 @@ public class WaveDefendInitModalController : MonoBehaviour
 
     private async Task GetWaitTime()
     {
-        if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+        if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
         {
             if (timerWrapperGO != null) timerWrapperGO.SetActive(false);
             return;
         }
-        var rs = await ServerController.Instance.Rpc.WaveDefenseTicket(Common.gameConfig.Session);
+        var rs = await ServerController.Instance.RpcClient.WaveDefenseTicket(Common.gameConfig.Session);
         var firstTime = rs?.LastOrDefault();
         DateTime parsedTime = default;
         var hasValidTime = !string.IsNullOrEmpty(firstTime) && DateTime.TryParse(firstTime, out parsedTime);
@@ -177,8 +183,8 @@ public class WaveDefendInitModalController : MonoBehaviour
     }
     private async Task SetConditions()
     {
-        if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null) return;
-        var conditions = await ServerController.Instance.Rpc.GetWaveDefenseDaily(Common.gameConfig.Session);
+        if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null) return;
+        var conditions = await ServerController.Instance.RpcClient.GetWaveDefenseDaily(Common.gameConfig.Session);
         if (conditions?.Item1 != null && conditions?.Item2 != null)
         {
             var isGoodFirst = string.Equals(conditions.Item1.Type, "GOOD", StringComparison.OrdinalIgnoreCase);
@@ -227,12 +233,12 @@ public class WaveDefendInitModalController : MonoBehaviour
         
             try
             {
-                if (ServerController.Instance?.Rpc == null || Common.gameConfig?.Session == null)
+                if (ServerController.Instance?.RpcClient == null || Common.gameConfig?.Session == null)
                 {
                     ModalController.Instance?.ShowError();
                     return;
                 }
-                var used = await ServerController.Instance.Rpc.UseWaveDefense(Common.gameConfig.Session);
+                var used = await ServerController.Instance.RpcClient.UseWaveDefense(Common.gameConfig.Session);
                 if (!used)
                 {
                     ModalController.Instance?.ShowAlert(
@@ -301,9 +307,9 @@ public class WaveDefendInitModalController : MonoBehaviour
         });
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
-        if ( !categories.Contains(ResourceCategories.Resource) ) return; 
+        if (categories == null || !categories.Contains(ResourceCategories.Resource)) return;
         Logger.NotificationInfo("Re-render ticket");
         GetTicket();
         StartButton.interactable = CanStartBattle;
@@ -311,6 +317,7 @@ public class WaveDefendInitModalController : MonoBehaviour
 
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
     }
 }

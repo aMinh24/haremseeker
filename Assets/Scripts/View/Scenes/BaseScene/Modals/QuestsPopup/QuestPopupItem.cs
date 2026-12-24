@@ -5,8 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 public class QuestPopupItem : MonoBehaviour
 {

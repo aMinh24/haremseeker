@@ -1,5 +1,6 @@
 using System;
 using Newtonsoft.Json;
+using HaremSeeker.Contracts;
 
 namespace HaremSeeker.Offline
 {

@@ -8,11 +8,11 @@ using System.Text;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using HaremSeeker.Core.Assets;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Localization.Settings;
+using HaremSeeker.Contracts;
 using Random = System.Random;
 
 #region GAME ENUMS
@@ -216,7 +216,10 @@ public partial class Common
         MonoBehaviour context = null
         )
     {
-        if (showLoading)
+        var isFastBaseResume = (scene == GameScenes.BaseScene || scene == GameScenes.Mobile_ArenaModeScene) &&
+                               BaseSceneHost.IsSuspended &&
+                               BaseSceneHost.ActiveOverlayScene != null;
+        if (showLoading && !isFastBaseResume)
         {
 
             // Show loading if force restart scene is true or the scene is not the same as the current scene
@@ -245,15 +248,34 @@ public partial class Common
             onAfterLoad: (scene) =>
             {
                 Common.lastLoadedGameScene = scene;
+                var isAdditiveOverSuspendedBase = BaseSceneHost.IsSuspended || SceneLoader.LastTransitionWasAdditive;
                 if (shouldCleanUpAddressable)
                 {
-                    _addressableGetter.CleanUp(forceClearPersistentAddressable);
-                    AssetService.Instance.ReleaseSceneScope();
                     if (forceClearPersistentAddressable)
                     {
+                        _addressableGetter.CleanUp(true);
+                        AssetService.Instance.ReleaseSceneScope();
                         AssetService.Instance.PurgeAll();
                         ClearCache();
                     }
+                    else if (isAdditiveOverSuspendedBase)
+                    {
+                        if (SceneLoader.LastUnloadedOverlayScene.HasValue)
+                        {
+                            AssetService.Instance.ReleaseSceneScope(SceneLoader.LastUnloadedOverlayScene.Value);
+                        }
+                    }
+                    else
+                    {
+                        _addressableGetter.CleanUp(false);
+                        AssetService.Instance.ReleaseSceneScope();
+                    }
+                }
+                else if (forceClearPersistentAddressable)
+                {
+                    _addressableGetter.CleanUp(true);
+                    AssetService.Instance.PurgeAll();
+                    ClearCache();
                 }
 
                 var excludedTrackScenes = new List<GameScenes>()
@@ -285,7 +307,7 @@ public partial class Common
                 if (QuitController.Instance != null) QuitController.Instance.OverridingSceneController = null;
                 QuitController.Instance?.ResetDialog();
 
-                if (scene.Equals(GameScenes.BaseScene))
+                if (scene.Equals(GameScenes.BaseScene) && !BaseSceneHost.IsSuspended)
                 {
                     _ = GameStorage.ReloadBaseSceneIfDirtyAsync();
                 }
@@ -293,18 +315,32 @@ public partial class Common
             },
             (scene) =>
             {
+                var isAdditiveOverSuspendedBase = BaseSceneHost.IsSuspended || SceneLoader.LastTransitionWasAdditive;
                 if (shouldCleanUpAddressable)
                 {
-                    _addressableGetter.CleanUp(forceClearPersistentAddressable);
-                    AssetService.Instance.ReleaseSceneScope();
                     if (forceClearPersistentAddressable)
                     {
+                        _addressableGetter.CleanUp(true);
+                        AssetService.Instance.ReleaseSceneScope();
                         AssetService.Instance.PurgeAll();
                         ClearCache();
+                    }
+                    else if (isAdditiveOverSuspendedBase)
+                    {
+                        if (SceneLoader.LastUnloadedOverlayScene.HasValue)
+                        {
+                            AssetService.Instance.ReleaseSceneScope(SceneLoader.LastUnloadedOverlayScene.Value);
+                        }
+                    }
+                    else
+                    {
+                        _addressableGetter.CleanUp(false);
+                        AssetService.Instance.ReleaseSceneScope();
                     }
                 }
                 else if (forceClearPersistentAddressable)
                 {
+                    _addressableGetter.CleanUp(true);
                     AssetService.Instance.PurgeAll();
                     ClearCache();
                 }
@@ -483,7 +519,7 @@ public partial class Common
 
     public static Task<Texture2D> getRemoteTexture(string url)
     {
-        OfflineNetworkGuard.Default.RecordBlocked(
+        NetworkGuard.Default.RecordBlocked(
             string.IsNullOrEmpty(url) ? "Common.getRemoteTexture" : url,
             "Remote texture download disabled in offline mode");
         return Task.FromResult<Texture2D>(null);
@@ -636,7 +672,7 @@ public partial class Common
     {
         try
         {
-            await ServerController.Instance.Rpc.UpdateXp(Common.gameConfig.Session, action, metadata);
+            await ServerController.Instance.RpcClient.UpdateXp(Common.gameConfig.Session, action, metadata);
             var level = Common.gameConfig.Owner.wallet.level;
             await GQLController.Instance.ReloadOwner();
             if (level != Common.gameConfig.Owner.wallet.level)
@@ -698,7 +734,7 @@ public partial class Common
 
         try
         {
-            var rs = await ServerController.Instance.Rpc.EstimateStat(
+            var rs = await ServerController.Instance.RpcClient.EstimateStat(
                 Common.gameConfig.Session,
                 userResourceId,
                 property,

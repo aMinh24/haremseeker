@@ -3,11 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Game.Constants;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Serialization;
+using HaremSeeker.Contracts;
 using Resources = UnityEngine.Resources;
 
 namespace Game
@@ -134,14 +134,14 @@ namespace Game
         private void LeaveMatch()
         {
             if (CanTriggerDebugButton) return;
-            OfflineNetworkGuard.Default.RecordBlocked("Game01Debug.LeaveMatch", "Online Arena disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game01Debug.LeaveMatch", "Online Arena disabled in offline mode");
         }
 
         [Button]
         private void JoinMatch()
         {
             if (CanTriggerDebugButton) return;
-            OfflineNetworkGuard.Default.RecordBlocked("Game01Debug.JoinMatch", "Online Arena disabled in offline mode");
+            NetworkGuard.Default.RecordBlocked("Game01Debug.JoinMatch", "Online Arena disabled in offline mode");
         }
 
         [Button]

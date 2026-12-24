@@ -289,12 +289,12 @@ public class CampaignController: GameModeController
         var showableRewards = new Dictionary<RewardType, List<string>>();
         try
         {
-            if (ServerController.Instance?.Rpc == null || CurrentMap == null || PlayingStage == null)
+            if (ServerController.Instance?.RpcClient == null || CurrentMap == null || PlayingStage == null)
             {
                 return showableRewards;
             }
             var modeStr = modeByCampaignMode.TryGetValue(PlayerData.currentPlayingMode, out var m) ? m : "easy";
-            var rs = await ServerController.Instance.Rpc.CampaignReward(
+            var rs = await ServerController.Instance.RpcClient.CampaignReward(
                 Common.gameConfig.Session,
                 CurrentMap.id,
                 PlayingStage.id, modeStr);
@@ -372,10 +372,10 @@ public class CampaignController: GameModeController
             var modeStr = mode.ToString().ToLowerInvariant();
             var modeData = Common.GetValueOrDefault(stageData.playedData.dataByMode, mode);
             var rank = modeData?.rank ?? CampaignRank.D;
-            var router = ServerController.Instance?.Rpc?.Router;
-            if (router != null)
+            var rpc = ServerController.Instance?.RpcClient;
+            if (rpc != null)
             {
-                await router.RecordCampaignStageClear(
+                await rpc.RecordCampaignStageClear(
                     Common.gameConfig?.Session,
                     CurrentMap.id,
                     stageData.id,

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HaremSeeker.Core.Messaging;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,10 +38,14 @@ public class DisplayResourceMgr : MonoBehaviour
     public static DisplayResourceMgr Instance {get; private set;}
     
     private readonly Debounce _debounce = new Debounce();
+    private ISubscription _refreshSub;
 
     private void Awake()
     {
-        GameStorage.AddRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, DisplayResourceMgr>(
+            this,
+            static (self, msg) => self.RefreshDataEvent(msg.Categories));
         
         _objectRTF = GetComponent<RectTransform>();
 
@@ -161,16 +166,17 @@ public class DisplayResourceMgr : MonoBehaviour
         }), 3.0f , this);
     }
     
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
     {
-        if (!categories.Contains(ResourceCategories.Resource)) return; 
+        if (categories == null || !categories.Contains(ResourceCategories.Resource)) return;
         if (Logger.EnableVerboseLogs) print("RefreshDataEvent >>>");
         RefreshUI();
     }
     
     private void OnDestroy()
     {
-        GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+        _refreshSub?.Dispose();
+        _refreshSub = null;
         if (Instance == this) Instance = null;
     }
 }

@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using EditorCools;
-using HaremSeeker.Offline;
+using HaremSeeker.Core.Messaging;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class CivicCentreController : MonoBehaviour
 {
@@ -77,9 +78,12 @@ public class CivicCentreController : MonoBehaviour
         BuildingInstanceId = buildingInstanceId;
     }
 
-    private void RefreshDataEvent(List<ResourceCategories> categories)
+    private ISubscription _refreshSub;
+
+    private void RefreshDataEvent(IReadOnlyList<ResourceCategories> categories)
    {
-       if (!categories.Contains(ResourceCategories.BuildingOnMap) 
+       if (categories == null
+           || !categories.Contains(ResourceCategories.BuildingOnMap)
            || !categories.Contains(ResourceCategories.Resource) ) return; 
        
        print("RefreshDataEvent >>>");
@@ -89,13 +93,17 @@ public class CivicCentreController : MonoBehaviour
    
    private void Awake()
    {
-       GameStorage.AddRefreshEvent(RefreshDataEvent);
+       _refreshSub?.Dispose();
+       _refreshSub = GameMessenger.Global.Subscribe<ResourcesRefreshedMessage, CivicCentreController>(
+           this,
+           static (self, msg) => self.RefreshDataEvent(msg.Categories));
        Loader.gameObject.SetActive(false);
    }
 
    private void OnDestroy()
    {
-       GameStorage.RemoveRefreshEvent(RefreshDataEvent);
+       _refreshSub?.Dispose();
+       _refreshSub = null;
    }
    
    #endregion

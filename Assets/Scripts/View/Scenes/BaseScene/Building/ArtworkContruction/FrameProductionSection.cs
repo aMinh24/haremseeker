@@ -4,10 +4,10 @@ using System;
 using System.Linq;
 using UnityEngine.UI;
 using Newtonsoft.Json;
-using HaremSeeker.Offline;
 using System.Threading.Tasks;
 using NaughtyAttributes;
 using UnityEngine.AddressableAssets;
+using HaremSeeker.Contracts;
 
 public class FrameProductionSection : MonoBehaviour
 {
@@ -506,7 +506,7 @@ public class FrameProductionSection : MonoBehaviour
             {
                 if (frameProductItem.ProductProgress != null)
                 {
-                    await ServerController.Instance.Rpc.StopProduceToMap(
+                    await ServerController.Instance.RpcClient.StopProduceToMap(
                         Common.gameConfig.Session,
                         BuildingData.Id,
                         BuildingData.Slot,
@@ -536,7 +536,7 @@ public class FrameProductionSection : MonoBehaviour
         // Produce the egg
         try
         {
-            var result = await ServerController.Instance.Rpc.StartProduceToMap(
+            var result = await ServerController.Instance.RpcClient.StartProduceToMap(
                 Common.gameConfig.Session,
                 BuildingData.Id,
                 BuildingData.Slot,
@@ -585,12 +585,12 @@ public class FrameProductionSection : MonoBehaviour
                 var productName = CurrentProduct.GetProductName();
 
                 // Sequential RPCs to avoid racing on the same building slot
-                await ServerController.Instance.Rpc.CollectResources(
+                await ServerController.Instance.RpcClient.CollectResources(
                     Common.gameConfig.Session,
                     buildingId,
                     slotPosition
                 );
-                await ServerController.Instance.Rpc.StopProduceToMap(
+                await ServerController.Instance.RpcClient.StopProduceToMap(
                     Common.gameConfig.Session,
                     buildingId,
                     buildingSlot,
@@ -668,7 +668,7 @@ public class FrameProductionSection : MonoBehaviour
                 {
                     var resourceKeyData = BuildingResourceKeyData.FromString(resourceTask.Key);
 
-                    await ServerController.Instance.Rpc.StopProduceToMap(
+                    await ServerController.Instance.RpcClient.StopProduceToMap(
                         Common.gameConfig.Session,
                         BuildingData.Id,
                         BuildingData.Slot,

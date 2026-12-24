@@ -4,13 +4,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using PolyAndCode.UI;
+using HaremSeeker.Contracts;
 public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
 {
     public GameObject Loader;
@@ -128,7 +128,7 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.ListHeroLevelAchievement(Common.gameConfig.Session);
+            var rs = await ServerController.Instance.RpcClient.ListHeroLevelAchievement(Common.gameConfig.Session);
             Logger.Info("rs quest", JsonConvert.SerializeObject(rs));
             return rs;
         }
@@ -144,7 +144,7 @@ public class CivicCentreLevel : MonoBehaviour,IRecyclableScrollRectDataSource
     {
         try
         {
-            var rs = await ServerController.Instance.Rpc.GetHero(Common.gameConfig.Session);
+            var rs = await ServerController.Instance.RpcClient.GetHero(Common.gameConfig.Session);
             Logger.Info("rs quest", JsonConvert.SerializeObject(rs));
             return rs;
         }

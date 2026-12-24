@@ -2,13 +2,13 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using HaremSeeker.Offline;
 using Newtonsoft.Json;
 using TMPro;
 using UnityEngine.UI;
 using System.Linq;
 using System.Threading.Tasks;
 using Spine.Unity;
+using HaremSeeker.Contracts;
 
 public class BuildingReviewModal : MonoBehaviour
 {

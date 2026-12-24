@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using BaseTutorial;
 using Constants;
 using DG.Tweening;
-using HaremSeeker.Offline;
 using NaughtyAttributes;
 using Newtonsoft.Json;
 using Spine.Unity;
@@ -16,6 +15,7 @@ using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using HaremSeeker.Contracts;
 
 public class ModalMissionReward : MonoBehaviour
 {
