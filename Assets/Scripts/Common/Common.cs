@@ -249,34 +249,11 @@ public partial class Common
             {
                 Common.lastLoadedGameScene = scene;
                 var isAdditiveOverSuspendedBase = BaseSceneHost.IsSuspended || SceneLoader.LastTransitionWasAdditive;
-                if (shouldCleanUpAddressable)
-                {
-                    if (forceClearPersistentAddressable)
-                    {
-                        _addressableGetter.CleanUp(true);
-                        AssetService.Instance.ReleaseSceneScope();
-                        AssetService.Instance.PurgeAll();
-                        ClearCache();
-                    }
-                    else if (isAdditiveOverSuspendedBase)
-                    {
-                        if (SceneLoader.LastUnloadedOverlayScene.HasValue)
-                        {
-                            AssetService.Instance.ReleaseSceneScope(SceneLoader.LastUnloadedOverlayScene.Value);
-                        }
-                    }
-                    else
-                    {
-                        _addressableGetter.CleanUp(false);
-                        AssetService.Instance.ReleaseSceneScope();
-                    }
-                }
-                else if (forceClearPersistentAddressable)
-                {
-                    _addressableGetter.CleanUp(true);
-                    AssetService.Instance.PurgeAll();
-                    ClearCache();
-                }
+                CleanupAddressablesAfterSceneTransition(
+                    shouldCleanUpAddressable,
+                    forceClearPersistentAddressable,
+                    isAdditiveOverSuspendedBase,
+                    SceneLoader.LastUnloadedOverlayScene);
 
                 var excludedTrackScenes = new List<GameScenes>()
                     { GameScenes.Login, GameScenes.Register, GameScenes.RecoverPassword };
@@ -298,6 +275,45 @@ public partial class Common
 
     }
 
+    internal static void CleanupAddressablesAfterSceneTransition(
+        bool shouldCleanUpAddressable,
+        bool forceClearPersistentAddressable,
+        bool isAdditiveOverSuspendedBase,
+        GameScenes? lastUnloadedOverlayScene)
+    {
+        if (isAdditiveOverSuspendedBase)
+        {
+            // Never purge Persistent/BaseScene assets while BaseScene stays suspended in memory.
+            if (shouldCleanUpAddressable && lastUnloadedOverlayScene.HasValue)
+            {
+                AssetService.Instance.ReleaseSceneScope(lastUnloadedOverlayScene.Value);
+            }
+            return;
+        }
+
+        if (shouldCleanUpAddressable)
+        {
+            if (forceClearPersistentAddressable)
+            {
+                _addressableGetter.CleanUp(true);
+                AssetService.Instance.ReleaseSceneScope();
+                AssetService.Instance.PurgeAll();
+                ClearCache();
+            }
+            else
+            {
+                _addressableGetter.CleanUp(false);
+                AssetService.Instance.ReleaseSceneScope();
+            }
+        }
+        else if (forceClearPersistentAddressable)
+        {
+            _addressableGetter.CleanUp(true);
+            AssetService.Instance.PurgeAll();
+            ClearCache();
+        }
+    }
+
     public static void LoadPreviousScene(Action onAfterLoad = null, bool shouldCleanUpAddressable = true, bool forceClearPersistentAddressable = false)
     {
         SceneLoader.LoadPreviousScene(
@@ -316,34 +332,11 @@ public partial class Common
             (scene) =>
             {
                 var isAdditiveOverSuspendedBase = BaseSceneHost.IsSuspended || SceneLoader.LastTransitionWasAdditive;
-                if (shouldCleanUpAddressable)
-                {
-                    if (forceClearPersistentAddressable)
-                    {
-                        _addressableGetter.CleanUp(true);
-                        AssetService.Instance.ReleaseSceneScope();
-                        AssetService.Instance.PurgeAll();
-                        ClearCache();
-                    }
-                    else if (isAdditiveOverSuspendedBase)
-                    {
-                        if (SceneLoader.LastUnloadedOverlayScene.HasValue)
-                        {
-                            AssetService.Instance.ReleaseSceneScope(SceneLoader.LastUnloadedOverlayScene.Value);
-                        }
-                    }
-                    else
-                    {
-                        _addressableGetter.CleanUp(false);
-                        AssetService.Instance.ReleaseSceneScope();
-                    }
-                }
-                else if (forceClearPersistentAddressable)
-                {
-                    _addressableGetter.CleanUp(true);
-                    AssetService.Instance.PurgeAll();
-                    ClearCache();
-                }
+                CleanupAddressablesAfterSceneTransition(
+                    shouldCleanUpAddressable,
+                    forceClearPersistentAddressable,
+                    isAdditiveOverSuspendedBase,
+                    SceneLoader.LastUnloadedOverlayScene);
                 var excemptTrackScenes = new List<GameScenes>()
                     { GameScenes.Login, GameScenes.Register, GameScenes.RecoverPassword };
                 if (excemptTrackScenes.Contains(scene)) return;

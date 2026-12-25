@@ -362,7 +362,15 @@ public static class BaseSceneHost
         for (var i = 0; i < _suspendedSkeletonGraphics.Count; i++)
         {
             var skelGraphic = _suspendedSkeletonGraphics[i];
-            if (skelGraphic != null) skelGraphic.enabled = true;
+            if (skelGraphic != null)
+            {
+                skelGraphic.enabled = true;
+                if (skelGraphic.isActiveAndEnabled)
+                {
+                    skelGraphic.SetAllDirty();
+                    skelGraphic.Rebuild(CanvasUpdate.PreRender);
+                }
+            }
         }
         for (var i = 0; i < _pausedParticleSystems.Count; i++)
         {
@@ -381,6 +389,7 @@ public static class BaseSceneHost
         }
 
         ClearSuspendedLists();
+        Canvas.ForceUpdateCanvases();
     }
 
     private static async Task RefreshDirtyStateFallbackAsync()

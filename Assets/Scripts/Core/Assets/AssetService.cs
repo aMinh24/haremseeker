@@ -1017,6 +1017,13 @@ namespace HaremSeeker.Core.Assets
             if (_activeEntries.TryGetValue(key, out entry) && !entry.IsReleased && entry.Asset != null)
             {
                 UpgradeScope(entry, requestedScope);
+                if (entry.Scope == AssetLifetimeScope.Scene && _currentScene.HasValue && entry.OwnerScene != _currentScene.Value)
+                {
+                    if (!(BaseSceneHost.IsSuspended && entry.OwnerScene == GameScenes.BaseScene))
+                    {
+                        entry.OwnerScene = _currentScene.Value;
+                    }
+                }
                 if (holdBySceneScope && entry.Scope == AssetLifetimeScope.Scene)
                 {
                     entry.HeldBySceneScope = true;

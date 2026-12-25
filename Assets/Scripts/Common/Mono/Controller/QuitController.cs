@@ -5,7 +5,7 @@ using UnityEngine;
 public class QuitController : MonoBehaviour
 {
 
-    public static bool isAllowToQuit;
+    public static bool isAllowToQuit = true;
 
     public static QuitController Instance
     {
@@ -14,6 +14,12 @@ public class QuitController : MonoBehaviour
     }
     public GameObject OverridingSceneController = null;
     public bool isConfirming = false;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticState()
+    {
+        isAllowToQuit = true;
+    }
 
     private void Awake()
     {
@@ -44,16 +50,23 @@ public class QuitController : MonoBehaviour
     public void QuitGame(bool forced = false)
     {
         if (!forced && isConfirming) return;
+        if (ModalController.Instance == null)
+        {
+            ServerController.Instance?.CleanUp();
+            Common.QuitApplication(true);
+            return;
+        }
+
         isConfirming = true;
         ModalController.Instance.ShowConfirm(
             LanguageKeys.DialogQuitGameTitle.Text(),
             LanguageKeys.DialogQuitGameMsg.Text(),
             () =>
                 {
-                    Tracker.Instance.TrackActionEvent(EventName.applicationClosed.ToString());
+                    Tracker.Instance?.TrackActionEvent(EventName.applicationClosed.ToString());
                     Logger.Info("QuitGame", "Exiting");
 
-                    ServerController.Instance.CleanUp();
+                    ServerController.Instance?.CleanUp();
                     Common.QuitApplication(true);
                 },
             () =>
@@ -67,7 +80,7 @@ public class QuitController : MonoBehaviour
 
     private void OnApplicationQuit()
     {
-        QuitGame();
+        ServerController.Instance?.CleanUp();
     }
 
     public void ResetDialog()

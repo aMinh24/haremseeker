@@ -299,13 +299,9 @@ public class SettingController : MonoBehaviour
 
     public void OnSelectQuitGame()
     {
-        Application.Quit();
-#if UNITY_EDITOR
-        // Dừng chế độ chơi nếu đang chạy trong Unity Editor
-        UnityEditor.EditorApplication.isPlaying = false;
-#endif
-        
-        
+        GameSettingsController.Instance?.SaveToLocal();
+        ServerController.Instance?.CleanUp();
+        Common.QuitApplication(true);
     }
     [Button]
     public async void Add50XP()

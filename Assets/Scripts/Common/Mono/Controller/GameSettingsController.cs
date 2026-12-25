@@ -23,6 +23,7 @@ public class GameSettings
     public bool autoLogin;
     public string langCode;
     public bool IsfirstLogin;
+    public bool isFullScreen = true;
     public GameSettings()
     {
         resolution = -1;
@@ -33,6 +34,7 @@ public class GameSettings
         autoLogin = false;
         langCode = "en";
         IsfirstLogin = true;
+        isFullScreen = true;
     }
 }
 
@@ -43,6 +45,8 @@ public class GameSettingsController : MonoBehaviour
     public GameSettings gameSettings;
     private FileDataHandler fileDataHandler;
     public static GameSettingsController Instance { get; private set; }
+    public event Action OnDisplaySettingsChanged;
+    private FullScreenMode _lastObservedFullScreenMode;
     private List<List<int>> gameResolutions;
     private List<int> gameFps;
     private Dictionary<string, int> defaultDeviceSettings;
@@ -86,12 +90,34 @@ public class GameSettingsController : MonoBehaviour
 
         defaultDeviceSettings = Common.GetSettingsBasedOnDevice();
         
+        _lastObservedFullScreenMode = Screen.fullScreenMode;
         SetResolution(gameSettings.resolution);
         SetFps(gameSettings.fps);
         SetGraphicQuality((int) gameSettings.graphicQuality, gameSettings.fps == -1);
         SetLanguage(gameSettings.langCode, true);
         DOTween.Init(true, true, LogBehaviour.ErrorsOnly).SetCapacity(1250, 50);
         print("GameSettingsController > Start");
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.F11) && Common.IsRunningOnPC())
+        {
+            ToggleFullScreen();
+        }
+#if !UNITY_EDITOR && UNITY_STANDALONE
+        if (Screen.fullScreenMode != _lastObservedFullScreenMode)
+        {
+            _lastObservedFullScreenMode = Screen.fullScreenMode;
+            var nowFullScreen = Screen.fullScreenMode != FullScreenMode.Windowed;
+            if (gameSettings != null && gameSettings.isFullScreen != nowFullScreen)
+            {
+                gameSettings.isFullScreen = nowFullScreen;
+                SaveToLocal();
+                OnDisplaySettingsChanged?.Invoke();
+            }
+        }
+#endif
     }
 
 //feature
@@ -121,45 +147,121 @@ public class GameSettingsController : MonoBehaviour
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = fps;
     }
+    internal static int ResolveWindowedResolutionIndex(
+        IReadOnlyList<List<int>> resolutions,
+        int currentIndex,
+        int displayWidth,
+        int displayHeight)
+    {
+        if (resolutions == null || resolutions.Count == 0)
+        {
+            return currentIndex;
+        }
+
+        var clampedCurrent = Mathf.Clamp(currentIndex, 0, resolutions.Count - 1);
+        var current = resolutions[clampedCurrent];
+        if (current != null && current.Count >= 2 && current[0] < displayWidth && current[1] < displayHeight)
+        {
+            return clampedCurrent;
+        }
+
+        var bestIndex = clampedCurrent;
+        var bestArea = -1L;
+        for (var i = 0; i < resolutions.Count; i++)
+        {
+            var item = resolutions[i];
+            if (item == null || item.Count < 2) continue;
+            var w = item[0];
+            var h = item[1];
+            if (w <= 0 || h <= 0 || w >= displayWidth || h >= displayHeight) continue;
+            var area = (long)w * h;
+            if (area > bestArea)
+            {
+                bestArea = area;
+                bestIndex = i;
+            }
+        }
+
+        return bestIndex;
+    }
+
+    public void SetFullScreen(bool isFullScreen)
+    {
+        if (gameSettings == null) return;
+        gameSettings.isFullScreen = isFullScreen;
+
+        if (!isFullScreen && gameResolutions != null && gameResolutions.Count > 0)
+        {
+            var displayWidth = 1920;
+            var displayHeight = 1080;
+#if UNITY_STANDALONE
+            if (Display.main != null && Display.main.systemWidth > 0 && Display.main.systemHeight > 0)
+            {
+                displayWidth = Display.main.systemWidth;
+                displayHeight = Display.main.systemHeight;
+            }
+#endif
+            var currentIndex = gameSettings.resolution >= 0 && gameSettings.resolution < gameResolutions.Count
+                ? gameSettings.resolution
+                : gameResolutions.Count - 1;
+            gameSettings.resolution = ResolveWindowedResolutionIndex(
+                gameResolutions,
+                currentIndex,
+                displayWidth,
+                displayHeight);
+        }
+
+        ApplyResolutionAndDisplayMode(forceSave: true);
+        OnDisplaySettingsChanged?.Invoke();
+    }
+
+    public void SetDisplayMode(int modeIndex)
+    {
+        SetFullScreen(modeIndex == 0);
+    }
+
+    public void ToggleFullScreen()
+    {
+        if (gameSettings == null) return;
+        SetFullScreen(!gameSettings.isFullScreen);
+    }
+
     public void SetResolution(int index)
     {
+        if (gameResolutions == null || gameResolutions.Count == 0) return;
         if (index < 0 || gameResolutions.Count <= index)
         {
-            gameSettings.resolution = gameResolutions.Count-1;
-            
-            // gameSettings.resolution = 0;
-            // //apply default config for device
-            // var maxWidth = defaultDeviceSettings["max_width"];
-            // // var maxHeight = defaultDeviceSettings["max_height"];
-            // var lastWidth = 0;
-            // var lastHeight = 0;
-            //
-            // for (var i = 0; i < gameResolutions.Count; i++)
-            // {
-            //     var item = gameResolutions[i];
-            //     var itemWidth = item[0];
-            //     // var itemHeight = item[1];
-            //     if (itemWidth < lastWidth || itemWidth > maxWidth) continue;
-            //     lastWidth = itemWidth;
-            //     // lastHeight = itemHeight;
-            //     gameSettings.resolution = i;
-            // }
+            gameSettings.resolution = gameResolutions.Count - 1;
         }
         else 
         {
             gameSettings.resolution = index;
         }
         
-        var width = gameResolutions[gameSettings.resolution][0];
-        var height = gameResolutions[gameSettings.resolution][1];
-        Logger.Info("SetResolution", $"{width} | {height}");
+        ApplyResolutionAndDisplayMode(forceSave: true);
+        OnDisplaySettingsChanged?.Invoke();
+    }
+
+    private void ApplyResolutionAndDisplayMode(bool forceSave)
+    {
+        if (gameSettings == null || gameResolutions == null || gameResolutions.Count == 0) return;
+        var resolvedIndex = Mathf.Clamp(gameSettings.resolution, 0, gameResolutions.Count - 1);
+        gameSettings.resolution = resolvedIndex;
+        var width = gameResolutions[resolvedIndex][0];
+        var height = gameResolutions[resolvedIndex][1];
+        var targetMode = gameSettings.isFullScreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+        Logger.Info("SetResolution", $"{width} | {height} | {targetMode}");
 #if !UNITY_EDITOR
-        if (Screen.width != width || Screen.height != height)
+        if (Screen.width != width || Screen.height != height || Screen.fullScreenMode != targetMode)
         {
-            Screen.SetResolution(width, height, true);
+            Screen.SetResolution(width, height, targetMode);
+        }
+        _lastObservedFullScreenMode = targetMode;
+#endif
+        if (forceSave)
+        {
             SaveToLocal();
         }
-#endif
     }
 
     public void SetGraphicQuality(int index) => SetGraphicQuality(index, false);
