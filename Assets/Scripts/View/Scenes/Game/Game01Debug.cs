@@ -463,7 +463,7 @@ namespace Game
         {
             if (CanTriggerDebugButton) return;
 
-            if(!Application.isEditor)
+            if (!Application.isEditor && !ServerController.IsDevServer)
             {
                 var serverConfig = await GameStorage.GetServerConfig();
                 if (!serverConfig.debugMode) return;
@@ -472,6 +472,25 @@ namespace Game
             Common.gameConfig.Debug = true;
 
             ShowDebugMenu();
+        }
+
+        private void ToggleDebugMenu()
+        {
+            if (CanTriggerDebugButton) return;
+
+            var modalCtrl = ModalController.Instance;
+            if (modalCtrl != null && modalCtrl.OpeningModalConfigs != null)
+            {
+                var existing = modalCtrl.OpeningModalConfigs.FirstOrDefault(c =>
+                    c != null && c.modalInstance != null && c.modalInstance.GetComponent<GameDebugMenu>() != null);
+                if (existing != null)
+                {
+                    modalCtrl.CloseModal(existing.modalInstance);
+                    return;
+                }
+            }
+
+            ShowMenu();
         }
 
         public void ShowMenuDebug()

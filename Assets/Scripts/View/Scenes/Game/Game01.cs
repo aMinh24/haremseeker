@@ -449,6 +449,11 @@ namespace Game
         // Update is called once per frame
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F8) && !CanTriggerDebugButton)
+            {
+                ToggleDebugMenu();
+            }
+
             if (isGameOver) return;
 
             // DEPRECATED: Use debug command instead
