@@ -410,6 +410,33 @@ namespace HaremSeeker.Core.UI
             return null;
         }
 
+        public async UniTask<GameObject> InstantiateSubViewAsync(
+            AssetReferenceGameObject reference,
+            Transform parent,
+            CancellationToken ct = default)
+        {
+            if (reference == null || !reference.RuntimeKeyIsValid())
+            {
+                ct.ThrowIfCancellationRequested();
+                return null;
+            }
+
+            ct.ThrowIfCancellationRequested();
+            var prefab = await AcquirePrefabAsync(reference, ct);
+            if (prefab == null)
+            {
+                return null;
+            }
+
+            ct.ThrowIfCancellationRequested();
+            return UnityEngine.Object.Instantiate(prefab, parent, false);
+        }
+
+        public void ReleaseSubViewPrefab(AssetReferenceGameObject reference)
+        {
+            ReleasePrefab(reference);
+        }
+
         public void ReleasePrefab(AssetReference reference)
         {
             var key = ResolveKey(reference);

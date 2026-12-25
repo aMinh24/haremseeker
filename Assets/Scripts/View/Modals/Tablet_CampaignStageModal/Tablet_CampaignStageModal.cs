@@ -84,12 +84,13 @@ namespace Game.Tablet.Modals
                 _pendingOverlay.SetActive(false);
             }else Logger.Error("Pending overlay not found");
             
-            
-            var parent = gameObject.transform.parent.parent.gameObject;
-            var canvas = parent.GetComponent<Canvas>();
-            Common.FixObjectScaleByCanvas(canvas, new List<GameObject>(){ battleGuide.gameObject });
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas != null && battleGuide != null)
+            {
+                Common.FixObjectScaleByCanvas(canvas, new List<GameObject>(){ battleGuide.gameObject });
+            }
 
-            _btnStart.interactable = false;
+            if (_btnStart != null) _btnStart.interactable = false;
         }
 
         private void Start()

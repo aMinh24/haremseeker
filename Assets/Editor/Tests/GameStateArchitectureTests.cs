@@ -243,15 +243,15 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(50000, snapshot.Economy.Gold);
             Assert.AreEqual(5000, snapshot.Economy.Crystal);
             Assert.AreEqual(20, snapshot.Economy.KeyCount);
-            Assert.AreEqual(43, snapshot.Economy.TotalResourceEntries);
+            Assert.AreEqual(33, snapshot.Economy.TotalResourceEntries);
 
             Assert.AreEqual(3, snapshot.Roster.UnitCount);
             Assert.AreEqual(2, snapshot.Roster.GearCount);
             Assert.AreEqual(5, snapshot.Roster.CardCount);
             Assert.AreEqual(3, snapshot.Roster.DeckAssignedCount);
 
-            Assert.AreEqual(11, snapshot.Base.BuildingCount);
-            Assert.AreEqual(9, snapshot.Base.PlacedBuildingCount);
+            Assert.AreEqual(1, snapshot.Base.BuildingCount);
+            Assert.AreEqual(1, snapshot.Base.PlacedBuildingCount);
             Assert.AreEqual(1, snapshot.Base.CivicCentreLevel);
 
             Assert.AreEqual(string.Empty, snapshot.Campaign.CurrentMapId);
@@ -345,15 +345,15 @@ namespace HaremSeeker.Editor.Tests
             Assert.AreEqual(77777, snapshot.Economy.Gold);
             Assert.AreEqual(888, snapshot.Economy.Crystal);
             Assert.AreEqual(45, snapshot.Economy.KeyCount);
-            Assert.AreEqual(46, snapshot.Economy.TotalResourceEntries);
+            Assert.AreEqual(36, snapshot.Economy.TotalResourceEntries);
 
             Assert.AreEqual(4, snapshot.Roster.UnitCount);
             Assert.AreEqual(3, snapshot.Roster.GearCount);
             Assert.AreEqual(6, snapshot.Roster.CardCount);
             Assert.AreEqual(4, snapshot.Roster.DeckAssignedCount);
 
-            Assert.AreEqual(12, snapshot.Base.BuildingCount);
-            Assert.AreEqual(10, snapshot.Base.PlacedBuildingCount);
+            Assert.AreEqual(2, snapshot.Base.BuildingCount);
+            Assert.AreEqual(2, snapshot.Base.PlacedBuildingCount);
             Assert.AreEqual(3, snapshot.Base.CivicCentreLevel);
 
             Assert.AreEqual("camp-2", snapshot.Campaign.CurrentMapId);

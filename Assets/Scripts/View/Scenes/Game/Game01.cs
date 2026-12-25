@@ -244,7 +244,7 @@ namespace Game
                     Player2 = Common.LoadSceneData?.initGameData?.arenaData?.player2 ?? new Challenger() { id = "Player 2", name = "Player 2" };
                     GameHud.RenderPlayers(Player1, Player2);
                     yield return InitArenaGame();
-                    IsInitAll = true;
+                    MarkInitAll();
                     yield return ToggleLoadingOverlay(false);
                     yield break;
                 }
@@ -363,15 +363,15 @@ namespace Game
                     switch (Mode)
                     {
                         case GameMode.Playback:
-                            IsInitAll = true;
+                            MarkInitAll();
                             TryEndAction(GamePhases.BeforeInitPhase);
                             yield break;
                         case GameMode.Tutorial:
-                            IsInitAll = true;
+                            MarkInitAll();
                             InitGameTutorialEnd();
                             yield break;
                         case GameMode.Watcher:
-                            IsInitAll = true;
+                            MarkInitAll();
                             yield break;
                     }
 
@@ -383,12 +383,18 @@ namespace Game
             //if Mode is host or client set timer else set to infinity time
             Debug.Log("[Game01] Start step: SetPhase(BeforeInitPhase)");
             yield return SetPhase(GamePhases.BeforeInitPhase);
-            IsInitAll = true;
+            MarkInitAll();
             Debug.Log($"[Game01] Start step: IsInitAll=true (units={units?.Count ?? 0}, unusedCards={_unusedCards?.Count ?? 0})");
             if (Common.gameConfig.AutoTest)
             {
                 GameHud.TryTriggerActionBtn(GamePhases.BeforeInitPhase);
             }
+        }
+
+        private void MarkInitAll()
+        {
+            IsInitAll = true;
+            GameResources.Instance?.StartDeferredPreload();
         }
 
 
@@ -836,8 +842,20 @@ namespace Game
                 yield break;
             }
             yield return GameResources.Instance.LoadGameResources(unitIds, unitShardIds, terrainShardIds);
-            
-            while (!GameResources.Instance.IsLoaded) yield return new WaitForSeconds(0.1f);
+
+            const float timeoutSeconds = 30f;
+            var elapsed = 0f;
+            while (GameResources.Instance != null && (GameResources.Instance.IsLoading || !GameResources.Instance.IsLoaded))
+            {
+                if (elapsed >= timeoutSeconds)
+                {
+                    Debug.LogWarning($"[Game01] Timed out after {timeoutSeconds:0.0}s waiting for GameResources (IsLoading={GameResources.Instance.IsLoading}, IsLoaded={GameResources.Instance.IsLoaded}). Continuing.");
+                    yield break;
+                }
+
+                elapsed += Time.unscaledDeltaTime;
+                yield return null;
+            }
         }
 
         [Obsolete]

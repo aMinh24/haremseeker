@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using DG.Tweening;
 using Newtonsoft.Json;
 using TMPro;
@@ -1158,11 +1160,31 @@ if(Mode == GameMode.Watcher){
             // var json = Common.dictionaryToJson(gameLogData);
             // Common.WriteLog(logFileName, json);
 
-            if (GameData == null || IsInFirstActionPhase) return;
+            if (GameData == null || LogData == null || IsInFirstActionPhase) return;
             GameData.createAt = LogData.startedAt;
             GameData.id = LogData.matchId;
-            Common.WriteLog($"Records/GameData_{LogData.matchId}.json",
-                JsonConvert.SerializeObject(GameData));
+
+            var gameDataSnapshot = GameData;
+            var filename = $"Records/GameData_{LogData.matchId}.json";
+            var targetPath = Path.Combine(Application.persistentDataPath.Replace("/", "//"), filename);
+
+            Task.Run(() =>
+            {
+                try
+                {
+                    var json = JsonConvert.SerializeObject(gameDataSnapshot);
+                    var folderPath = Path.GetDirectoryName(targetPath);
+                    if (!string.IsNullOrEmpty(folderPath) && !Directory.Exists(folderPath))
+                    {
+                        Directory.CreateDirectory(folderPath);
+                    }
+                    File.WriteAllText(targetPath, json);
+                }
+                catch (Exception e)
+                {
+                    Console.WriteLine($"[Game05LogReplay] Failed to write replay log '{targetPath}': {e.Message}");
+                }
+            });
         }
 
         //==================================================

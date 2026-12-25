@@ -27,6 +27,7 @@ public class SettingController : MonoBehaviour
     {
         Init();
         EnsureDevCheatButton();
+        EnsureClearDataButton();
 #if UNITY_EDITOR
         _btnQuitGame.SetActive(true);
 #else
@@ -159,6 +160,81 @@ public class SettingController : MonoBehaviour
         SoundManager.Instance?.PlaySfx(SfxClips.Click);
         var preferredFont = version != null ? version.font : textCurrenDisplayName?.font;
         DevResourceCheatPanel.Show(preferredFont);
+    }
+
+    public void OnSelectClearData()
+    {
+        SoundManager.Instance?.PlaySfx(SfxClips.Click);
+        ModalController.Instance?.ShowConfirm(
+            "CLEAR DATA",
+            "Reset all local save data and restart from fresh tutorial?",
+            onOk: () =>
+            {
+                ServerController.Instance?.ClearAllOfflineDataAndRestart();
+            },
+            shouldCloseAfterOk: true,
+            isSystemModal: true
+        );
+    }
+
+    private void EnsureClearDataButton()
+    {
+        const string buttonName = "Button ClearData";
+        Transform parent = transform.Find("Left Panel");
+        if (parent == null && _btnQuitGame != null)
+        {
+            parent = _btnQuitGame.transform.parent;
+        }
+        if (parent == null) parent = transform;
+        if (parent.Find(buttonName) != null) return;
+
+        var btnGo = new GameObject(buttonName, typeof(RectTransform));
+        btnGo.transform.SetParent(parent, false);
+
+        var rt = btnGo.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0.5f, 0f);
+        rt.anchorMax = new Vector2(0.5f, 0f);
+        rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 180f);
+        rt.sizeDelta = new Vector2(350f, 84f);
+
+        var layoutElement = btnGo.AddComponent<LayoutElement>();
+        layoutElement.ignoreLayout = true;
+
+        var img = btnGo.AddComponent<Image>();
+        var quitImg = _btnQuitGame != null ? _btnQuitGame.GetComponent<Image>() : null;
+        if (quitImg != null && quitImg.sprite != null)
+        {
+            img.sprite = quitImg.sprite;
+            img.type = quitImg.type;
+        }
+        img.color = new Color(0.50f, 0.14f, 0.14f, 1f);
+
+        var outline = btnGo.AddComponent<UnityEngine.UI.Outline>();
+        outline.effectColor = new Color(0.88f, 0.42f, 0.36f, 1f);
+        outline.effectDistance = new Vector2(2f, -2f);
+
+        var btn = btnGo.AddComponent<Button>();
+        btn.targetGraphic = img;
+        btn.onClick.AddListener(OnSelectClearData);
+
+        var labelGo = new GameObject("Label", typeof(RectTransform));
+        labelGo.transform.SetParent(btnGo.transform, false);
+        var labelRt = labelGo.GetComponent<RectTransform>();
+        labelRt.anchorMin = Vector2.zero;
+        labelRt.anchorMax = Vector2.one;
+        labelRt.offsetMin = new Vector2(10f, 6f);
+        labelRt.offsetMax = new Vector2(-10f, -6f);
+
+        var label = labelGo.AddComponent<TextMeshProUGUI>();
+        var font = version != null ? version.font : textCurrenDisplayName?.font;
+        if (font != null) label.font = font;
+        label.text = "CLEAR DATA";
+        label.fontSize = 26;
+        label.fontStyle = FontStyles.Bold;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = new Color(0.98f, 0.94f, 0.90f, 1f);
+        label.raycastTarget = false;
     }
 
     private void EnsureDevCheatButton()

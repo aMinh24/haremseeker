@@ -771,12 +771,31 @@ public static class MyExtensions
         return sb.ToString();
     }
 
+    private static readonly List<Transform> _layerTransformBuffer = new List<Transform>(128);
+
     public static void SetLayerRecursively(this GameObject go, int layerNumber, int? excludedLayerNumber = null)
     {
-        foreach (var trans in go.GetComponentsInChildren<Transform>(true))
+        if (go == null) return;
+        _layerTransformBuffer.Clear();
+        try
         {
-            if (excludedLayerNumber == trans.gameObject.layer) continue;
-            trans.gameObject.layer = layerNumber;
+            go.GetComponentsInChildren(true, _layerTransformBuffer);
+            for (var i = 0; i < _layerTransformBuffer.Count; i++)
+            {
+                var trans = _layerTransformBuffer[i];
+                if (trans == null) continue;
+                var obj = trans.gameObject;
+                var currentLayer = obj.layer;
+                if (excludedLayerNumber.HasValue && excludedLayerNumber.Value == currentLayer) continue;
+                if (currentLayer != layerNumber)
+                {
+                    obj.layer = layerNumber;
+                }
+            }
+        }
+        finally
+        {
+            _layerTransformBuffer.Clear();
         }
     }
 

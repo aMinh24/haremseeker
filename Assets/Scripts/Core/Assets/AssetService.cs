@@ -711,90 +711,57 @@ namespace HaremSeeker.Core.Assets
             var startGen = _purgeGeneration;
             TotalLoads++;
 
-            AsyncOperationHandle selectedHandle = default;
-            UnityEngine.Object resolvedAsset = null;
+            RunDetachedCoroutineLoadAsync<T>(key, address, inFlight, startGen, scope).Forget();
 
-            var tryMultiFirst = typeof(T) == typeof(Sprite) && _knownMultiSpriteAddresses.Contains(address);
-            if (!tryMultiFirst)
+            while (!inFlight.IsCompleted)
             {
-                AsyncOperationHandle<T> singleHandle = default;
-                var started = false;
-                try
-                {
-                    singleHandle = Addressables.LoadAssetAsync<T>(address);
-                    started = true;
-                }
-                catch (Exception ex)
-                {
-                    if (Logger.EnableVerboseLogs)
-                    {
-                        Debug.LogWarning($"[AssetService] Single load failed for '{key}': {ex.Message}");
-                    }
-                }
-
-                if (started)
-                {
-                    yield return singleHandle;
-                    if (singleHandle.IsValid() && singleHandle.Status == AsyncOperationStatus.Succeeded && singleHandle.Result != null)
-                    {
-                        selectedHandle = singleHandle;
-                        resolvedAsset = singleHandle.Result;
-                    }
-                    else
-                    {
-                        SafeReleaseHandle(singleHandle);
-                    }
-                }
+                yield return null;
             }
 
-            if (resolvedAsset == null && typeof(T) == typeof(Sprite))
+            var finalized = inFlight.Result;
+            if (finalized != null && !finalized.IsReleased && finalized.Asset is T finalizedTyped)
             {
-                AsyncOperationHandle<Sprite[]> arrayHandle = default;
-                var started = false;
-                try
+                UpgradeScope(finalized, scope);
+                if (scope == AssetLifetimeScope.Scene && finalized.Scope == AssetLifetimeScope.Scene)
                 {
-                    arrayHandle = Addressables.LoadAssetAsync<Sprite[]>(address);
-                    started = true;
-                }
-                catch (Exception ex)
-                {
-                    if (Logger.EnableVerboseLogs)
-                    {
-                        Debug.LogWarning($"[AssetService] Sprite[] fallback failed for '{address}': {ex.Message}");
-                    }
+                    finalized.HeldBySceneScope = true;
                 }
 
-                if (started)
-                {
-                    yield return arrayHandle;
-                    if (arrayHandle.IsValid()
-                        && arrayHandle.Status == AsyncOperationStatus.Succeeded
-                        && arrayHandle.Result != null
-                        && arrayHandle.Result.Length > 0
-                        && arrayHandle.Result[0] != null)
-                    {
-                        _knownMultiSpriteAddresses.Add(address);
-                        selectedHandle = arrayHandle;
-                        resolvedAsset = arrayHandle.Result[0];
-                    }
-                    else
-                    {
-                        SafeReleaseHandle(arrayHandle);
-                    }
-                }
+                onLoaded?.Invoke(finalizedTyped);
+                yield break;
             }
 
-            var finalized = FinalizeInFlightLoad(
-                key,
-                inFlight,
-                startGen,
-                selectedHandle,
-                resolvedAsset,
-                releaseOverride: null,
-                scope,
-                holdBySceneScope: scope == AssetLifetimeScope.Scene);
+            onLoaded?.Invoke(null);
+        }
 
-            onLoaded?.Invoke(finalized != null ? finalized.Asset as T : null);
+        private async UniTaskVoid RunDetachedCoroutineLoadAsync<T>(
+            AssetCacheKey key,
+            string address,
+            InFlightLoad inFlight,
+            int startGen,
+            AssetLifetimeScope scope) where T : UnityEngine.Object
+        {
+            try
+            {
+                await ExecuteAsyncLoad<T>(
+                    key,
+                    address,
+                    reference: null,
+                    inFlight,
+                    startGen,
+                    scope);
+            }
+            catch (Exception ex)
+            {
+                if (Logger.EnableVerboseLogs)
+                {
+                    Debug.LogWarning($"[AssetService] Detached coroutine load failed for '{key}': {ex.Message}");
+                }
+
+                _inFlightLoads.Remove(key);
+                inFlight.IsCompleted = true;
+                CompleteInFlightWaiters(inFlight, null);
+            }
         }
 
         private async UniTask<AssetLease<T>> AcquireAssetInternalAsync<T>(

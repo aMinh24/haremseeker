@@ -19,6 +19,7 @@ namespace Game
 
         public void PrewarmGameEndScene()
         {
+            GameOverlay?.PrewarmEndPhaseSpines();
             if (_hasPrewarmedGameEndScene || _prewarmedGameEndScene != null || ActiveGameEndScene != null || gameEndScene == null) return;
             if (Mode == GameMode.Playback || Mode == GameMode.Tutorial) return;
 
@@ -427,6 +428,10 @@ namespace Game
 
 
 
+            var victoryTotalSw = System.Diagnostics.Stopwatch.StartNew();
+            var endLogMs = 0.0;
+            var postChatMs = 0.0;
+
             switch (Mode)
             {
                 case GameMode.WaveDefense:
@@ -452,10 +457,19 @@ namespace Game
                     }
 
                     
-                    if (Mode != GameMode.Watcher && Mode != GameMode.Playback) EndLogData();
-                    if (Mode == GameMode.Campaign)
+                    if (Mode != GameMode.Watcher && Mode != GameMode.Playback)
                     {
+                        var endLogSw = System.Diagnostics.Stopwatch.StartNew();
+                        EndLogData();
+                        endLogSw.Stop();
+                        endLogMs = endLogSw.Elapsed.TotalMilliseconds;
+                    }
+                    if (Mode == GameMode.Campaign && Common.gameConfig?.Campaign?.PlayingStage?.script?.postBattle != null)
+                    {
+                        var postChatSw = System.Diagnostics.Stopwatch.StartNew();
                         yield return ShowCampaignPostChat(result == Helper.config.WIN);
+                        postChatSw.Stop();
+                        postChatMs = postChatSw.Elapsed.TotalMilliseconds;
                     }
 
                     // TODO: Draw? 🤔
@@ -468,8 +482,15 @@ namespace Game
 
             // PauseMatch();
             SetGameState(GameState.GameOver);
-            // yield return gameHID.ChangePhase(phase);
-            yield return SetPhase(phase);
+            var setPhaseSw = System.Diagnostics.Stopwatch.StartNew();
+            CurrentPhase = phase;
+            SoundManager.Instance?.PlaySfx(phase == GamePhases.CommandPhase
+                ? SfxClips.CommandPhase
+                : SfxClips.ActionPhase);
+            GameOverlay?.SetPhaseEndImmediate(phase, turn: CurrentTurn);
+            GameHud?.SetPhaseAction(phase);
+            setPhaseSw.Stop();
+            var setPhaseMs = setPhaseSw.Elapsed.TotalMilliseconds;
 
             switch (Mode)
             {
@@ -495,6 +516,8 @@ namespace Game
 
             DebugCommandController.CanCommand = false;
             if (gameEndScene == null && _prewarmedGameEndScene == null) yield break;
+            var preEndSceneActiveMs = victoryTotalSw.Elapsed.TotalMilliseconds;
+            var activateSw = System.Diagnostics.Stopwatch.StartNew();
             GameEndScene endScene;
             if (_prewarmedGameEndScene != null)
             {
@@ -509,7 +532,14 @@ namespace Game
             }
             ActiveGameEndScene = endScene;
             endScene.game01 = this;
+            activateSw.Stop();
+            var activateEndSceneMs = activateSw.Elapsed.TotalMilliseconds;
+
+            var assignResultSw = System.Diagnostics.Stopwatch.StartNew();
             endScene.Result = result;
+            assignResultSw.Stop();
+            victoryTotalSw.Stop();
+            Debug.Log($"[VICTORY-TIMING] endLog={endLogMs:F2}ms, postChat={postChatMs:F2}ms, setPhase={setPhaseMs:F2}ms, preEndSceneActive={preEndSceneActiveMs:F2}ms, activateEndScene={activateEndSceneMs:F2}ms, assignResult={assignResultSw.Elapsed.TotalMilliseconds:F2}ms, total={victoryTotalSw.Elapsed.TotalMilliseconds:F2}ms");
         }
 
         public IEnumerator ShakeCamera(

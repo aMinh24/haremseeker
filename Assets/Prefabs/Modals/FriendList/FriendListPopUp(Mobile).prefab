@@ -781,6 +781,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 0, g: 0, b: 0, a: 0}
   btnText: {fileID: 0}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &899528047326394352
 GameObject:
   m_ObjectHideFlags: 0
@@ -1078,15 +1082,20 @@ MonoBehaviour:
     uid: 
     email: 
     name: 
+    userName: 
     isActive: 0
     isOnline: 0
-    isLocked: 0
+    isFriend: 0
+    langTag: en
+    typeLogin: 0
+    isBlocked: 0
     isVerified: 0
     wallet:
       xp: 0
       level: 0
     avatarGame: 0
     avatarFrame: 0
+  btnChallenge: {fileID: 0}
 --- !u!114 &476893946687472025
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1161,6 +1170,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 0, g: 0, b: 0, a: 0}
   btnText: {fileID: 0}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &1113486626047923760
 GameObject:
   m_ObjectHideFlags: 0
@@ -1226,7 +1239,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -1256,13 +1269,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   myBubbleTemplate: {fileID: 7267745363844517455}
   userBubbleTemplate: {fileID: 5087489877044567778}
+  blockedTemplate: {fileID: 0}
+  isBlocked: 0
+  isGlobalChat: 0
   scrollRect: {fileID: 1819639537975313269}
   listRTF: {fileID: 4000836690171606573}
   sendBtn: {fileID: 6567680123829377028}
-  messageInput: {fileID: 3693469969521752369}
+  messageInput: {fileID: 0}
   form: {fileID: 0}
+  textHeader: {fileID: 0}
+  btnAddFriend: {fileID: 0}
   Loader: {fileID: 4090677003738760139}
   listContainerRTF: {fileID: 4000836690171606573}
+  navigationInGlobalChat: {fileID: 0}
+  _panelSetting: {fileID: 0}
+  _objBlock: {fileID: 0}
+  _objUnBlock: {fileID: 0}
+  PanelSelection: {fileID: 0}
+  _currentRoomId: 
 --- !u!114 &4612026534736462425
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1434,6 +1458,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 0, g: 0, b: 0, a: 0}
   btnText: {fileID: 0}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &1318411224032207949
 GameObject:
   m_ObjectHideFlags: 0
@@ -1870,7 +1898,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -2101,20 +2129,23 @@ MonoBehaviour:
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2653,20 +2684,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -2843,7 +2877,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -2955,11 +2989,15 @@ MonoBehaviour:
   groupListRTF: {fileID: 4466030762387570386}
   incomingRequestGroup: {fileID: 960453339013517462}
   friendGroup: {fileID: 6415411187033748271}
+  friendGroupOnline: {fileID: 0}
+  frienBlockedGroup: {fileID: 0}
+  strangerGroup: {fileID: 0}
   chatPopupController: {fileID: 4136360777704346525}
   searchForm: {fileID: 6257587630201549771}
   searchField: {fileID: 6930308328092894112}
   AddFriendModal: {fileID: 4390917105946285039, guid: f16a1afeb69e74888a45d4acf72489a7, type: 3}
   Loader: {fileID: 248071549816377063}
+  textLog: {fileID: 0}
 --- !u!222 &3366657512035546324
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -2982,7 +3020,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_RaycastTarget: 1
+  m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
@@ -3576,6 +3614,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 0, g: 0, b: 0, a: 0}
   btnText: {fileID: 0}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &4290846853713514808
 GameObject:
   m_ObjectHideFlags: 0
@@ -3680,20 +3722,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -4024,20 +4069,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -4321,11 +4369,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e3ca46dcbeab846628351118d7fdf82c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  statePopUp: 0
   title: {fileID: 1223882312125766717}
   counter: {fileID: 3745740708873828952}
   listRTF: {fileID: 5313882117590627988}
   friendTileTemplate: {fileID: 8643333709689002161}
-  friendTiles: []
+  frameArrow: {fileID: 0}
 --- !u!1 &4519313719596754761
 GameObject:
   m_ObjectHideFlags: 0
@@ -4418,11 +4467,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e3ca46dcbeab846628351118d7fdf82c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  statePopUp: 0
   title: {fileID: 3118822693344448785}
   counter: {fileID: 6945008464057339075}
   listRTF: {fileID: 5640221208634085927}
   friendTileTemplate: {fileID: 7427762308282006146}
-  friendTiles: []
+  frameArrow: {fileID: 0}
 --- !u!1 &4546748552844613747
 GameObject:
   m_ObjectHideFlags: 0
@@ -4577,20 +4627,23 @@ MonoBehaviour:
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -4853,20 +4906,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -5061,6 +5117,24 @@ MonoBehaviour:
   playerAvatar: {fileID: 4925316480288963409}
   nameText: {fileID: 3671811781749469362}
   message: {fileID: 1716337363686338651}
+  user:
+    id: 
+    uid: 
+    email: 
+    name: 
+    userName: 
+    isActive: 0
+    isOnline: 0
+    isFriend: 0
+    langTag: en
+    typeLogin: 0
+    isBlocked: 0
+    isVerified: 0
+    wallet:
+      xp: 0
+      level: 0
+    avatarGame: 0
+    avatarFrame: 0
 --- !u!114 &1983950531249363292
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5384,6 +5458,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 0, g: 0, b: 0, a: 0}
   btnText: {fileID: 0}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &5504521725936149315
 GameObject:
   m_ObjectHideFlags: 0
@@ -5491,15 +5569,20 @@ MonoBehaviour:
     uid: 
     email: 
     name: 
+    userName: 
     isActive: 0
     isOnline: 0
-    isLocked: 0
+    isFriend: 0
+    langTag: en
+    typeLogin: 0
+    isBlocked: 0
     isVerified: 0
     wallet:
       xp: 0
       level: 0
     avatarGame: 0
     avatarFrame: 0
+  btnChallenge: {fileID: 0}
 --- !u!1 &5673162599138513884
 GameObject:
   m_ObjectHideFlags: 0
@@ -5603,20 +5686,23 @@ MonoBehaviour:
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -5857,20 +5943,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -6067,20 +6156,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -6320,20 +6412,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 0
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -6905,15 +7000,20 @@ MonoBehaviour:
     uid: 
     email: 
     name: 
+    userName: 
     isActive: 0
     isOnline: 0
-    isLocked: 0
+    isFriend: 0
+    langTag: en
+    typeLogin: 0
+    isBlocked: 0
     isVerified: 0
     wallet:
       xp: 0
       level: 0
     avatarGame: 0
     avatarFrame: 0
+  btnChallenge: {fileID: 0}
 --- !u!1 &7224272051642825794
 GameObject:
   m_ObjectHideFlags: 0
@@ -7066,6 +7166,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 1, g: 1, b: 1, a: 0}
   btnText: {fileID: 3199232972815072631}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &7267745363844517455
 GameObject:
   m_ObjectHideFlags: 0
@@ -7160,6 +7264,24 @@ MonoBehaviour:
   playerAvatar: {fileID: 0}
   nameText: {fileID: 0}
   message: {fileID: 4685474569369692904}
+  user:
+    id: 
+    uid: 
+    email: 
+    name: 
+    userName: 
+    isActive: 0
+    isOnline: 0
+    isFriend: 0
+    langTag: en
+    typeLogin: 0
+    isBlocked: 0
+    isVerified: 0
+    wallet:
+      xp: 0
+      level: 0
+    avatarGame: 0
+    avatarFrame: 0
 --- !u!1 &7486527428456191083
 GameObject:
   m_ObjectHideFlags: 0
@@ -7379,20 +7501,23 @@ MonoBehaviour:
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -7513,20 +7638,23 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -7695,6 +7823,10 @@ MonoBehaviour:
   hoverFrame: {fileID: 0}
   hoverTextColor: {r: 0, g: 0, b: 0, a: 0}
   btnText: {fileID: 0}
+  onClickEvent:
+    m_PersistentCalls:
+      m_Calls: []
+  clickSoundFx: 0
 --- !u!1 &8120359295042973182
 GameObject:
   m_ObjectHideFlags: 0
@@ -7911,20 +8043,23 @@ MonoBehaviour:
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
   m_paragraphSpacing: 5
   m_charWidthMaxAdj: 0
-  m_enableWordWrapping: 1
+  m_TextWrappingMode: 1
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 1
+  m_ActiveFontFeatures: 00000000
   m_enableExtraPadding: 0
   checkPaddingRequired: 0
   m_isRichText: 1
+  m_EmojiFallbackSupport: 1
   m_parseCtrlCharacters: 1
   m_isOrthographic: 1
   m_isCullingEnabled: 0
@@ -8594,6 +8729,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 3649775486563635399}
     m_Modifications:
+    - target: {fileID: 2319731977095276964, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
+      propertyPath: m_RaycastTarget
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2813631318404354021, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -8702,6 +8841,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: -430.79
       objectReference: {fileID: 0}
+    - target: {fileID: 8231701761495823337, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
+      propertyPath: m_RaycastTarget
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -8725,6 +8868,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 3366657512035546322}
     m_Modifications:
+    - target: {fileID: 2319731977095276964, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
+      propertyPath: m_RaycastTarget
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2813631318404354021, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -8832,6 +8979,10 @@ PrefabInstance:
     - target: {fileID: 5959235670284701275, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -362.445
+      objectReference: {fileID: 0}
+    - target: {fileID: 8231701761495823337, guid: ca6c37a95617644469908aa6e2c5207c, type: 3}
+      propertyPath: m_RaycastTarget
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

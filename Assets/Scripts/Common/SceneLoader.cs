@@ -8,9 +8,11 @@ using HaremSeeker.Core.Assets;
 using HaremSeeker.Core.Messaging;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using UnityEngine.EventSystems;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class SceneLoader
 {
@@ -19,6 +21,12 @@ public class SceneLoader
     private GameScenes? _previousScene = null;
     private bool _hasActiveOverlayAddressableHandle = false;
     private AsyncOperationHandle<SceneInstance> _activeOverlayAddressableHandle;
+    private readonly List<GameObject> _overlayRootsBuffer = new List<GameObject>();
+    private readonly List<Camera> _overlayCameraBuffer = new List<Camera>();
+    private readonly List<Canvas> _overlayCanvasBuffer = new List<Canvas>();
+    private readonly List<AudioListener> _overlayAudioListenerBuffer = new List<AudioListener>();
+    private readonly List<EventSystem> _overlayEventSystemBuffer = new List<EventSystem>();
+    private readonly List<GraphicRaycaster> _overlayRaycasterBuffer = new List<GraphicRaycaster>();
     public RSLoadSceneData SceneData { get; private set; }
 
     public static event Action OnSceneLoaded;
@@ -31,6 +39,17 @@ public class SceneLoader
     public SceneLoader()
     {
         UnityThread.initUnityThread();
+    }
+
+    public void ResetForFullRestart()
+    {
+        _isLoadingScene = false;
+        _currentScene = GameScenes.SplashScene;
+        _previousScene = null;
+        SceneData = null;
+        LastUnloadedOverlayScene = null;
+        LastTransitionWasAdditive = false;
+        ClearActiveOverlayHandle();
     }
 
     public static bool IsSingleOnlyScene(GameScenes scene)
@@ -298,8 +317,9 @@ public class SceneLoader
         }
 
         var sw = Stopwatch.StartNew();
-        await UnloadOverlayAsync(overlayToUnload);
-        AssetService.Instance.ReleaseSceneScope(overlayToUnload);
+        // Silence overlay rendering/audio/input immediately so BaseScene can resume first
+        // with zero duplicate AudioListeners, EventSystems, or double-rendered frames.
+        SilenceOverlaySceneForUnload(overlayToUnload);
 
         if (!BaseSceneHost.TryResumeBaseScene(data))
         {
@@ -314,6 +334,10 @@ public class SceneLoader
 
         sw.Stop();
         LastSceneLoadDurationMs = (float)sw.Elapsed.TotalMilliseconds;
+
+        // Kick off overlay unload on the same frame so it finishes within 1-2 frames without blocking resume.
+        await UnloadOverlayAsync(overlayToUnload);
+        AssetService.Instance.ReleaseSceneScope(overlayToUnload);
         CompleteSceneTransition(fromScene, scene, onAfterLoad, onComplete);
     }
 
@@ -328,8 +352,7 @@ public class SceneLoader
     {
         var sw = Stopwatch.StartNew();
         onLoading?.Invoke(0.2f);
-        yield return UnloadOverlayCoroutine(overlayToUnload, onLoading, 0.2f, 0.7f);
-        AssetService.Instance.ReleaseSceneScope(overlayToUnload);
+        SilenceOverlaySceneForUnload(overlayToUnload);
 
         if (!BaseSceneHost.TryResumeBaseScene(data))
         {
@@ -344,8 +367,66 @@ public class SceneLoader
 
         sw.Stop();
         LastSceneLoadDurationMs = (float)sw.Elapsed.TotalMilliseconds;
+        onLoading?.Invoke(0.5f);
+
+        yield return UnloadOverlayCoroutine(overlayToUnload, onLoading, 0.5f, 1f);
+        AssetService.Instance.ReleaseSceneScope(overlayToUnload);
         onLoading?.Invoke(1f);
         CompleteSceneTransition(fromScene, scene, onAfterLoad, onComplete);
+    }
+
+    private void SilenceOverlaySceneForUnload(GameScenes overlayToUnload)
+    {
+        var overlayScene = SceneManager.GetSceneByName(overlayToUnload.ToString());
+        if (!overlayScene.IsValid() || !overlayScene.isLoaded)
+        {
+            return;
+        }
+
+        _overlayRootsBuffer.Clear();
+        overlayScene.GetRootGameObjects(_overlayRootsBuffer);
+        for (var i = 0; i < _overlayRootsBuffer.Count; i++)
+        {
+            var root = _overlayRootsBuffer[i];
+            if (root == null || !root.activeInHierarchy) continue;
+
+            root.GetComponentsInChildren(false, _overlayAudioListenerBuffer);
+            for (var j = 0; j < _overlayAudioListenerBuffer.Count; j++)
+            {
+                if (_overlayAudioListenerBuffer[j] != null) _overlayAudioListenerBuffer[j].enabled = false;
+            }
+
+            root.GetComponentsInChildren(false, _overlayEventSystemBuffer);
+            for (var j = 0; j < _overlayEventSystemBuffer.Count; j++)
+            {
+                if (_overlayEventSystemBuffer[j] != null) _overlayEventSystemBuffer[j].enabled = false;
+            }
+
+            root.GetComponentsInChildren(false, _overlayCameraBuffer);
+            for (var j = 0; j < _overlayCameraBuffer.Count; j++)
+            {
+                if (_overlayCameraBuffer[j] != null) _overlayCameraBuffer[j].enabled = false;
+            }
+
+            root.GetComponentsInChildren(false, _overlayCanvasBuffer);
+            for (var j = 0; j < _overlayCanvasBuffer.Count; j++)
+            {
+                if (_overlayCanvasBuffer[j] != null) _overlayCanvasBuffer[j].enabled = false;
+            }
+
+            root.GetComponentsInChildren(false, _overlayRaycasterBuffer);
+            for (var j = 0; j < _overlayRaycasterBuffer.Count; j++)
+            {
+                if (_overlayRaycasterBuffer[j] != null) _overlayRaycasterBuffer[j].enabled = false;
+            }
+        }
+
+        _overlayRootsBuffer.Clear();
+        _overlayAudioListenerBuffer.Clear();
+        _overlayEventSystemBuffer.Clear();
+        _overlayCameraBuffer.Clear();
+        _overlayCanvasBuffer.Clear();
+        _overlayRaycasterBuffer.Clear();
     }
 
     private async Task SwapOverlaySceneAdditive(

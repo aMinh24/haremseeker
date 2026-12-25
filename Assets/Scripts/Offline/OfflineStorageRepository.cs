@@ -6,10 +6,10 @@ using System.Text;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using HaremSeeker.Contracts;
 using UnityEngine;
 #if UNITY_EDITOR
 using UnityEditor;
-using HaremSeeker.Contracts;
 #endif
 
 namespace HaremSeeker.Offline
@@ -44,7 +44,7 @@ namespace HaremSeeker.Offline
             Level = 1,
             HeroLevel = 1,
             Locations = new List<string> { "-1,0", "-2,0", "0,0", "-1,-1" },
-            Slots = new List<string> { "-4,1", "-2,1", "0,1", "2,1", "-4,-1", "-2,-1", "0,-1", "2,-1" }
+            Slots = new List<string>()
         };
 
         public List<RpcResource> Resources { get; set; } = new List<RpcResource>();
@@ -552,6 +552,58 @@ namespace HaremSeeker.Offline
                 }
                 _versions.Remove($"{collection}/{key}");
             }
+        }
+
+        public void ResetAllToFreshDefaults()
+        {
+            FlushPendingWrites();
+
+            lock (_lock)
+            {
+                lock (_flushLock)
+                {
+                    _pendingStorageWrites.Clear();
+                    _pendingStateFlush = null;
+                }
+
+                _versions.Clear();
+                InvalidateBackendStateCache();
+                _hasUnflushedState = false;
+                _lastRoguelikeSignature = null;
+                _lastTowerSignature = null;
+                _lastWaveSignature = null;
+
+                if (!string.IsNullOrEmpty(BaseDirectory) && Directory.Exists(BaseDirectory))
+                {
+                    var patterns = new[] { "*.json", "*.tmp", "*.bak" };
+                    for (var p = 0; p < patterns.Length; p++)
+                    {
+                        string[] files;
+                        try
+                        {
+                            files = Directory.GetFiles(BaseDirectory, patterns[p]);
+                        }
+                        catch
+                        {
+                            continue;
+                        }
+
+                        for (var i = 0; i < files.Length; i++)
+                        {
+                            try
+                            {
+                                File.Delete(files[i]);
+                            }
+                            catch (Exception ex)
+                            {
+                                SafeLogWarning($"[OfflineStorageRepository] Failed to delete '{files[i]}': {ex.Message}");
+                            }
+                        }
+                    }
+                }
+            }
+
+            SeedDefaultsIfMissing();
         }
 
         public string GetCachedVersion(string collection, string key)

@@ -1,8 +1,12 @@
+using System;
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using HaremSeeker.Core.UI;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 
 namespace HaremSeeker.Editor.Tests
 {
@@ -128,6 +132,52 @@ namespace HaremSeeker.Editor.Tests
                 "Mobile_TowerModeScene.cs must delegate Addressables loading to UIManager instead of calling LoadAssetAsync directly.");
             StringAssert.Contains("UIManager.Instance", towerSceneText,
                 "Mobile_TowerModeScene.cs must delegate modal prefab loading to UIManager.Instance.");
+        }
+
+        [Test]
+        public void SubViewHelpers_HandleNullInvalidAndCanceledReferencesSafely()
+        {
+            var ui = UIManager.Instance;
+
+            var nullTask = ui.InstantiateSubViewAsync(null, null, CancellationToken.None);
+            Assert.AreEqual(UniTaskStatus.Succeeded, nullTask.Status);
+            Assert.IsNull(nullTask.GetAwaiter().GetResult());
+
+            var invalidRef = new AssetReferenceGameObject(string.Empty);
+            var invalidTask = ui.InstantiateSubViewAsync(invalidRef, null, CancellationToken.None);
+            Assert.AreEqual(UniTaskStatus.Succeeded, invalidTask.Status);
+            Assert.IsNull(invalidTask.GetAwaiter().GetResult());
+
+            using (var cts = new CancellationTokenSource())
+            {
+                cts.Cancel();
+                Assert.Throws<OperationCanceledException>(() =>
+                {
+                    ui.InstantiateSubViewAsync(invalidRef, null, cts.Token).GetAwaiter().GetResult();
+                });
+            }
+
+            Assert.DoesNotThrow(() => ui.ReleaseSubViewPrefab(null));
+            Assert.DoesNotThrow(() => ui.ReleaseSubViewPrefab(invalidRef));
+            Assert.AreEqual(0, ui.CachedPrefabCount);
+        }
+
+        [Test]
+        public void SubViewDuplicateOpenGuard_WorksWithReleaseSubViewPrefab()
+        {
+            var ui = UIManager.Instance;
+            const string key = "subview.library.tab0";
+
+            Assert.IsTrue(ui.TryBeginOpen(key));
+            Assert.IsFalse(ui.TryBeginOpen(key));
+            Assert.IsTrue(ui.IsOpening(key));
+
+            ui.ReleasePrefab(key);
+            Assert.IsFalse(ui.IsOpening(key));
+            Assert.IsTrue(ui.TryBeginOpen(key));
+
+            ui.EndOpen(key);
+            Assert.IsFalse(ui.IsOpening(key));
         }
     }
 }

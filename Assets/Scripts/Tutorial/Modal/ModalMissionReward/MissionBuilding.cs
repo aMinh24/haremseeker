@@ -55,16 +55,19 @@ public class MissionBuilding : MonoBehaviour
                    config.skeletonAssetUri,
                    (asset, data, skeletonDataAsset) =>
                    {
+                       if (this == null || gameObject == null || !isActiveAndEnabled) return;
                        StartCoroutine(IE_LoadSkeleton(skeletonDataAsset, buildingId));
                    }));
 
                await Task.Delay(200);
+               if (this == null || gameObject == null) return;
                if (skeletonAnimation != null)
                {
                    skeletonAnimation.gameObject.transform.localScale = new Vector3(0.34f, 0.34f, 0.34f);
                }
            }
 
+           if (this == null || gameObject == null) return;
            var canvasGroup = this.GetComponent<CanvasGroup>();
            if (canvasGroup != null) canvasGroup.DOFade(1, 0.2f).SetEase(Ease.InExpo);
            var sortingGroup = skeletonAnimation != null ? skeletonAnimation.gameObject.GetComponent<SortingGroup>() : null;
@@ -106,6 +109,7 @@ public class MissionBuilding : MonoBehaviour
    private IEnumerator IE_LoadSkeleton(SkeletonDataAsset asset, string buildingId)
    {
        yield return new WaitForSeconds(0.01f);
+       if (this == null || skeletonAnimation == null) yield break;
       /*var sa = new SpineAnimator(skeletonAnimation);
       sa.skeletonAnimation.skeletonDataAsset = asset;
       sa.skeletonAnimation.AnimationState.TimeScale = 1f;

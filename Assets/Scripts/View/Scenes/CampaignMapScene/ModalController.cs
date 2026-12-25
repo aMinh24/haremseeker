@@ -3,6 +3,7 @@ using System.Collections;
 using UnityEngine;
 using System.Linq;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using DG.Tweening;
@@ -111,9 +112,12 @@ public class ModalController : MonoBehaviour
     
     private readonly Dictionary<ModalConfig, UIManager.UIEntry> _uiEntries =
         new Dictionary<ModalConfig, UIManager.UIEntry>();
+    private readonly Stack<GameObject> _backdropPool = new Stack<GameObject>();
+    private static readonly List<CanvasGroup> _canvasGroupBuffer = new List<CanvasGroup>(16);
     private PopUpLevelUp _popUpLevelUp;
     public bool HasOpeningModal => OpeningModalConfigs.Count > 0;
     public bool HasModalWithBlurringBackdrop => OpeningModalConfigs.Any(c => c.backdropType == ModalBackdropType.Blur);
+    public int BackdropPoolCount => _backdropPool.Count;
     [ReadOnly] public GameObject Pool;
 
     private bool _savedCursorVisibility;
@@ -126,18 +130,33 @@ public class ModalController : MonoBehaviour
     private UniversalAdditionalCameraData _cachedBlurringCameraData;
     private bool _hasBlurState;
     private bool _isBlurActive;
+    private Tween _blurTween;
+    private int _mainThreadId;
 
     private static readonly Vector2 DefaultModalReferenceResolution = new Vector2(2796, 1290);
 
-    public static float ModalAnimationDuration = 0.5f;
+    public static bool EnableModalBlur { get; set; } = false;
+    public static float ModalAnimationDuration = 0.22f;
+    public static float ModalCloseDuration = 0.14f;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStaticSettings()
+    {
+        EnableModalBlur = false;
+        ModalAnimationDuration = 0.22f;
+        ModalCloseDuration = 0.14f;
+        _canvasGroupBuffer.Clear();
+    }
 
     public void CloseAllAlert(){
-          foreach(var e in OpeningModalConfigs){
-                if(e.prefab.TryGetComponent(out AlertController alert)){
+          var snapshot = OpeningModalConfigs.ToList();
+          foreach(var e in snapshot){
+                if(e != null && e.prefab != null && e.prefab.TryGetComponent(out AlertController alert)){
                   CloseModal(e.modalInstance);
                 }
           }
     }
+
     private void Awake()
     {
         if (Instance == null)
@@ -149,8 +168,22 @@ public class ModalController : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+        _mainThreadId = Thread.CurrentThread.ManagedThreadId;
         DontDestroyOnLoad(gameObject);
         UnityThread.initUnityThread();
+    }
+
+    private void RunOnMainThread(Action action)
+    {
+        if (action == null) return;
+        if (_mainThreadId != 0 && Thread.CurrentThread.ManagedThreadId == _mainThreadId)
+        {
+            action();
+        }
+        else
+        {
+            UnityThread.executeInUpdate(action);
+        }
     }
 
     public bool InitInScene(
@@ -158,6 +191,8 @@ public class ModalController : MonoBehaviour
         Camera blurringCamera,
         Transform viewerSpawnableParent)
     {
+        ClearBackdropPool();
+        KillBlurTween();
         BlurringCamera = blurringCamera;
         _cachedBlurringCameraRef = blurringCamera;
         _cachedBlurringCameraData = blurringCamera != null ? blurringCamera.GetUniversalAdditionalCameraData() : null;
@@ -178,6 +213,7 @@ public class ModalController : MonoBehaviour
                 _cachedBlurringCameraData.cameraStack.Add(ModalViewingCamera);
             }
         }
+        ForceBlurOffImmediate();
         return true;
     }
 
@@ -239,7 +275,8 @@ public class ModalController : MonoBehaviour
 
     public void OpenModal(ModalConfig config)
     {
-        UnityThread.executeInUpdate(() =>
+        if (config == null) return;
+        RunOnMainThread(() =>
         {
             _savedCursorVisibility = MouseMgr.Visibility;
             _direction = config.direction;
@@ -250,26 +287,25 @@ public class ModalController : MonoBehaviour
                 return;
             }
 
-            StartCoroutine(IE_OpenModal(config));
+            OpenModalImmediate(config);
         });
     }
 
-    private IEnumerator IE_OpenModal(ModalConfig config)
+    private void OpenModalImmediate(ModalConfig config)
     {
-        
         if (config.shouldPreventDuplicate && OpeningModalConfigs.Any(c => c.prefab == config.prefab))
         {
             Logger.InvalidInfo("Preventing duplicate modal");
-            yield break;
+            return;
         }
-        
+
         if (!config.prefab)
         {
             Logger.InvalidInfo("No modal prefab found!");
-            yield break;
+            return;
         }
 
-        var poolData = GetPool();
+        GetPool();
         var pool = Pool;
         CachePoolComponents(pool);
         var canvas = _cachedPoolCanvas;
@@ -290,36 +326,55 @@ public class ModalController : MonoBehaviour
             if (!Mathf.Approximately(scaler.matchWidthOrHeight, targetMatch)) scaler.matchWidthOrHeight = targetMatch;
         }
 
+        var openDuration = config.isActionPopup ? 0.16f : ModalAnimationDuration;
         GameObject backdrop = null;
         GameObject createdModal = null;
-        
+
         if (config.backdropType != ModalBackdropType.None)
         {
-            ToggleBlur(true);
+            if (config.backdropType == ModalBackdropType.Blur)
+            {
+                ToggleBlur(true);
+            }
 
-            // Init backdrop
-            backdrop = Instantiate(BackdropPrefab);
-            backdrop.transform.SetParent(pool.transform, false);
-            backdrop.GetComponent<ModalBackdrop>().CanDismiss = config.shouldDismissOnOutsideClick;
-
+            backdrop = AcquireBackdrop(pool);
+            if (backdrop.TryGetComponent<ModalBackdrop>(out var modalBackdrop))
+            {
+                modalBackdrop.CanDismiss = config.shouldDismissOnOutsideClick;
+            }
             config.backdropInstance = backdrop;
 
             if (config.backdropType == ModalBackdropType.Transparent)
             {
-                backdrop.TryGetComponent(out Image bgImage);
-                if (bgImage != null)
+                if (backdrop.TryGetComponent<Image>(out var bgImage))
                 {
                     bgImage.color = new Color(0f, 0f, 0f, 0f);
+                    bgImage.raycastTarget = true;
                 }
             }
-            else
+            else if (modalBackdrop != null)
             {
-                backdrop.GetComponent<ModalBackdrop>().AnimateFadeIn();
+                modalBackdrop.AnimateFadeIn(config.shouldAnimate ? openDuration : 0.12f);
             }
         }
 
-        // Init modal
-        createdModal = Instantiate(config.prefab, pool.transform);
+        try
+        {
+            createdModal = Instantiate(config.prefab, pool.transform);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogException(ex);
+            if (backdrop != null)
+            {
+                ReturnBackdropToPool(backdrop);
+            }
+            if (!HasModalWithBlurringBackdrop)
+            {
+                ToggleBlur(false);
+            }
+            return;
+        }
 
         var modalCanvas = createdModal.GetComponent<Canvas>();
         if (modalCanvas == null)
@@ -329,16 +384,17 @@ public class ModalController : MonoBehaviour
         var uiLayer = config.isSystemModal ? UILayer.System : UILayer.Popup;
         var uiEntry = UIManager.Instance.TrackEntry(uiLayer, config.prefab.name, config);
         var modalSortingOrder = uiEntry.SortingOrder;
-        var modalRaycaster = createdModal.GetComponent<GraphicRaycaster>() ;
+        var modalRaycaster = createdModal.GetComponent<GraphicRaycaster>();
         if (modalRaycaster == null)
         {
             modalRaycaster = createdModal.AddComponent<GraphicRaycaster>();
         }
-        
+
         modalCanvas.overrideSorting = true;
         modalCanvas.sortingLayerName = config.isSystemModal ? "SystemModal" : "Modals";
         modalCanvas.sortingOrder = modalSortingOrder;
-        if (config.backdropInstance != null)
+
+        if (backdrop != null)
         {
             var backdropCanvas = backdrop.GetComponent<Canvas>();
             if (backdropCanvas == null)
@@ -350,11 +406,10 @@ public class ModalController : MonoBehaviour
             {
                 backdropRaycaster = backdrop.AddComponent<GraphicRaycaster>();
             }
-            
+
             backdropCanvas.overrideSorting = true;
             backdropCanvas.sortingLayerName = config.isSystemModal ? "SystemModal" : "Modals";
             backdropCanvas.sortingOrder = modalSortingOrder - 1;
-        
         }
 
         createdModal.SetLayerRecursively(LayerMask.NameToLayer("Modal"), LayerMask.NameToLayer("FX"));
@@ -365,16 +420,83 @@ public class ModalController : MonoBehaviour
         OpeningModalConfigs.Add(config);
 
         InitModal(
+            config,
             config.customX,
             config.customY,
-            scale:config.customScale??1,
-            fixBlurUI: config.backdropType == ModalBackdropType.Blur,
+            scale: config.customScale ?? 1f,
             shouldAnimate: config.shouldAnimate,
-            isActionPopup: config.isActionPopup);
+            isActionPopup: config.isActionPopup,
+            openDuration: openDuration);
 
         config.onAfterAnimation?.Invoke(createdModal);
-
         MouseMgr.SetVisible(true);
+    }
+
+    private GameObject AcquireBackdrop(GameObject pool)
+    {
+        while (_backdropPool.Count > 0)
+        {
+            var candidate = _backdropPool.Pop();
+            if (candidate != null && candidate.scene.IsValid() && candidate.scene == pool.scene)
+            {
+                if (candidate.transform.parent != pool.transform)
+                {
+                    candidate.transform.SetParent(pool.transform, false);
+                }
+                if (candidate.TryGetComponent<ModalBackdrop>(out var mb))
+                {
+                    mb.ResetForPool();
+                }
+                candidate.SetActive(true);
+                return candidate;
+            }
+
+            if (candidate != null)
+            {
+                KillTweensOnHierarchy(candidate);
+                Destroy(candidate);
+            }
+        }
+
+        var created = Instantiate(BackdropPrefab, pool.transform, false);
+        if (created.TryGetComponent<ModalBackdrop>(out var createdMb))
+        {
+            createdMb.ResetForPool();
+        }
+        return created;
+    }
+
+    private void ReturnBackdropToPool(GameObject backdrop)
+    {
+        if (backdrop == null) return;
+        KillTweensOnHierarchy(backdrop);
+        if (backdrop.TryGetComponent<ModalBackdrop>(out var mb))
+        {
+            mb.ResetForPool();
+        }
+
+        if (Pool != null && backdrop.scene.IsValid() && backdrop.scene == Pool.scene && _backdropPool.Count < 4)
+        {
+            backdrop.SetActive(false);
+            _backdropPool.Push(backdrop);
+        }
+        else
+        {
+            Destroy(backdrop);
+        }
+    }
+
+    private void ClearBackdropPool()
+    {
+        while (_backdropPool.Count > 0)
+        {
+            var candidate = _backdropPool.Pop();
+            if (candidate != null)
+            {
+                KillTweensOnHierarchy(candidate);
+                Destroy(candidate);
+            }
+        }
     }
 
     public void OpenModal(
@@ -423,39 +545,82 @@ public class ModalController : MonoBehaviour
     }
 
     private void InitModal(
+        ModalConfig config,
         float? customX = null,
         float? customY = null,
-        float scale = 1,
-        bool fixBlurUI = true,
+        float scale = 1f,
         bool shouldAnimate = true,
-        bool isActionPopup = false)
+        bool isActionPopup = false,
+        float openDuration = 0.22f)
     {
-        // if(fixBlurUI) BlurCanvasPath.Instance?.Show();
-        var config = OpeningModalConfigs.Last();
         InitBackdrop(config);
 
-        config.modalInstance.transform.localScale = new Vector3(
-            (float)(scale ) ,
-            (float)(scale ),
-            (float)(scale ));
-        config.modalInstance.transform.position = new Vector2(
-            customX ?? config.modalInstance.transform.position.x,
-            customY ?? config.modalInstance.transform.position.y
+        var createdModal = config.modalInstance;
+        if (createdModal == null) return;
+
+        var targetScale = new Vector3(scale, scale, scale);
+        createdModal.transform.localScale = targetScale;
+        createdModal.transform.position = new Vector2(
+            customX ?? createdModal.transform.position.x,
+            customY ?? createdModal.transform.position.y
         );
-        config.modalInstance.transform.localPosition = new Vector3(
-            config.modalInstance.transform.localPosition.x,
-            config.modalInstance.transform.localPosition.y, 0);
+        createdModal.transform.localPosition = new Vector3(
+            createdModal.transform.localPosition.x,
+            createdModal.transform.localPosition.y, 0f);
 
+        var canvasGroup = createdModal.GetComponent<CanvasGroup>();
+        if (canvasGroup == null)
+        {
+            canvasGroup = createdModal.AddComponent<CanvasGroup>();
+        }
+        canvasGroup.blocksRaycasts = true;
+        canvasGroup.interactable = true;
 
-        if (!shouldAnimate) return;
-        var modalRT = config.modalInstance.transform.GetComponent<RectTransform>();
-        if (!modalRT) return;
-        StartCoroutine(IE_AnimateModal(modalRT, true, customX, customY, isActionPopup));
+        if (!shouldAnimate)
+        {
+            canvasGroup.alpha = 1f;
+            return;
+        }
+
+        var modalRT = createdModal.GetComponent<RectTransform>();
+        if (modalRT == null)
+        {
+            canvasGroup.alpha = 1f;
+            return;
+        }
+
+        var targetAnchored = new Vector2(customX ?? 0f, customY ?? 0f);
+        var slideOffset = Vector2.zero;
+        switch (config.direction)
+        {
+            case ModalSlideDirection.FromRight:
+                slideOffset = new Vector2(48f, 0f);
+                break;
+            case ModalSlideDirection.FromLeft:
+                slideOffset = new Vector2(-48f, 0f);
+                break;
+            case ModalSlideDirection.FromBottom:
+            default:
+                slideOffset = new Vector2(0f, -48f);
+                break;
+        }
+
+        DOTween.Kill(canvasGroup);
+        DOTween.Kill(modalRT);
+        DOTween.Kill(createdModal.transform);
+
+        canvasGroup.alpha = 0f;
+        createdModal.transform.localScale = targetScale * 0.95f;
+        modalRT.anchoredPosition = targetAnchored + slideOffset;
+
+        canvasGroup.DOFade(1f, openDuration).SetEase(Ease.OutCubic).SetUpdate(true);
+        createdModal.transform.DOScale(targetScale, openDuration).SetEase(Ease.OutCubic).SetUpdate(true);
+        modalRT.DOAnchorPos(targetAnchored, openDuration).SetEase(Ease.OutCubic).SetUpdate(true);
     }
 
     public void CloseModal(GameObject modalToBeClosed = null, Action onModalClosed = null, bool shouldCloseSystemModalOnly = false)
     {
-        UnityThread.executeCoroutine(IE_CloseModal(modalToBeClosed, onModalClosed, shouldCloseSystemModalOnly));
+        RunOnMainThread(() => CloseModalImmediate(modalToBeClosed, onModalClosed, shouldCloseSystemModalOnly));
     }
 
     private static void KillTweensOnHierarchy(GameObject root)
@@ -463,43 +628,81 @@ public class ModalController : MonoBehaviour
         if (root == null) return;
         DOTween.Kill(root);
         DOTween.Kill(root.transform);
-        var canvasGroups = root.GetComponentsInChildren<CanvasGroup>(true);
-        for (var i = 0; i < canvasGroups.Length; i++)
+        _canvasGroupBuffer.Clear();
+        try
         {
-            var cg = canvasGroups[i];
-            if (cg != null) DOTween.Kill(cg);
+            root.GetComponentsInChildren(true, _canvasGroupBuffer);
+            for (var i = 0; i < _canvasGroupBuffer.Count; i++)
+            {
+                var cg = _canvasGroupBuffer[i];
+                if (cg != null) DOTween.Kill(cg);
+            }
+        }
+        finally
+        {
+            _canvasGroupBuffer.Clear();
         }
     }
 
-    private void DestroyInstance(ModalConfig config)
+    private void DestroyInstance(ModalConfig config, bool animate = true)
     {
         try
         {
-            if (config.modalInstance != null)
+            var modal = config.modalInstance;
+            if (modal != null)
             {
-                KillTweensOnHierarchy(config.modalInstance);
-                Destroy(config.modalInstance);
+                if (modal.TryGetComponent<CanvasGroup>(out var cg))
+                {
+                    cg.blocksRaycasts = false;
+                    cg.interactable = false;
+                }
+                else if (animate)
+                {
+                    cg = modal.AddComponent<CanvasGroup>();
+                    cg.blocksRaycasts = false;
+                    cg.interactable = false;
+                }
+
+                if (animate && cg != null)
+                {
+                    KillTweensOnHierarchy(modal);
+                    var targetScale = modal.transform.localScale * 0.96f;
+                    modal.transform.DOScale(targetScale, ModalCloseDuration).SetEase(Ease.InCubic).SetUpdate(true);
+                    cg.DOFade(0f, ModalCloseDuration).SetEase(Ease.InCubic).SetUpdate(true).OnComplete(() =>
+                    {
+                        if (modal != null)
+                        {
+                            KillTweensOnHierarchy(modal);
+                            Destroy(modal);
+                        }
+                    });
+                }
+                else
+                {
+                    KillTweensOnHierarchy(modal);
+                    Destroy(modal);
+                }
             }
+
             if (config.backdropInstance == null) return;
 
             var backdrop = config.backdropInstance;
             backdrop.TryGetComponent(out ModalBackdrop modalBackDrop);
+            if (backdrop.TryGetComponent<Image>(out var bgImg))
+            {
+                bgImg.raycastTarget = false;
+            }
 
-            if (modalBackDrop != null)
+            if (animate && modalBackDrop != null)
             {
                 modalBackDrop.AnimateFadeOut(() =>
                 {
-                    if (backdrop != null)
-                    {
-                        KillTweensOnHierarchy(backdrop);
-                        Destroy(backdrop);
-                    }
-                });
+                    ReturnBackdropToPool(backdrop);
+                }, ModalCloseDuration);
             }
             else
             {
-                KillTweensOnHierarchy(backdrop);
-                Destroy(backdrop);
+                ReturnBackdropToPool(backdrop);
             }
         }
         catch (Exception) { }
@@ -512,109 +715,88 @@ public class ModalController : MonoBehaviour
         {
             var cfg = OpeningModalConfigs[i];
             if (cfg == null) continue;
-            KillTweensOnHierarchy(cfg.modalInstance);
-            KillTweensOnHierarchy(cfg.backdropInstance);
+            if (cfg.modalInstance != null)
+            {
+                KillTweensOnHierarchy(cfg.modalInstance);
+                Destroy(cfg.modalInstance);
+            }
+            if (cfg.backdropInstance != null)
+            {
+                KillTweensOnHierarchy(cfg.backdropInstance);
+                Destroy(cfg.backdropInstance);
+            }
         }
+        if (Pool != null)
+        {
+            var poolTf = Pool.transform;
+            for (var i = poolTf.childCount - 1; i >= 0; i--)
+            {
+                var child = poolTf.GetChild(i);
+                if (child != null && child.gameObject != null)
+                {
+                    KillTweensOnHierarchy(child.gameObject);
+                    Destroy(child.gameObject);
+                }
+            }
+        }
+        ClearBackdropPool();
         ReleaseTrackedEntries();
         OpeningModalConfigs.Clear();
-        ToggleBlur(false);
+        ForceBlurOffImmediate();
         _cachedPoolRef = null;
         _cachedPoolCanvas = null;
         _cachedPoolScaler = null;
         _lastPoolSearchSceneHandle = int.MinValue;
     }
 
-    private IEnumerator IE_CloseModal(GameObject modalToBeClosed = null, Action onModalClosed = null, bool shouldCloseSystemModalOnly = false)
+    private void CloseModalImmediate(GameObject modalToBeClosed = null, Action onModalClosed = null, bool shouldCloseSystemModalOnly = false)
     {
-        if (!HasOpeningModal) yield return null;
+        if (!HasOpeningModal)
+        {
+            if (modalToBeClosed != null)
+            {
+                KillTweensOnHierarchy(modalToBeClosed);
+                Destroy(modalToBeClosed);
+            }
+            onModalClosed?.Invoke();
+            return;
+        }
+
         var config = OpeningModalConfigs.FirstOrDefault(c => c.modalInstance == modalToBeClosed);
         if (shouldCloseSystemModalOnly) config = OpeningModalConfigs.LastOrDefault(c => c.isSystemModal);
+
+        if (config == null && modalToBeClosed != null)
+        {
+            KillTweensOnHierarchy(modalToBeClosed);
+            Destroy(modalToBeClosed);
+            onModalClosed?.Invoke();
+            return;
+        }
 
         config ??= OpeningModalConfigs.LastOrDefault();
 
         if (config != null)
         {
-            if (config.modalInstance != null)
-            {
-                var modalRT = config.modalInstance.GetComponent<RectTransform>();
-                if (!modalRT) yield return null;
-            }
-
             OpeningModalConfigs.Remove(config);
             RemoveTrackedEntry(config);
-            DestroyInstance(config);
+            DestroyInstance(config, animate: config.shouldAnimate);
 
-            if (!HasModalWithBlurringBackdrop) ToggleBlur(false);
-
-            // BlurCanvasPath.Instance?.Hide();
+            if (!HasModalWithBlurringBackdrop)
+            {
+                ToggleBlur(false);
+            }
         }
-        
+
         if (!HasOpeningModal)
         {
-            var cameraData = GetBlurringCameraData();
-            if (cameraData != null && cameraData.renderPostProcessing)
+            if (!EnableModalBlur)
             {
-                cameraData.renderPostProcessing = false;
+                ForceBlurOffImmediate();
             }
-            _hasBlurState = true;
-            _isBlurActive = false;
-
-            yield return null;
             MouseMgr.SetVisible(_savedCursorVisibility);
         }
 
         onModalClosed?.Invoke();
-    }
-
-    private IEnumerator IE_AnimateModal(RectTransform rt, bool isOpen = false, float? posX = null, float? posY = null, bool isActionPopup = false)
-    {
-        if (rt == null) yield break;
-
-        rt.anchoredPosition = new Vector3(
-            posX ?? 0,
-            posY ?? 0,
-            0
-        );
-
-        var vectorY = -1000f;
-        var duration = ModalAnimationDuration;
-
-        if (isActionPopup)
-        {
-            // vectorY = -100f;
-            vectorY = 50;
-            duration = 0.25f;
-        }
-
-        var vector = new Vector3(
-            rt.anchoredPosition.x, vectorY, 0
-        );
-
-        switch (_direction)
-        {
-            case ModalSlideDirection.FromRight:
-                vector = new Vector3(
-                    1000f, rt.anchoredPosition.y, 0
-                );
-                break;
-            case ModalSlideDirection.FromLeft:
-                vector = new Vector3(
-                    -1000f, rt.anchoredPosition.y, 0
-                );
-                break;
-            case ModalSlideDirection.FromBottom:
-                break;
-                // default:
-                //     throw new ArgumentOutOfRangeException();
-        }
-
-        DOTween.Kill(rt);
-        Tween infoTween = rt.DOAnchorPos(vector, duration)
-            .From()
-            .SetEase(Ease.InOutQuart)
-            .SetUpdate(true);
-        yield return infoTween.WaitForCompletion();
-        yield return null;
     }
 
     public void ShowError(string title = "Oops",
@@ -966,26 +1148,100 @@ public class ModalController : MonoBehaviour
 
     }
     
+    private void KillBlurTween()
+    {
+        if (_blurTween != null && _blurTween.IsActive())
+        {
+            _blurTween.Kill(false);
+        }
+        _blurTween = null;
+    }
+
+    private void ForceBlurOffImmediate()
+    {
+        KillBlurTween();
+        _hasBlurState = true;
+        _isBlurActive = false;
+        var cameraData = GetBlurringCameraData();
+        if (cameraData != null && cameraData.renderPostProcessing)
+        {
+            cameraData.renderPostProcessing = false;
+        }
+        if (BlurringProcessingVolume != null && !Mathf.Approximately(BlurringProcessingVolume.weight, 0f))
+        {
+            BlurringProcessingVolume.weight = 0f;
+        }
+    }
+
     public void ToggleBlur(bool isShow)
     {
         if (BlurringProcessingVolume == null) return;
-        var targetWeight = isShow ? 1f : 0f;
+        if (!EnableModalBlur)
+        {
+            ForceBlurOffImmediate();
+            return;
+        }
+
         var cameraData = GetBlurringCameraData();
+        var targetWeight = isShow ? 1f : 0f;
         if (_hasBlurState && _isBlurActive == isShow &&
             Mathf.Approximately(BlurringProcessingVolume.weight, targetWeight) &&
             (cameraData == null || cameraData.renderPostProcessing == isShow))
         {
             return;
         }
+
         _hasBlurState = true;
         _isBlurActive = isShow;
-        if (cameraData != null && cameraData.renderPostProcessing != isShow)
+        KillBlurTween();
+
+        if (isShow)
         {
-            cameraData.renderPostProcessing = isShow;
+            if (cameraData != null && !cameraData.renderPostProcessing)
+            {
+                cameraData.renderPostProcessing = true;
+            }
+            if (Mathf.Approximately(BlurringProcessingVolume.weight, 1f)) return;
+
+            _blurTween = DOTween.To(
+                    () => BlurringProcessingVolume != null ? BlurringProcessingVolume.weight : 1f,
+                    w => { if (BlurringProcessingVolume != null) BlurringProcessingVolume.weight = w; },
+                    1f,
+                    ModalAnimationDuration)
+                .SetEase(Ease.OutCubic)
+                .SetUpdate(true)
+                .OnComplete(() => _blurTween = null);
         }
-        if (!Mathf.Approximately(BlurringProcessingVolume.weight, targetWeight))
+        else
         {
-            BlurringProcessingVolume.weight = targetWeight;
+            if (Mathf.Approximately(BlurringProcessingVolume.weight, 0f))
+            {
+                if (cameraData != null && cameraData.renderPostProcessing)
+                {
+                    cameraData.renderPostProcessing = false;
+                }
+                return;
+            }
+
+            _blurTween = DOTween.To(
+                    () => BlurringProcessingVolume != null ? BlurringProcessingVolume.weight : 0f,
+                    w => { if (BlurringProcessingVolume != null) BlurringProcessingVolume.weight = w; },
+                    0f,
+                    ModalCloseDuration)
+                .SetEase(Ease.InCubic)
+                .SetUpdate(true)
+                .OnComplete(() =>
+                {
+                    _blurTween = null;
+                    if (!EnableModalBlur || !HasModalWithBlurringBackdrop)
+                    {
+                        var data = GetBlurringCameraData();
+                        if (data != null && data.renderPostProcessing)
+                        {
+                            data.renderPostProcessing = false;
+                        }
+                    }
+                });
         }
     }
 
@@ -1247,6 +1503,8 @@ public class ModalController : MonoBehaviour
     {
         //clear temp modalSpawm after close modal
         _prefabModalPopUp = null;
+        KillBlurTween();
+        ClearBackdropPool();
         ReleaseTrackedEntries();
         if (Instance == this)
         {

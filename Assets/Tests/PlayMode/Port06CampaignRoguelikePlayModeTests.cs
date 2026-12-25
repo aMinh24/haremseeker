@@ -1328,6 +1328,7 @@ namespace HaremSeeker.PlayModeTests
                     Assert.AreEqual(r11Start + 3 + expectedRunIron, r11AfterRun1,
                         "R-11 must match Loot(3) + RunEnd with zero duplicates.");
 
+                    PlayModeTestHarness.InvokeMethod(storage2, "FlushPendingWrites");
                     string rlJsonPath = Path.Combine(tempDir, "roguelike_state.json");
                     Assert.IsTrue(File.Exists(rlJsonPath), $"Expected persisted file '{rlJsonPath}'.");
                     string rlJsonText = File.ReadAllText(rlJsonPath);

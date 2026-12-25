@@ -2014,17 +2014,18 @@ namespace HaremSeeker.Offline
             if (upperId.StartsWith("MSLT", StringComparison.Ordinal))
             {
                 state.Castle ??= new RpcCastle { Level = 1, HeroLevel = state.Hero?.Level ?? 1, Locations = new List<string>(), Slots = new List<string>() };
-                state.Castle.Slots ??= new List<string>();
+                var slots = state.Castle.Slots?.ToList() ?? new List<string>();
                 var unlocked = 0;
                 foreach (var slot in OfflineStorageRepository.CanonicalLevel1Slots)
                 {
                     if (unlocked >= quantity) break;
-                    if (!state.Castle.Slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
+                    if (!slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
                     {
-                        state.Castle.Slots.Add(slot);
+                        slots.Add(slot);
                         unlocked++;
                     }
                 }
+                state.Castle.Slots = slots;
                 return true;
             }
 
@@ -2070,13 +2071,13 @@ namespace HaremSeeker.Offline
                 }
 
                 state.Castle ??= new RpcCastle { Level = 1, HeroLevel = state.Hero?.Level ?? 1, Locations = new List<string>(), Slots = new List<string>() };
-                state.Castle.Slots ??= new List<string>();
+                var slots = state.Castle.Slots?.ToList() ?? new List<string>();
 
                 if (string.Equals(upperId, "GFTE-06", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (!state.Castle.Slots.Any(s => string.Equals(s, "2,-1", StringComparison.OrdinalIgnoreCase)))
+                    if (!slots.Any(s => string.Equals(s, "2,-1", StringComparison.OrdinalIgnoreCase)))
                     {
-                        state.Castle.Slots.Add("2,-1");
+                        slots.Add("2,-1");
                     }
                     if (!state.Resources.Any(r =>
                         r != null &&
@@ -2092,12 +2093,14 @@ namespace HaremSeeker.Offline
                 {
                     foreach (var slot in OfflineStorageRepository.CanonicalLevel1Slots)
                     {
-                        if (!state.Castle.Slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
+                        if (!slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
                         {
-                            state.Castle.Slots.Add(slot);
+                            slots.Add(slot);
                         }
                     }
                 }
+
+                state.Castle.Slots = slots;
 
                 return true;
             }

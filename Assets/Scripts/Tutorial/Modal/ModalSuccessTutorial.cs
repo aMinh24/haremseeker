@@ -124,6 +124,7 @@ public class ModalSuccessTutorial : MonoBehaviour
     public IEnumerator DestroyTimer(float value, Action onTimeOut = null)
     {
         yield return new WaitForSeconds(value);
+        if (this == null || gameObject == null) yield break;
         var canvasGroup = this.GetComponent<CanvasGroup>();
         if (canvasGroup == null)
         {
@@ -135,6 +136,7 @@ public class ModalSuccessTutorial : MonoBehaviour
             .SetEase(Ease.InQuart)
             .OnComplete(() =>
             {
+                if (this == null || gameObject == null) return;
                 onTimeOut?.Invoke();
                 ModalController.Instance?.CloseModal(gameObject);
             });

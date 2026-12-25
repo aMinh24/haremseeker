@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using HaremSeeker.Core.Assets;
 using Newtonsoft.Json;
 using Spine.Unity;
@@ -124,6 +126,22 @@ namespace Game
         public GameObject mapFx;
         
         public bool IsLoaded { get; private set;  }
+        public bool IsLoading => _activeCriticalLoadCount > 0;
+        public bool IsDeferredLoaded => _isDeferredLoaded;
+
+        private readonly Dictionary<AssetCacheKey, IDisposable> _activeLeases = new Dictionary<AssetCacheKey, IDisposable>();
+        private CancellationTokenSource _destroyCts;
+        private GameScenes? _ownerScene;
+        private bool _isDestroyed;
+        private int _activeCriticalLoadCount;
+        private bool _isDeferredLoading;
+        private bool _isDeferredLoaded;
+        private bool _deferredHasUnboundedUnits;
+        private bool _deferredHasUnboundedUnitShards;
+        private bool _deferredHasUnboundedTerrainShards;
+        private readonly HashSet<string> _pendingDeferredUnitIds = new HashSet<string>();
+        private readonly HashSet<string> _pendingDeferredUnitShardIds = new HashSet<string>();
+        private readonly HashSet<string> _pendingDeferredTerrainShardIds = new HashSet<string>();
 
         public Dictionary<string, GameBattleUnitConfig> gameBattleData = null;
         public Dictionary<string, List<GameBattleDamage>> gameBattleDamageData = null;
@@ -142,17 +160,41 @@ namespace Game
         
         public IEnumerator PreloadDamageEffectDataAsset()
         {
-            if(loadedDamageEffectDataAssets is not null) yield break;
-            
-            var data = new Dictionary<string, SkeletonDataAsset>();
-            foreach (var item in damageMapKeys)
+            yield return PreloadDamageEffectDataAssetAsync(GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask PreloadDamageEffectDataAssetAsync(CancellationToken ct)
+        {
+            if (loadedDamageEffectDataAssets is not null)
             {
-                SkeletonDataAsset result = null;
-                yield return Common.Run<SkeletonDataAsset>(Common.loadSkeleton("@"+item.Value, null, null), (output) => result = output);
-                data[item.Value] = result;
+                CheckLoadedResource();
+                return;
             }
 
-            loadedDamageEffectDataAssets = data;
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in damageMapKeys)
+            {
+                if (seen.Add(item.Value))
+                {
+                    uniqueKeys.Add(item.Value);
+                }
+            }
+
+            var tasks = new List<UniTask<SkeletonDataAsset>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<SkeletonDataAsset>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<SkeletonDataAsset>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedDamageEffectDataAssets ??= new Dictionary<string, SkeletonDataAsset>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedDamageEffectDataAssets[uniqueKeys[i]] = results[i];
+            }
 
             CheckLoadedResource();
         }
@@ -244,24 +286,47 @@ namespace Game
 
         public IEnumerator PreloadEffectDataAsset( List<string> unitShardIds = null)
         {
-            if (unitShardIds is not null && !unitShardIds.Contains("UC-06"))
+            yield return PreloadEffectDataAssetAsync(unitShardIds, GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask PreloadEffectDataAssetAsync(List<string> unitShardIds, CancellationToken ct)
+        {
+            List<string> shardFilter = null;
+            if (unitShardIds is not null)
             {
-                unitShardIds.Add("UC-06");
+                shardFilter = new List<string>(unitShardIds);
+                if (!shardFilter.Contains("UC-06"))
+                {
+                    shardFilter.Add("UC-06");
+                }
             }
-            
-            var data = new Dictionary<string, SkeletonDataAsset>();
+
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in EffectDataAssetKeyMaps)
             {
-                if(unitShardIds is not null && !unitShardIds.Contains(item.Key) ) continue;
-                if(loadedEffectDataAssets is not null && loadedEffectDataAssets.ContainsKey(item.Value)) continue;
-                    
-                SkeletonDataAsset result = null;
-                yield return Common.Run<SkeletonDataAsset>(Common.loadSkeleton("@"+item.Value, null, null), (output) => result = output);
-                data[item.Value] = result;
+                if (shardFilter is not null && !shardFilter.Contains(item.Key)) continue;
+                if (loadedEffectDataAssets is not null && loadedEffectDataAssets.ContainsKey(item.Value)) continue;
+                if (seen.Add(item.Value))
+                {
+                    uniqueKeys.Add(item.Value);
+                }
             }
-            
-            if(loadedEffectDataAssets is null) loadedEffectDataAssets = data;
-            else loadedEffectDataAssets.AddRange(data);
+
+            var tasks = new List<UniTask<SkeletonDataAsset>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<SkeletonDataAsset>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<SkeletonDataAsset>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedEffectDataAssets ??= new Dictionary<string, SkeletonDataAsset>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedEffectDataAssets[uniqueKeys[i]] = results[i];
+            }
 
             CheckLoadedResource();
         }
@@ -276,25 +341,43 @@ namespace Game
         {
             SkeletonDataAsset result = null;
             
-            if (EffectDataAssetKeyMaps.ContainsKey(unitShardId))
+            if (!string.IsNullOrEmpty(unitShardId) && EffectDataAssetKeyMaps.TryGetValue(unitShardId, out var addressable))
             {
-                yield return Common.Run<SkeletonDataAsset>(RetrieveEffectDataAsset( EffectDataAssetKeyMaps[unitShardId] ), (output) => result = output);    
+                yield return Common.Run<SkeletonDataAsset>(RetrieveEffectDataAsset(addressable), (output) => result = output);    
             }
             
             yield return result;
         }
         public IEnumerator RetrieveEffectDataAsset(string addressable)
         {
+            if (string.IsNullOrEmpty(addressable) || _isDestroyed)
+            {
+                yield return null;
+                yield break;
+            }
+
             loadedEffectDataAssets ??= new Dictionary<string, SkeletonDataAsset>();
             if (!loadedEffectDataAssets.ContainsKey(addressable))
             {
                 SkeletonDataAsset result = null;
-                yield return Common.Run<SkeletonDataAsset>(Common.loadSkeleton("@"+addressable, null, null), (output) => result = output);
+                yield return LoadAssetSafeAsync<SkeletonDataAsset>(addressable, GetCancellationToken())
+                    .ToCoroutine(output => result = output);
+                if (_isDestroyed || loadedEffectDataAssets == null)
+                {
+                    yield return null;
+                    yield break;
+                }
                 loadedEffectDataAssets[addressable] = result;
             }
             
-            if (Logger.EnableVerboseLogs) print($"return result >> {loadedEffectDataAssets[addressable]}");
-            yield return loadedEffectDataAssets[addressable];
+            if (loadedEffectDataAssets == null || !loadedEffectDataAssets.TryGetValue(addressable, out var asset))
+            {
+                yield return null;
+                yield break;
+            }
+
+            if (Logger.EnableVerboseLogs) print($"return result >> {asset}");
+            yield return asset;
         }
         
         #endregion
@@ -380,7 +463,28 @@ namespace Game
                 { GameResourceFx.Voodoo, "Voodoo Trigger"}
             };
 
+        private static bool IsDeferredFxPrefab(GameResourceFx fx)
+        {
+            return fx is GameResourceFx.skillEffect2Prefab
+                or GameResourceFx.skillEffect3Prefab
+                or GameResourceFx.bearIceEffect
+                or GameResourceFx.bearIceEffect2
+                or GameResourceFx.U_67_Skill2
+                or GameResourceFx.U_67_Skill3;
+        }
+
         public IEnumerator PreloadFxPrefabs(List<string> unitIds = null, List<string> unitShardIds = null, List<string> terrainShardIds = null)
+        {
+            yield return PreloadFxPrefabsAsync(unitIds, unitShardIds, terrainShardIds, includeDeferred: true, deferredOnly: false, GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask PreloadFxPrefabsAsync(
+            List<string> unitIds,
+            List<string> unitShardIds,
+            List<string> terrainShardIds,
+            bool includeDeferred,
+            bool deferredOnly,
+            CancellationToken ct)
         {
             var filter = new Dictionary<GameResourceFx, List<string>>()
             {
@@ -457,20 +561,22 @@ namespace Game
                 { GameResourceFx.Voodoo, new List<string>(){"HC-57"} },
         
             };
-            
-            var data = new Dictionary<string, GameObject>();
 
             var isUC05 = unitShardIds is not null && unitShardIds.Contains("UC-05");
             var isUC07 = unitShardIds is not null && unitShardIds.Contains("UC-07");
             var isUC09 = unitShardIds is not null && unitShardIds.Contains("UC-09");
-            
+
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in FxPrefabKeyMaps)
             {
-                
-                if( !filter.ContainsKey(item.Key)  ) continue;
-                if(loadedFxPrefabs is not null && loadedFxPrefabs.ContainsKey(item.Value)) continue;
-                
-                if(unitShardIds is not null || terrainShardIds is not null || unitIds is not null)
+                if (!filter.ContainsKey(item.Key)) continue;
+                var isDeferred = IsDeferredFxPrefab(item.Key);
+                if (deferredOnly && !isDeferred) continue;
+                if (!includeDeferred && isDeferred) continue;
+                if (loadedFxPrefabs is not null && loadedFxPrefabs.ContainsKey(item.Value)) continue;
+
+                if (unitShardIds is not null || terrainShardIds is not null || unitIds is not null)
                 {
                     var filterData = filter[item.Key];
                     if (filterData.Count > 0)
@@ -518,14 +624,27 @@ namespace Game
                         if (!isAdd) continue;
                     }
                 }
-                
-                GameObject result = null;
-                yield return Common.Run<GameObject>(Common.loadGameObject(item.Value), (output) => result = output);
-                data[item.Value] = result;
+
+                if (seen.Add(item.Value))
+                {
+                    uniqueKeys.Add(item.Value);
+                }
             }
 
-            if(loadedFxPrefabs is null) loadedFxPrefabs = data;
-            else loadedFxPrefabs.AddRange(data);
+            var tasks = new List<UniTask<GameObject>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<GameObject>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<GameObject>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedFxPrefabs ??= new Dictionary<string, GameObject>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedFxPrefabs[uniqueKeys[i]] = results[i];
+            }
 
             CheckLoadedResource();
         }
@@ -539,21 +658,31 @@ namespace Game
 
         public IEnumerator RetrieveFxPrefab(GameResourceFx gameResourceFx)
         {
-            var key = FxPrefabKeyMaps[gameResourceFx];
+            if (_isDestroyed || !FxPrefabKeyMaps.TryGetValue(gameResourceFx, out var key))
+            {
+                yield return null;
+                yield break;
+            }
+
             loadedFxPrefabs ??= new Dictionary<string, GameObject>();
             
-            if (loadedFxPrefabs.ContainsKey(key))
+            if (loadedFxPrefabs.TryGetValue(key, out var cached))
             {
-                yield return loadedFxPrefabs[key];
+                yield return cached;
+                yield break;
             }
-            else
-            {
-                GameObject result = null;
-                yield return Common.Run<GameObject>(Common.loadGameObject( key ), (output) => result = output);
-                loadedFxPrefabs[key] = result;
 
-                yield return loadedFxPrefabs[key];    
+            GameObject result = null;
+            yield return LoadAssetSafeAsync<GameObject>(key, GetCancellationToken())
+                .ToCoroutine(output => result = output);
+            if (_isDestroyed || loadedFxPrefabs == null)
+            {
+                yield return null;
+                yield break;
             }
+
+            loadedFxPrefabs[key] = result;
+            yield return result;
         }
 
         #endregion
@@ -596,11 +725,17 @@ namespace Game
         };
         
         public IEnumerator PreloadSubUnitFx(List<string> terrainShardIds = null, List<string> unitIds = null)
-        {    
-            var data = new Dictionary<string, GameObject>();
+        {
+            yield return PreloadSubUnitFxAsync(terrainShardIds, unitIds, GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask PreloadSubUnitFxAsync(List<string> terrainShardIds, List<string> unitIds, CancellationToken ct)
+        {
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in subUnitFxKeyMaps)
             {
-                if(loadedSubUnitFx != null && loadedSubUnitFx.ContainsKey(item.Key)) continue;
+                if (loadedSubUnitFx != null && loadedSubUnitFx.ContainsKey(item.Key)) continue;
                 // Split the value to get the terrain id in the first element and unit ids in the rest
                 var ids = item.Value.Split('&');
                 var bindedTerrainIds = ids.Take(1).Select(x => x.Trim()).ToList();
@@ -608,18 +743,33 @@ namespace Game
 
                 // Skip if the unit ids are not in the list of binded unit ids
                 // Skip if the terrain ids are not in the list of binded terrain ids
-                if((unitIds != null && !unitIds.Any(x => bindedUnitIds.Contains(x))) &&
-                   (terrainShardIds != null && !terrainShardIds.Any(x => bindedTerrainIds.Contains(x)))) continue;
-                
-                GameObject result = null;
-                yield return Common.Run<GameObject>(Common.loadGameObject(item.Key), (output) => result = output);
-                data[item.Key] = result;
+                if ((unitIds != null && !unitIds.Any(x => bindedUnitIds.Contains(x))) &&
+                    (terrainShardIds != null && !terrainShardIds.Any(x => bindedTerrainIds.Contains(x)))) continue;
 
-                Logger.Info("(tung) PreloadSubUnitFx: " + item.Key + " loaded");
+                if (seen.Add(item.Key))
+                {
+                    uniqueKeys.Add(item.Key);
+                }
             }
 
-            if(loadedSubUnitFx is null) loadedSubUnitFx = data;
-            else loadedSubUnitFx.AddRange(data);
+            var tasks = new List<UniTask<GameObject>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<GameObject>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<GameObject>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedSubUnitFx ??= new Dictionary<string, GameObject>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedSubUnitFx[uniqueKeys[i]] = results[i];
+                if (results[i] != null)
+                {
+                    Logger.Info("(tung) PreloadSubUnitFx: " + uniqueKeys[i] + " loaded");
+                }
+            }
 
             CheckLoadedResource();
         }
@@ -655,18 +805,41 @@ namespace Game
 
         public IEnumerator PreloadCellSpawnable()
         {
-            if(loadedCellSpawnable is not null) yield break;
-            
-            var data = new Dictionary<string, GameObject>();
-            
-            foreach (var item in CellSpawnableKeyMaps)
+            yield return PreloadCellSpawnableAsync(GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask PreloadCellSpawnableAsync(CancellationToken ct)
+        {
+            if (loadedCellSpawnable is not null)
             {
-                GameObject result = null;
-                yield return Common.Run<GameObject>(Common.loadGameObject(item.Value), (output) => result = output);
-                data[item.Value] = result;
+                CheckLoadedResource();
+                return;
             }
 
-            loadedCellSpawnable = data;
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in CellSpawnableKeyMaps)
+            {
+                if (seen.Add(item.Value))
+                {
+                    uniqueKeys.Add(item.Value);
+                }
+            }
+
+            var tasks = new List<UniTask<GameObject>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<GameObject>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<GameObject>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedCellSpawnable ??= new Dictionary<string, GameObject>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedCellSpawnable[uniqueKeys[i]] = results[i];
+            }
 
             CheckLoadedResource();
         }
@@ -716,22 +889,42 @@ namespace Game
         
         public IEnumerator PreloadCellSkeleton()
         {
-            if(loadedCellSkeletons is not null) yield break;
+            yield return PreloadCellSkeletonAsync(GetCancellationToken()).ToCoroutine();
+        }
 
-            var addressList = cellSkeletonKeyMaps.Values.ToList();
-            addressList.AddRange(cellSkeleton3KeyMaps.Values.ToList());
-            
-            var data = new Dictionary<string, SkeletonDataAsset>();
-            foreach (var item in addressList)
+        private async UniTask PreloadCellSkeletonAsync(CancellationToken ct)
+        {
+            if (loadedCellSkeletons is not null)
             {
-                if(loadedCellSkeletons is not null && loadedCellSkeletons.ContainsKey(item)) continue;
-                    
-                SkeletonDataAsset result = null;
-                yield return Common.Run<SkeletonDataAsset>(Common.loadSkeleton("@"+item, null, null), (output) => result = output);
-                data[item] = result;
+                CheckLoadedResource();
+                return;
             }
-            
-            loadedCellSkeletons = data;
+
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var val in cellSkeletonKeyMaps.Values)
+            {
+                if (seen.Add(val)) uniqueKeys.Add(val);
+            }
+            foreach (var val in cellSkeleton3KeyMaps.Values)
+            {
+                if (seen.Add(val)) uniqueKeys.Add(val);
+            }
+
+            var tasks = new List<UniTask<SkeletonDataAsset>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<SkeletonDataAsset>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<SkeletonDataAsset>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedCellSkeletons ??= new Dictionary<string, SkeletonDataAsset>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedCellSkeletons[uniqueKeys[i]] = results[i];
+            }
 
             CheckLoadedResource();
         }
@@ -938,22 +1131,22 @@ namespace Game
                 { GameBattleEffect.M48_Attack, "Assets/Libraries/Hieu/Skill Effects/Mortal fusion skill.prefab" },
                 { GameBattleEffect.M51_Attack, "Assets/Libraries/TuanAnh/Prefabs/Treant Guardian Skill.prefab" },
                 { GameBattleEffect.M57_Attack, "Assets/Prefabs/Game/Whirlwind Djin skill.prefab" },
-                { GameBattleEffect.U74_Attack, "Assets/Effect VFX/Resources/Prefabs/Aquatoid Chaperon Skill.prefab" },
-                { GameBattleEffect.U74_Skill3, "Assets/Effect VFX/Resources/Prefabs/Aquatoid Chaperon Skill 3.prefab" },
-                { GameBattleEffect.U73_Attack, "Assets/Effect VFX/Resources/Prefabs/Darkflame Ancestor Skill.prefab" },
+                { GameBattleEffect.U74_Attack, "Assets/Effect VFX/Prefabs/Aquatoid Chaperon Skill.prefab" },
+                { GameBattleEffect.U74_Skill3, "Assets/Effect VFX/Prefabs/Aquatoid Chaperon Skill 3.prefab" },
+                { GameBattleEffect.U73_Attack, "Assets/Effect VFX/Prefabs/Darkflame Ancestor Skill.prefab" },
                 {
-                    GameBattleEffect.U73_Skill3, "Assets/Effect VFX/Resources/Prefabs/Darkflame Ancestor Skill 3.prefab"
+                    GameBattleEffect.U73_Skill3, "Assets/Effect VFX/Prefabs/Darkflame Ancestor Skill 3.prefab"
                 },
-                { GameBattleEffect.U77_Attack, "Assets/Effect VFX/Resources/Prefabs/Dingdong Outsider Skill.prefab" },
-                { GameBattleEffect.U77_Skill3, "Assets/Effect VFX/Resources/Prefabs/Dingdong Outsider Skill 3.prefab" },
-                { GameBattleEffect.U71_Attack, "Assets/Effect VFX/Resources/Prefabs/Holy Flaming Knight Skill.prefab" },
-                { GameBattleEffect.U70_Attack, "Assets/Effect VFX/Resources/Prefabs/Inferno Skydrake Skill.prefab" },
-                { GameBattleEffect.U70_Skill3, "Assets/Effect VFX/Resources/Prefabs/Inferno Skydrake Skill 3.prefab" },
-                { GameBattleEffect.U81_Attack, "Assets/Effect VFX/Resources/Prefabs/Lazuli Pilgrim Skill.prefab" },
-                { GameBattleEffect.U81_Skill3, "Assets/Effect VFX/Resources/Prefabs/Lazuli Pilgrim Skill 2.prefab" },
-                { GameBattleEffect.U79_Attack, "Assets/Effect VFX/Resources/Prefabs/Nightfall Ranger Skill.prefab" },
-                { GameBattleEffect.U83_Attack, "Assets/Effect VFX/Resources/Prefabs/Orc Chieftain Skill.prefab" },
-                { GameBattleEffect.U87_Attack, "Assets/Effect VFX/Resources/Prefabs/Permafrost Wyvern Skill.prefab" },
+                { GameBattleEffect.U77_Attack, "Assets/Effect VFX/Prefabs/Dingdong Outsider Skill.prefab" },
+                { GameBattleEffect.U77_Skill3, "Assets/Effect VFX/Prefabs/Dingdong Outsider Skill 3.prefab" },
+                { GameBattleEffect.U71_Attack, "Assets/Effect VFX/Prefabs/Holy Flaming Knight Skill.prefab" },
+                { GameBattleEffect.U70_Attack, "Assets/Effect VFX/Prefabs/Inferno Skydrake Skill.prefab" },
+                { GameBattleEffect.U70_Skill3, "Assets/Effect VFX/Prefabs/Inferno Skydrake Skill 3.prefab" },
+                { GameBattleEffect.U81_Attack, "Assets/Effect VFX/Prefabs/Lazuli Pilgrim Skill.prefab" },
+                { GameBattleEffect.U81_Skill3, "Assets/Effect VFX/Prefabs/Lazuli Pilgrim Skill 2.prefab" },
+                { GameBattleEffect.U79_Attack, "Assets/Effect VFX/Prefabs/Nightfall Ranger Skill.prefab" },
+                { GameBattleEffect.U83_Attack, "Assets/Effect VFX/Prefabs/Orc Chieftain Skill.prefab" },
+                { GameBattleEffect.U87_Attack, "Assets/Effect VFX/Prefabs/Permafrost Wyvern Skill.prefab" },
                 { GameBattleEffect.U84_Attack, "Assets/Libraries/TuanAnh/Prefabs/Phantom Blade Skill.prefab" },
                 { GameBattleEffect.U72_Skill2, "Assets/Libraries/Hieu/FX Update 19_03/Eldur’S Servant Skill 2.prefab" },
                 { GameBattleEffect.U80_Attack, "Assets/Libraries/Hieu/FX Update 19_03/Fairy Frog Skill.prefab" },
@@ -979,17 +1172,17 @@ namespace Game
                     GameBattleEffect.M01_U88_Skill1,
                     "Assets/Libraries/Hieu/FX Update 19_03/Ancient Guardian Skill 3.prefab"
                 },
-                { GameBattleEffect.U76_Buff, "Assets/Effect VFX/Resources/Prefabs/Missy Melody Buff.prefab" },
-                { GameBattleEffect.U76_Attack, "Assets/Effect VFX/Resources/Prefabs/Missy Melody Skill.prefab" },
-                { GameBattleEffect.U76_Skill2, "Assets/Effect VFX/Resources/Prefabs/Missy Melody Skill 2.prefab" },
-                { GameBattleEffect.U76_Skill3, "Assets/Effect VFX/Resources/Prefabs/Missy Melody Skill 3.prefab" },
-                { GameBattleEffect.U86_Attack, "Assets/Effect VFX/Resources/Prefabs/Dwarven Markman Skill.prefab" },
-                { GameBattleEffect.U86_Skill2, "Assets/Effect VFX/Resources/Prefabs/Dwarven Markman Skill 2.prefab" },
-                { GameBattleEffect.U86_Skill3, "Assets/Effect VFX/Resources/Prefabs/Dwarven Markman Skill 3.prefab" },
-                { GameBattleEffect.U91_U90_Attack, "Assets/Effect VFX/Resources/Prefabs/Terra Guardian Skill.prefab" },
+                { GameBattleEffect.U76_Buff, "Assets/Effect VFX/Prefabs/Missy Melody Buff.prefab" },
+                { GameBattleEffect.U76_Attack, "Assets/Effect VFX/Prefabs/Missy Melody Skill.prefab" },
+                { GameBattleEffect.U76_Skill2, "Assets/Effect VFX/Prefabs/Missy Melody Skill 2.prefab" },
+                { GameBattleEffect.U76_Skill3, "Assets/Effect VFX/Prefabs/Missy Melody Skill 3.prefab" },
+                { GameBattleEffect.U86_Attack, "Assets/Effect VFX/Prefabs/Dwarven Markman Skill.prefab" },
+                { GameBattleEffect.U86_Skill2, "Assets/Effect VFX/Prefabs/Dwarven Markman Skill 2.prefab" },
+                { GameBattleEffect.U86_Skill3, "Assets/Effect VFX/Prefabs/Dwarven Markman Skill 3.prefab" },
+                { GameBattleEffect.U91_U90_Attack, "Assets/Effect VFX/Prefabs/Terra Guardian Skill.prefab" },
                 { GameBattleEffect.U91_Skill1, "Assets/Libraries/Hieu/FX Update 19_03/Aqua Guardian Skill 1.prefab" },
                 { GameBattleEffect.U91_Skill3, "Assets/Libraries/Hieu/FX Update 19_03/Aqua Guardian  Skill 2.prefab" },
-                { GameBattleEffect.U90_Skill1, "Assets/Effect VFX/Resources/Prefabs/Terra Guardian Skill 1.prefab" },
+                { GameBattleEffect.U90_Skill1, "Assets/Effect VFX/Prefabs/Terra Guardian Skill 1.prefab" },
                 { GameBattleEffect.U89_Skill2, "Assets/Libraries/Hieu/FX Update 19_03/Phalanx Vessel Skill 3.prefab" },
                 {
                     GameBattleEffect.U87_Skill2,
@@ -1003,38 +1196,61 @@ namespace Game
                 ,
                { GameBattleEffect.U84_Skill3, "Assets/Libraries/Hieu/FX Update 19_03/Phantom Horsemen Skill 3.prefab" },
                { GameBattleEffect.U89_Skill3, "Assets/Libraries/TuanAnh/Prefabs/TinhLinhFireSkill.prefab" },
-               { GameBattleEffect.U78_Skill3, "Prefabs/Mushroom Vagabond Skill 3" },
+               { GameBattleEffect.U78_Skill3, "Assets/Effect VFX/Prefabs/Mushroom Vagabond Skill 3.prefab" },
             };
-        
+
+
+        private static bool IsDeferredBattleEffect(GameBattleEffect effect)
+        {
+            var name = effect.ToString();
+            return name.Contains("Skill2") || name.Contains("Skill3");
+        }
         
         public IEnumerator PreloadGameBattleEffect(List<string> unitIds = null)
+        {
+            yield return PreloadGameBattleEffectAsync(unitIds, includeDeferred: true, deferredOnly: false, GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask PreloadGameBattleEffectAsync(
+            List<string> unitIds,
+            bool includeDeferred,
+            bool deferredOnly,
+            CancellationToken ct)
         {
             if (Logger.EnableVerboseLogs) print($"PreloadGameBattleEffect { (unitIds is null ? "" : string.Join(",", unitIds)) }");
             
             if (unitIds is not null && unitIds.Count == 0)
             {
                 if (Logger.EnableVerboseLogs) print($"PreloadGameBattleEffect => load nothing");
-                yield break;
+                loadedGameBattleEffects ??= new Dictionary<string, GameObject>();
+                CheckLoadedResource();
+                return;
             }
             
-            var convertedUnitIds = new List<string>();
-            if(unitIds is not null)
+            var convertedUnitIds = new HashSet<string>(StringComparer.Ordinal);
+            if (unitIds is not null)
             {
                 foreach (var item in unitIds)
                 {
-                    convertedUnitIds.Add(item.Replace("-", ""));
+                    if (!string.IsNullOrEmpty(item))
+                    {
+                        convertedUnitIds.Add(item.Replace("-", ""));
+                    }
                 }
             }
 
-            var data = new Dictionary<string, GameObject>();
+            var uniqueKeys = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in gameBattleEffectKeyMaps)
             {
-                if(loadedGameBattleEffects is not null && loadedGameBattleEffects.ContainsKey(item.Value)) continue;
+                var isDeferred = IsDeferredBattleEffect(item.Key);
+                if (deferredOnly && !isDeferred) continue;
+                if (!includeDeferred && isDeferred) continue;
+                if (loadedGameBattleEffects is not null && loadedGameBattleEffects.ContainsKey(item.Value)) continue;
                 
-                if(convertedUnitIds.Count > 0)
+                if (convertedUnitIds.Count > 0)
                 {
-                    var supportUnits = new List<string>();
-                    supportUnits.AddRange(item.Key.ToString().Split("_"));
+                    var supportUnits = item.Key.ToString().Split('_');
                     var isValid = false;
                     foreach (var oneItem in supportUnits)
                     {
@@ -1047,40 +1263,62 @@ namespace Game
                 }
                 
                 if (Logger.EnableVerboseLogs) print($"Loading {item.Key} {item.Value}");
-
-                GameObject result = null;
-                yield return Common.Run<GameObject>(Common.loadGameObject(item.Value), (output) => result = output);
-                data[item.Value] = result;
+                if (seen.Add(item.Value))
+                {
+                    uniqueKeys.Add(item.Value);
+                }
             }
 
-            if (loadedGameBattleEffects is null) loadedGameBattleEffects = data;
-            else loadedGameBattleEffects.AddRange(data);
+            var tasks = new List<UniTask<GameObject>>(uniqueKeys.Count);
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                tasks.Add(LoadAssetSafeAsync<GameObject>(uniqueKeys[i], ct));
+            }
+
+            var results = tasks.Count > 0 ? await UniTask.WhenAll(tasks) : Array.Empty<GameObject>();
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            loadedGameBattleEffects ??= new Dictionary<string, GameObject>();
+            for (var i = 0; i < uniqueKeys.Count; i++)
+            {
+                loadedGameBattleEffects[uniqueKeys[i]] = results[i];
+            }
 
             CheckLoadedResource();
         }
 
-        // public GameObject GetGameBattleEffect(GameBattleEffect gameBattleEffect)
-        // {
-        //     return !loadedGameBattleEffects.ContainsKey(gameBattleEffectKeyMaps[gameBattleEffect]) ? null : loadedGameBattleEffects[gameBattleEffectKeyMaps[gameBattleEffect]];
-        // }
+        public GameObject GetGameBattleEffect(GameBattleEffect gameBattleEffect)
+        {
+            if (loadedGameBattleEffects == null || !gameBattleEffectKeyMaps.TryGetValue(gameBattleEffect, out var key)) return null;
+            return loadedGameBattleEffects.TryGetValue(key, out var prefab) ? prefab : null;
+        }
         
         public IEnumerator RetrieveGameBattleEffect(GameBattleEffect gameBattleEffect)
         {
-            var key = gameBattleEffectKeyMaps[gameBattleEffect];
+            if (_isDestroyed || !gameBattleEffectKeyMaps.TryGetValue(gameBattleEffect, out var key))
+            {
+                yield return null;
+                yield break;
+            }
             
-            if (loadedGameBattleEffects is not null && loadedGameBattleEffects.ContainsKey(key))
+            if (loadedGameBattleEffects is not null && loadedGameBattleEffects.TryGetValue(key, out var cached))
             {
-                yield return loadedGameBattleEffects[key];
+                yield return cached;
+                yield break;
             }
-            else
-            {
-                GameObject result = null;
-                yield return Common.Run<GameObject>(Common.loadGameObject( key ), (output) => result = output);
-                loadedGameBattleEffects ??= new Dictionary<string, GameObject>(); 
-                loadedGameBattleEffects[key] = result;
 
-                yield return loadedGameBattleEffects[key];    
+            GameObject result = null;
+            yield return LoadAssetSafeAsync<GameObject>(key, GetCancellationToken())
+                .ToCoroutine(output => result = output);
+            if (_isDestroyed)
+            {
+                yield return null;
+                yield break;
             }
+
+            loadedGameBattleEffects ??= new Dictionary<string, GameObject>();
+            loadedGameBattleEffects[key] = result;
+            yield return result;
         }
 
         #endregion
@@ -1142,6 +1380,11 @@ namespace Game
 
         public IEnumerator LoadGameMap(InGameMap map)
         {
+            yield return LoadGameMapAsync(map, GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask LoadGameMapAsync(InGameMap map, CancellationToken ct)
+        {
             var mapBgs = Common.IsTablet ?  new Dictionary<InGameMap, string>()
             {
                 { 0, "Assets/Images/BattleBg/map_tho_1.jpg" },
@@ -1184,42 +1427,235 @@ namespace Game
                 { (InGameMap)6, "Assets/Prefabs/Game/GameMaps/Dungeons Map.prefab" },
             };
 
-            Sprite result = null;
-            yield return Common.Run<Sprite>(Common.loadSprite(mapBgs[map]), (output) => result = output);
-            mapBg = result;
-            
-            /*Sprite result2 = null;
-            yield return Common.Run<Sprite>(Common.loadSprite(breakBgs[map]), (output) => result2 = output);
-            glassBreakBg = result2.texture;*/
+            var bgTask = mapBgs.TryGetValue(map, out var bgKey)
+                ? LoadAssetSafeAsync<Sprite>(bgKey, ct)
+                : UniTask.FromResult<Sprite>(null);
+            var fxTask = mapFxs.TryGetValue(map, out var fxKey)
+                ? LoadAssetSafeAsync<GameObject>(fxKey, ct)
+                : UniTask.FromResult<GameObject>(null);
 
-            GameObject result3 = null;
-            yield return Common.Run<GameObject>(Common.loadGameObject(mapFxs[map]), (output) => result3 = output);
-            mapFx = result3;
+            var (bg, fx) = await UniTask.WhenAll(bgTask, fxTask);
+            if (_isDestroyed || ct.IsCancellationRequested) return;
+
+            mapBg = bg;
+            mapFx = fx;
         }
         
         
         public IEnumerator LoadGameResources( List<string> unitIds = null, List<string> unitShardIds = null, List<string> terrainShardIds = null)
         {
+            yield return LoadGameResourcesCriticalAsync(
+                unitIds != null ? new List<string>(unitIds) : null,
+                unitShardIds != null ? new List<string>(unitShardIds) : null,
+                terrainShardIds != null ? new List<string>(terrainShardIds) : null,
+                GetCancellationToken()).ToCoroutine();
+        }
+
+        private async UniTask LoadGameResourcesCriticalAsync(
+            List<string> unitIds,
+            List<string> unitShardIds,
+            List<string> terrainShardIds,
+            CancellationToken ct)
+        {
             if (Logger.EnableVerboseLogs)
             {
                 print("LoadGameResources start");
-                print($"unitIds: { (unitIds is null ? "null" : string.Join(",", unitIds ?? new List<string>())) }");
-                print($"unitShardIds: { (unitShardIds is null ? "null" : string.Join(",", unitShardIds ?? new List<string>()))}");
-                print($"terrainShardIds: { (terrainShardIds is null ? "null" : string.Join(",", terrainShardIds ?? new List<string>()))}");
+                print($"unitIds: { (unitIds is null ? "null" : string.Join(",", unitIds)) }");
+                print($"unitShardIds: { (unitShardIds is null ? "null" : string.Join(",", unitShardIds))}");
+                print($"terrainShardIds: { (terrainShardIds is null ? "null" : string.Join(",", terrainShardIds))}");
             }
 
-            StartCoroutine(PreloadEffectDataAsset(unitShardIds));
-            StartCoroutine(PreloadDamageEffectDataAsset());
+            MergeDeferredFilters(unitIds, unitShardIds, terrainShardIds);
+            _activeCriticalLoadCount++;
+            try
+            {
+                // Sub-unit FX are pre-warmed asynchronously in PreloadDeferredBattleResourcesAsync.
+                loadedSubUnitFx ??= new Dictionary<string, GameObject>();
 
-            StartCoroutine(PreloadFxPrefabs(unitIds, unitShardIds, terrainShardIds));
-            StartCoroutine(PreloadCellSpawnable());
+                await UniTask.WhenAll(
+                    PreloadEffectDataAssetAsync(unitShardIds, ct),
+                    PreloadDamageEffectDataAssetAsync(ct),
+                    PreloadFxPrefabsAsync(unitIds, unitShardIds, terrainShardIds, includeDeferred: false, deferredOnly: false, ct),
+                    PreloadCellSpawnableAsync(ct),
+                    PreloadCellSkeletonAsync(ct),
+                    PreloadGameBattleEffectAsync(unitIds, includeDeferred: false, deferredOnly: false, ct)
+                );
 
-            StartCoroutine(PreloadSubUnitFx(terrainShardIds, unitIds));
-            StartCoroutine(PreloadCellSkeleton());
-            
-            StartCoroutine(PreloadGameBattleEffect(unitIds));
-            
-            yield break;
+                if (!_isDestroyed && !ct.IsCancellationRequested)
+                {
+                    CheckLoadedResource();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GameResources] LoadGameResourcesCriticalAsync failed: {ex.Message}");
+                if (!_isDestroyed)
+                {
+                    loadedFxPrefabs ??= new Dictionary<string, GameObject>();
+                    loadedEffectDataAssets ??= new Dictionary<string, SkeletonDataAsset>();
+                    loadedDamageEffectDataAssets ??= new Dictionary<string, SkeletonDataAsset>();
+                    loadedSubUnitFx ??= new Dictionary<string, GameObject>();
+                    loadedCellSpawnable ??= new Dictionary<string, GameObject>();
+                    loadedCellSkeletons ??= new Dictionary<string, SkeletonDataAsset>();
+                    loadedGameBattleEffects ??= new Dictionary<string, GameObject>();
+                    CheckLoadedResource();
+                }
+            }
+            finally
+            {
+                _activeCriticalLoadCount = Math.Max(0, _activeCriticalLoadCount - 1);
+            }
+        }
+
+        private void MergeDeferredFilters(List<string> unitIds, List<string> unitShardIds, List<string> terrainShardIds)
+        {
+            if (unitIds == null) _deferredHasUnboundedUnits = true;
+            else
+            {
+                for (var i = 0; i < unitIds.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(unitIds[i])) _pendingDeferredUnitIds.Add(unitIds[i]);
+                }
+            }
+
+            if (unitShardIds == null) _deferredHasUnboundedUnitShards = true;
+            else
+            {
+                for (var i = 0; i < unitShardIds.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(unitShardIds[i])) _pendingDeferredUnitShardIds.Add(unitShardIds[i]);
+                }
+            }
+
+            if (terrainShardIds == null) _deferredHasUnboundedTerrainShards = true;
+            else
+            {
+                for (var i = 0; i < terrainShardIds.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(terrainShardIds[i])) _pendingDeferredTerrainShardIds.Add(terrainShardIds[i]);
+                }
+            }
+
+            _isDeferredLoaded = false;
+        }
+
+        public void StartDeferredPreload()
+        {
+            if (_isDestroyed || AssetService.IsQuitting) return;
+            PreloadDeferredBattleResourcesAsync(GetCancellationToken()).Forget();
+        }
+
+        public async UniTask PreloadDeferredBattleResourcesAsync(CancellationToken ct = default)
+        {
+            if (_isDestroyed || _isDeferredLoading || AssetService.IsQuitting) return;
+            if (ct == default) ct = GetCancellationToken();
+            if (ct.IsCancellationRequested) return;
+
+            _isDeferredLoading = true;
+            try
+            {
+                // Yield one frame so IsInitAll and overlay fade-out never hitch.
+                await UniTask.Yield(PlayerLoopTiming.Update, ct);
+                if (_isDestroyed || ct.IsCancellationRequested) return;
+
+                var unitIdsSnapshot = _deferredHasUnboundedUnits ? null : _pendingDeferredUnitIds.ToList();
+                var unitShardIdsSnapshot = _deferredHasUnboundedUnitShards ? null : _pendingDeferredUnitShardIds.ToList();
+                var terrainShardIdsSnapshot = _deferredHasUnboundedTerrainShards ? null : _pendingDeferredTerrainShardIds.ToList();
+
+                await UniTask.WhenAll(
+                    PreloadFxPrefabsAsync(unitIdsSnapshot, unitShardIdsSnapshot, terrainShardIdsSnapshot, includeDeferred: true, deferredOnly: true, ct),
+                    PreloadSubUnitFxAsync(terrainShardIdsSnapshot, unitIdsSnapshot, ct),
+                    PreloadGameBattleEffectAsync(unitIdsSnapshot, includeDeferred: true, deferredOnly: true, ct)
+                );
+
+                if (!_isDestroyed && !ct.IsCancellationRequested)
+                {
+                    _isDeferredLoaded = true;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GameResources] PreloadDeferredBattleResourcesAsync failed: {ex.Message}");
+            }
+            finally
+            {
+                _isDeferredLoading = false;
+            }
+        }
+
+        private CancellationToken GetCancellationToken()
+        {
+            if (_isDestroyed) return new CancellationToken(true);
+            _destroyCts ??= new CancellationTokenSource();
+            return _destroyCts.Token;
+        }
+
+        private async UniTask<T> LoadAssetSafeAsync<T>(string address, CancellationToken ct) where T : UnityEngine.Object
+        {
+            if (string.IsNullOrEmpty(address) || _isDestroyed || ct.IsCancellationRequested || AssetService.IsQuitting)
+            {
+                return null;
+            }
+
+            var cacheKey = new AssetCacheKey(typeof(T), address);
+            if (_activeLeases.TryGetValue(cacheKey, out var cachedLease)
+                && cachedLease is AssetLease<T> typedCached
+                && !typedCached.IsDisposed
+                && typedCached.Asset != null)
+            {
+                return typedCached.Asset;
+            }
+
+            try
+            {
+                var lease = await AssetService.Instance.AcquireAssetAsync<T>(address, AssetLifetimeScope.Scene, ct);
+                if (lease == null)
+                {
+                    Debug.LogWarning($"[GameResources] Failed to load asset '{address}' ({typeof(T).Name}).");
+                    return null;
+                }
+
+                if (_isDestroyed || ct.IsCancellationRequested || lease.Asset == null)
+                {
+                    if (lease.Asset == null && !_isDestroyed && !ct.IsCancellationRequested)
+                    {
+                        Debug.LogWarning($"[GameResources] Loaded null asset for '{address}' ({typeof(T).Name}).");
+                    }
+                    lease.Dispose();
+                    return null;
+                }
+
+                if (_activeLeases.TryGetValue(cacheKey, out var existingLease))
+                {
+                    if (existingLease is AssetLease<T> typedExisting && !typedExisting.IsDisposed && typedExisting.Asset != null)
+                    {
+                        if (!ReferenceEquals(existingLease, lease))
+                        {
+                            lease.Dispose();
+                        }
+                        return typedExisting.Asset;
+                    }
+                    existingLease?.Dispose();
+                }
+
+                _activeLeases[cacheKey] = lease;
+                return lease.Asset;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[GameResources] Exception loading asset '{address}' ({typeof(T).Name}): {ex.Message}");
+                return null;
+            }
         }
         
         
@@ -1231,11 +1667,32 @@ namespace Game
                 Instance = this;
             }
 
+            _isDestroyed = false;
+            _destroyCts ??= new CancellationTokenSource();
+            if (Enum.TryParse<GameScenes>(gameObject.scene.name, out var parsedScene))
+            {
+                _ownerScene = parsedScene;
+            }
+
             // StartCoroutine(LoadGameResources());
         }
 
         private void OnDestroy()
         {
+            _isDestroyed = true;
+            if (_destroyCts != null)
+            {
+                try
+                {
+                    _destroyCts.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                _destroyCts.Dispose();
+                _destroyCts = null;
+            }
+
             if (Instance == this)
             {
                 Instance = null;
@@ -1255,11 +1712,26 @@ namespace Game
             loadedCellSkeletons = null;
             loadedGameBattleEffects?.Clear();
             loadedGameBattleEffects = null;
+            _pendingDeferredUnitIds.Clear();
+            _pendingDeferredUnitShardIds.Clear();
+            _pendingDeferredTerrainShardIds.Clear();
             mapBg = null;
             mapFx = null;
             IsLoaded = false;
+            _activeCriticalLoadCount = 0;
+            _isDeferredLoading = false;
+            _isDeferredLoaded = false;
 
-            AssetService.Instance.ReleaseSceneScope();
+            foreach (var lease in _activeLeases.Values)
+            {
+                lease?.Dispose();
+            }
+            _activeLeases.Clear();
+
+            if (_ownerScene.HasValue && _ownerScene.Value != GameScenes.BaseScene)
+            {
+                AssetService.Instance.ReleaseSceneScope(_ownerScene.Value);
+            }
         }
 
         public void Cleanup()

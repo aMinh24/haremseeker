@@ -20,7 +20,7 @@ public class ResizeHelper: MonoBehaviour
         try
         {
             var spriteRenderer = GetComponent<SpriteRenderer>();
-            if(spriteRenderer is not null && spriteRenderer.enabled)
+            if (spriteRenderer != null && spriteRenderer.enabled && spriteRenderer.sprite != null)
             {
                 var texture = spriteRenderer.sprite.texture;
                 spriteRenderer.sprite = ResizeSprite(texture);
@@ -31,7 +31,7 @@ public class ResizeHelper: MonoBehaviour
         try
         {
             var image = GetComponent<Image>();
-            if(image is not null && image.enabled)
+            if (image != null && image.enabled && image.sprite != null)
             {
                 var texture = image.sprite.texture;
                 image.sprite = ResizeSprite(texture);

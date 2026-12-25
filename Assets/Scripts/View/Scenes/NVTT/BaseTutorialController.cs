@@ -106,6 +106,15 @@ public class BaseTutorialController : MonoBehaviour
     
     // custom components
     
+    private void OnDestroy()
+    {
+        Reset();
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
     private void Reset()
     {
         if (baseTutorialCanvas != null)

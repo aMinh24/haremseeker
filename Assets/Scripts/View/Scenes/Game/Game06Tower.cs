@@ -118,8 +118,17 @@ namespace Game
                 }
             }
             
-            //load game resource for unit first
-            var initCards = new List<Dictionary<string, string>>();
+            // Prepare units and card metadata upfront so battle resources load in a single parallel pass.
+            var enemyCardData = GenerateCardDict(enemyCardList);
+            var playerCardList = unitIndexers
+                .Where(x => !x.isEnemy && x.unitConfig?.cards != null)
+                .SelectMany(x => x.unitConfig.cards)
+                .Where(c => !string.IsNullOrEmpty(c?.cardInfo?.id))
+                .Select(c => c.cardInfo.id)
+                .ToList();
+            var initCards = new List<Dictionary<string, string>>(enemyCardData.Count + playerCardList.Count);
+            initCards.AddRange(enemyCardData);
+            initCards.AddRange(GenerateCardDict(playerCardList));
             yield return LoadGameResources(unitIndexers, initCards);
             
             //init game cells
@@ -143,14 +152,18 @@ namespace Game
                 HasBoss = Common.gameConfig.Campaign?.Boss != null;
             }
             
-            //load game resource for card later
             var playerCards = GenerateCards(true);
-            var playerCardList = playerCards.Select(x => $"{x.cardId}").ToList();
-            initCards.AddRange(GenerateCardDict(enemyCardList));
-            initCards.AddRange(GenerateCardDict(playerCardList));
-            yield return LoadGameResources(unitIndexers, initCards);
+            var knownCardIds = new HashSet<string>(initCards.Select(c => c["id"]));
+            var missingPlayerCards = playerCards
+                .Select(x => $"{x.cardId}")
+                .Where(id => !string.IsNullOrEmpty(id) && !knownCardIds.Contains(id))
+                .ToList();
+            if (missingPlayerCards.Count > 0)
+            {
+                yield return LoadGameResources(unitIndexers, GenerateCardDict(missingPlayerCards));
+            }
             
-            _enemyCardData = GenerateCardDict(enemyCardList);
+            _enemyCardData = enemyCardData;
             _unusedCards.AddRange(playerCards);
             // gameHID.cardCounter = _unusedCards.Count;
             GameHud.SetCardCounter(_unusedCards.Count);

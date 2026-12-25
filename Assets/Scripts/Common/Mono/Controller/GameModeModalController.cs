@@ -279,6 +279,13 @@ public class GameModeModalController : MonoBehaviour
 
     public void CloseModal()
     {
-        ModalController.Instance.CloseModal();
+        if (ModalController.Instance != null)
+        {
+            ModalController.Instance.CloseModal(gameObject);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
     }
 }

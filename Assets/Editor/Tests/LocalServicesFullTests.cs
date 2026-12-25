@@ -132,11 +132,12 @@ namespace HaremSeeker.Editor.Tests
             if (!string.IsNullOrEmpty(slot))
             {
                 state.Castle ??= new RpcCastle { Level = 1, HeroLevel = state.Hero?.Level ?? 1, Locations = new List<string>(), Slots = new List<string>() };
-                state.Castle.Slots ??= new List<string>();
-                if (!state.Castle.Slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
+                var slots = state.Castle.Slots?.ToList() ?? new List<string>();
+                if (!slots.Any(s => string.Equals(s, slot, StringComparison.OrdinalIgnoreCase)))
                 {
-                    state.Castle.Slots.Add(slot);
+                    slots.Add(slot);
                 }
+                state.Castle.Slots = slots;
             }
             _storage.SaveState(state);
         }
@@ -347,7 +348,7 @@ namespace HaremSeeker.Editor.Tests
                 Assert.AreEqual(0, ach.Values.First().Value, $"Fresh save must not auto-complete tutorial mission '{ach.Id}'.");
             }
 
-            var slotsBefore = AwaitWithTimeout(_router.GetCastle(_session)).Slots.Count;
+            var slotsBefore = AwaitWithTimeout(_router.GetCastle(_session)).Slots.Count();
             var buildingsBefore = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
             Assert.AreEqual(0, slotsBefore, "Fresh save must start with 0 unlocked buildable slots.");
 
@@ -363,7 +364,7 @@ namespace HaremSeeker.Editor.Tests
             Assert.IsTrue(firstClaim.Any(r => string.Equals(r.ResourceId, "BD-15", StringComparison.OrdinalIgnoreCase)));
 
             var castleAfterNv1 = AwaitWithTimeout(_router.GetCastle(_session));
-            Assert.AreEqual(1, castleAfterNv1.Slots.Count, "NV1 must unlock 1 buildable slot (MSLT-01).");
+            Assert.AreEqual(1, castleAfterNv1.Slots.Count(), "NV1 must unlock 1 buildable slot (MSLT-01).");
 
             var buildingsAfterNv1 = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
             Assert.AreEqual(buildingsBefore.Count + 1, buildingsAfterNv1.Count, "NV1 must grant 1 BD-15 building instance.");
@@ -381,7 +382,7 @@ namespace HaremSeeker.Editor.Tests
 
             var dupClaim = AwaitWithTimeout(_router.ClaimAchievement(_session, "NV1")).ToList();
             Assert.IsEmpty(dupClaim, "Duplicate claim of NV1 must return empty list.");
-            Assert.AreEqual(1, AwaitWithTimeout(_router.GetCastle(_session)).Slots.Count, "Duplicate claim must not unlock another slot.");
+            Assert.AreEqual(1, AwaitWithTimeout(_router.GetCastle(_session)).Slots.Count(), "Duplicate claim must not unlock another slot.");
             Assert.AreEqual(buildingsAfterNv1.Count, AwaitWithTimeout(_router.ListResource(_session, "building")).Count(),
                 "Duplicate claim must not grant another BD-15.");
 
@@ -397,7 +398,7 @@ namespace HaremSeeker.Editor.Tests
             var initialBuildings = AwaitWithTimeout(_router.ListResource(_session, "building")).ToList();
             var initialOnMap = AwaitWithTimeout(_router.ListResourceOnMap(_session)).ToList();
 
-            Assert.AreEqual(0, initialCastle.Slots.Count, "Fresh save must unlock 0 buildable slots.");
+            Assert.AreEqual(0, initialCastle.Slots.Count(), "Fresh save must unlock 0 buildable slots.");
             Assert.AreEqual(1, initialBuildings.Count, "Fresh save must seed only Civic Centre.");
             Assert.AreEqual(1, initialOnMap.Count, "Fresh save must place only Civic Centre on map.");
             Assert.AreEqual("bld-000", initialOnMap[0].Id);
@@ -414,7 +415,7 @@ namespace HaremSeeker.Editor.Tests
             }
 
             var finalCastle = AwaitWithTimeout(_router.GetCastle(_session));
-            Assert.AreEqual(OfflineStorageRepository.CanonicalLevel1Slots.Length, finalCastle.Slots.Count,
+            Assert.AreEqual(OfflineStorageRepository.CanonicalLevel1Slots.Length, finalCastle.Slots.Count(),
                 "All canonical level-1 slots must be unlocked after NV9.");
             foreach (var slot in OfflineStorageRepository.CanonicalLevel1Slots)
             {

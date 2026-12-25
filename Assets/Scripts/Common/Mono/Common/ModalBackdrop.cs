@@ -1,13 +1,7 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using DG.Tweening;
-using NaughtyAttributes;
-using Unity.Collections;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using UnityEngine.UI.Extensions;
 
 public class ModalBackdrop : MonoBehaviour
 {
@@ -15,47 +9,67 @@ public class ModalBackdrop : MonoBehaviour
     public bool CanDismiss = false;
 
     private Image imgBackDrop;
-    private float _targetAlpha = 0.625f;
+    private float _targetAlpha = 0.68f;
+
     private void Awake()
     {
-        TryGetComponent(out imgBackDrop);
+        EnsureImage();
     }
 
-    private void Start()
+    private Image EnsureImage()
     {
-      
-      
-    }
-
-    public void AnimateFadeIn(float timing=1f)
-    {
-        if (imgBackDrop != null)
+        if (imgBackDrop == null)
         {
-            imgBackDrop.color = new Color(0, 0, 0, 0);
-            Debug.Log("FadeIn backdrop modal:"+imgBackDrop.color);
-            imgBackDrop.DOFade(_targetAlpha, 1f).SetEase(Ease.OutQuart);
+            TryGetComponent(out imgBackDrop);
         }
+        return imgBackDrop;
     }
-    public void AnimateFadeOut( Action OnComplete)
+
+    public void AnimateFadeIn(float timing = 0.20f)
     {
+        var img = EnsureImage();
+        if (img == null) return;
 
-        if (imgBackDrop != null)
-        {
-
-            imgBackDrop.DOFade(0, 0.2f).SetEase(Ease.InQuart).OnComplete(() =>
-            {
-                OnComplete?.Invoke();
-            });
-        }
+        DOTween.Kill(img);
+        _targetAlpha = ModalController.EnableModalBlur ? 0.625f : 0.68f;
+        img.raycastTarget = true;
+        img.color = new Color(0f, 0f, 0f, 0f);
+        img.DOFade(_targetAlpha, timing).SetEase(Ease.OutCubic).SetUpdate(true);
     }
-    
-    
-    
+
+    public void AnimateFadeOut(Action onComplete, float timing = 0.14f)
+    {
+        var img = EnsureImage();
+        if (img == null)
+        {
+            onComplete?.Invoke();
+            return;
+        }
+
+        DOTween.Kill(img);
+        img.raycastTarget = false;
+        img.DOFade(0f, timing).SetEase(Ease.InCubic).SetUpdate(true).OnComplete(() =>
+        {
+            onComplete?.Invoke();
+        });
+    }
+
+    public void ResetForPool()
+    {
+        var img = EnsureImage();
+        if (img != null)
+        {
+            DOTween.Kill(img);
+            img.color = new Color(0f, 0f, 0f, 0f);
+            img.raycastTarget = false;
+        }
+        CanDismiss = false;
+        onClick = null;
+    }
 
     public void Dismiss()
     {
-        if (!CanDismiss) return; 
+        if (!CanDismiss) return;
         ModalController.Instance.CloseModal();
     }
-    
 }

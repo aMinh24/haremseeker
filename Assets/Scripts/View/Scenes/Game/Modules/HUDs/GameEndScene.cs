@@ -57,6 +57,8 @@ namespace Game
 
         private Dictionary<string, int> _rewardQuantities = null;
         private bool _isLeavingScene = false;
+        private CanvasGroup _rootCanvasGroup;
+        private Tween _rootFadeTween;
 
         public string Result
         {
@@ -73,8 +75,24 @@ namespace Game
 
         private void Awake()
         {
+            EnsureRootCanvasGroup();
             if (Loader != null) Loader.SetActive(false);
             if (_rankImg != null) _rankImg.gameObject.SetActive(false);
+        }
+
+        private void EnsureRootCanvasGroup()
+        {
+            if (_rootCanvasGroup != null) return;
+            if (!TryGetComponent(out _rootCanvasGroup))
+            {
+                _rootCanvasGroup = gameObject.AddComponent<CanvasGroup>();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            _rootFadeTween?.Kill();
+            _rootFadeTween = null;
         }
 
         private IEnumerator IE_LoadingResult(float delay = 0)
@@ -85,7 +103,19 @@ namespace Game
 
         public async void ShowResult()
         {
+            EnsureRootCanvasGroup();
+            _rootFadeTween?.Kill();
+            _rootCanvasGroup.alpha = 0f;
+            _rootFadeTween = _rootCanvasGroup.DOFade(1f, 0.18f)
+                .SetEase(Ease.OutCubic)
+                .SetUpdate(true);
+
             MouseMgr.Instance?.setVisible(true);
+
+            // Yield one frame so GameEndScene activates and begins fading immediately before sync PostGame work runs.
+            await Task.Yield();
+            if (this == null || !gameObject.activeInHierarchy) return;
+
             // game01.blurCameras.ToggleCameras(false);
             if (game01 is not null)
             {

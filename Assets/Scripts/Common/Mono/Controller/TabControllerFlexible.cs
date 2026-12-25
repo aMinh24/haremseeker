@@ -4,6 +4,7 @@ using NaughtyAttributes;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Components;
 using UnityEngine.Localization.Events;
@@ -33,7 +34,10 @@ public class TabControllerFlexible : MonoBehaviour
         GenerateTab();
         tabs.ForEach(item =>
         {
-            item.ItemTabControl.onSelected = HandleOnTabSelected;
+            if (item != null && item.ItemTabControl != null)
+            {
+                item.ItemTabControl.onSelected = HandleOnTabSelected;
+            }
         });
         
         SelectTabByIndex(0);
@@ -63,17 +67,21 @@ public class TabControllerFlexible : MonoBehaviour
         Logger.Info("Tab selected", tabIndex.ToString());
         for (var index = 0; index < tabs.Count; index++)
         {
+            var tab = tabs[index];
+            if (tab == null) continue;
             var isSelected = index == tabIndex;
-            tabs[index].ItemTabControl.SetActive(isSelected);
+            if (tab.ItemTabControl != null) tab.ItemTabControl.SetActive(isSelected);
 
-        
-            if (isSelected && !tabs[index].ContentTab.activeSelf)
+            if (tab.ContentTab != null)
             {
-                tabs[index].ContentTab.SetActive(true);           
-            }
-            else
-            {
-                tabs[index].ContentTab.SetActive(isSelected);           
+                if (isSelected && !tab.ContentTab.activeSelf)
+                {
+                    tab.ContentTab.SetActive(true);
+                }
+                else
+                {
+                    tab.ContentTab.SetActive(isSelected);
+                }
             }
         }
         
@@ -206,6 +214,7 @@ public class TabControllerFlexible : MonoBehaviour
 public class ButtonTab
 {
     public GameObject ContentTab;
+    public AssetReferenceGameObject ContentTabRef;
     [HideInInspector]
     public TabItemController ItemTabControl=null;
     public LocalizedString m_StringReference = new LocalizedString();

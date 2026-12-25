@@ -33,7 +33,7 @@ public class JobController : MonoBehaviour
     {
         foreach (var job in _runningJobByIds.Values)
         {
-            StopCoroutine(job);
+            if (job != null) StopCoroutine(job);
         }
         _runningJobByIds.Clear();
     }
@@ -46,8 +46,8 @@ public class JobController : MonoBehaviour
 
     public void Unregister(string id)
     {
-        if (!_runningJobByIds.ContainsKey(id)) return;
-        StopCoroutine(_runningJobByIds[id]);
+        if (!_runningJobByIds.TryGetValue(id, out var job)) return;
+        if (job != null) StopCoroutine(job);
         _runningJobByIds.Remove(id);
     }
 }

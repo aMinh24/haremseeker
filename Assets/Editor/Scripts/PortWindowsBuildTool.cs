@@ -187,9 +187,14 @@ public static class PortWindowsBuildTool
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         }
 
-        if (PlayerSettings.fullScreenMode != FullScreenMode.Windowed)
+        if (PlayerSettings.fullScreenMode != FullScreenMode.FullScreenWindow)
         {
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+        }
+
+        if (!PlayerSettings.defaultIsNativeResolution)
+        {
+            PlayerSettings.defaultIsNativeResolution = true;
         }
 
         if (PlayerSettings.defaultScreenWidth != DefaultWidth)

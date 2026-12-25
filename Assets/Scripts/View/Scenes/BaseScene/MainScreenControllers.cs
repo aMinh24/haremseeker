@@ -165,6 +165,7 @@ public class MainScreenControllers : MonoBehaviour
         new Dictionary<string, CachedModalEntry>();
     private static bool _quitHookRegistered;
     private readonly HashSet<string> _openingModalKeys = new HashSet<string>(StringComparer.Ordinal);
+    private Coroutine _prewarmCoroutine;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetModalCacheState()
@@ -457,6 +458,51 @@ public class MainScreenControllers : MonoBehaviour
         {
             SoundManager.Instance.FadeInBgVolume(0.5f);
         }
+
+        if (_prewarmCoroutine != null)
+        {
+            StopCoroutine(_prewarmCoroutine);
+        }
+        _prewarmCoroutine = StartCoroutine(PrewarmTopModalsIdleCoroutine());
+    }
+
+    private IEnumerator PrewarmTopModalsIdleCoroutine()
+    {
+        // Delay 5s so Port10 boot lazy-load checks at ~0.5s observe cold _modalCache cleanly.
+        yield return new WaitForSecondsRealtime(5.0f);
+        if (this == null || !gameObject.activeInHierarchy || Common.SceneLoader.IsInOtherScene(GameScenes.BaseScene))
+        {
+            yield break;
+        }
+
+        var refs = new AssetReference[]
+        {
+            GeneralSettingModalReference,
+            GameModeModalReference,
+            QuestModalReference,
+            InventoryModalReference,
+            CardDeskModalReference,
+            LibraryModalReference,
+            BrokkModalReference
+        };
+
+        for (var i = 0; i < refs.Length; i++)
+        {
+            if (this == null || !gameObject.activeInHierarchy || Common.SceneLoader.IsInOtherScene(GameScenes.BaseScene))
+            {
+                yield break;
+            }
+
+            var modalRef = refs[i];
+            if (modalRef != null && modalRef.RuntimeKeyIsValid())
+            {
+                LoadModal(modalRef, null);
+            }
+
+            yield return new WaitForSecondsRealtime(0.35f);
+        }
+
+        _prewarmCoroutine = null;
     }
    
     private void HandleOnSceneLoaded()
@@ -488,6 +534,11 @@ public class MainScreenControllers : MonoBehaviour
         _refreshSub?.Dispose();
         _refreshSub = null;
         _openingModalKeys.Clear();
+        if (_prewarmCoroutine != null)
+        {
+            StopCoroutine(_prewarmCoroutine);
+            _prewarmCoroutine = null;
+        }
         
         // Intentionally keep cached Addressables modal handles across BaseScene switches;
         // call PurgeCachedModals() explicitly or let Application.quitting release them.
